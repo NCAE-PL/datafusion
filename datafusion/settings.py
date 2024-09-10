@@ -1,0 +1,22 @@
+from pydantic_settings import BaseSettings
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+class DBSettings(BaseSettings):
+    POSTGRES_HOST_ADDRESS: str = "0.0.0.0"
+    POSTGRES_DB: str
+    POSTGRES_USER: str
+    POSTGRES_PASSWORD: str
+    POSTGRES_PORT: int = 5432
+
+    class Config:
+        _case_sensitive = True
+
+    @property
+    def connection_string(self) -> str:
+        return ""
+
+
+bdot_config = DBSettings()
