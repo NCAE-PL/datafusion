@@ -1,21 +1,21 @@
 import subprocess
 from pathlib import Path
 
-from datafusion.settings import bdot_config
+from datafusion.settings import db_settings
 
 
 class OgrCaller:
-    def __init__(self, layer_name: str, table_name: str = "tmp_bdot") -> None:
+    def __init__(self, layer_name: str, table_name: str) -> None:
         self.layer_name = layer_name
         self.table_name = table_name
 
     def __call__(self, file: Path) -> None:
         db_params = (
-            f"PG:host={bdot_config.POSTGRES_HOST_ADDRESS} "
-            f"user={bdot_config.POSTGRES_USER} "
-            f"port={bdot_config.POSTGRES_PORT} "
-            f"password={bdot_config.POSTGRES_PASSWORD} "
-            f"dbname={bdot_config.POSTGRES_DB}"
+            f"PG:host={db_settings.POSTGRES_HOST_ADDRESS} "
+            f"user={db_settings.POSTGRES_USER} "
+            f"port={db_settings.POSTGRES_PORT} "
+            f"password={db_settings.POSTGRES_PASSWORD} "
+            f"dbname={db_settings.POSTGRES_DB}"
         )
         cmd = [
             "ogr2ogr",

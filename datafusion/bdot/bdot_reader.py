@@ -8,6 +8,8 @@ from zipfile import ZipFile
 from datafusion.base_reader import Reader
 from datafusion.bdot.bdot_config import BDOTConfig
 from datafusion.bdot.ogr import OgrCaller
+from datafusion.database.models.bdot_model import BDOT
+from datafusion.database.session import get_session
 
 
 class BDOTReader(Reader):
@@ -33,7 +35,7 @@ class BDOTReader(Reader):
         with TemporaryDirectory() as tmp_dir:
             content = BytesIO(self.read())
             layer = self._fetch_layer(content, Path(tmp_dir))
-            OgrCaller(self.config.layer_name)(layer)
+            OgrCaller(self.config.layer_name, self.config.table_name)(layer)
 
     def read(self) -> bytes:
         response = requests.get(self.config.url)

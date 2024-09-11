@@ -16,7 +16,10 @@ class DBSettings(BaseSettings):
 
     @property
     def connection_string(self) -> str:
-        return ""
+        return (
+            f"postgresql://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}@"
+            f"{self.POSTGRES_HOST_ADDRESS}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
+        )
 
 
-bdot_config = DBSettings()
+db_settings = DBSettings()
