@@ -2,3 +2,5 @@
 .idea/
 .python-version
 .env
+build/
+datafusion.egg-info/
