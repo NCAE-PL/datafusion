@@ -26,6 +26,8 @@ dependencies = [
     "alembic~=1.13.2",
     "psycopg2-binary~=2.9.9",
     "sqlalchemy_json~=0.7.0",
+    "apache-airflow==2.10.1",
+
 ]
 
 [project.optional-dependencies]

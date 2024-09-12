@@ -1,9 +1,10 @@
-from airflow import DAG
 from airflow.operators.python import PythonOperator
 from osgeo import gdal
 
+from airflow import DAG
 
-def hello():
+
+def hello() -> None:
     print("HELLO WORLD")
     gdal.AllRegister()
     drv_count = gdal.GetDriverCount()
