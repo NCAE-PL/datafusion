@@ -23,6 +23,9 @@ dependencies = [
     "sqlalchemy~=1.4.53",
     "geoalchemy2~=0.15.2",
     "gdal==3.6.2",
+    "alembic~=1.13.2",
+    "psycopg2-binary~=2.9.9",
+    "sqlalchemy_json~=0.7.0",
 ]
 
 [tool.setuptools.packages.find]

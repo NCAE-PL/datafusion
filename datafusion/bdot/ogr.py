@@ -19,12 +19,18 @@ class OgrCaller:
         )
         cmd = [
             "ogr2ogr",
-            "-f PostgreSQL",
+            "-f",
+            "PostgreSQL",
             db_params,
             file,
-            f"-nln {self.table_name}",
-            "-lco PRECISION=no",
+            "-nln",
+            self.table_name,
+            "-forceNullable",
+            "-lco",
+            "PRECISION=no",
             self.layer_name,
-            "-oo FORCE_SRS_DETECTION=YES",
+            "-oo",
+            "FORCE_SRS_DETECTION=YES",
         ]
+
         subprocess.run(cmd, capture_output=True, text=True, check=True)

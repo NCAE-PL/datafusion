@@ -11,6 +11,8 @@ class DBSettings(BaseSettings):
     POSTGRES_PASSWORD: str
     POSTGRES_PORT: int = 5432
 
+    DB_STAGING_SCHEMA: str = "tmp"
+
     class Config:
         _case_sensitive = True
 

@@ -6,6 +6,8 @@ Create Date: ${create_date}
 
 """
 from typing import Sequence, Union
+# need it to not import geoalchemy2 manually
+import geoalchemy2
 
 from alembic import op
 import sqlalchemy as sa
