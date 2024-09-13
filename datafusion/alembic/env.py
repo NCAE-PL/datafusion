@@ -1,9 +1,7 @@
 from logging.config import fileConfig
 
-from sqlalchemy import engine_from_config
-from sqlalchemy import pool
-
 from alembic import context
+from sqlalchemy import engine_from_config, pool
 
 from datafusion.database.models import Base
 from datafusion.settings import db_settings
@@ -39,7 +37,6 @@ def include_object(obj, name, type_, reflected, compare_to):
         return False
 
     return True
-
 
 
 def run_migrations_offline() -> None:
@@ -89,7 +86,6 @@ def run_migrations_online():
 
         with context.begin_transaction():
             context.run_migrations()
-
 
 
 if context.is_offline_mode():

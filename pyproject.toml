@@ -36,7 +36,6 @@ dev = [
     "black==24.2.0",
     "pre-commit",
     "pylama[radon,mypy,toml]",
-    "tox"
 ]
 
 [tool.setuptools.packages.find]
