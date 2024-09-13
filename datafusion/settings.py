@@ -1,17 +1,19 @@
-from pydantic_settings import BaseSettings
 from dotenv import load_dotenv
+from pydantic_settings import BaseSettings
+
+from datafusion.constants import LOCALHOST, TEMP_TABLE_NAME
 
 load_dotenv()
 
 
 class DBSettings(BaseSettings):
-    POSTGRES_HOST_ADDRESS: str = "0.0.0.0"
+    POSTGRES_HOST_ADDRESS: str = LOCALHOST
     POSTGRES_DB: str
     POSTGRES_USER: str
     POSTGRES_PASSWORD: str
     POSTGRES_PORT: int = 5432
 
-    DB_STAGING_SCHEMA: str = "tmp"
+    DB_STAGING_SCHEMA: str = TEMP_TABLE_NAME
 
     class Config:
         _case_sensitive = True

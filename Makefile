@@ -32,11 +32,11 @@ clean:
 	find . | grep -E "(/__pycache__$$|\.pyc$|\.pyo$$)" | xargs rm -rf
 
 build-airflow:
-	docker compose -f docker-compose.yaml down -v --remove-orphans
-	docker compose -f docker-compose.yaml up --build -d
+	docker compose up --build -d --force-recreate postgres redis airflow-webserver \
+	 airflow-scheduler airflow-worker airflow-triggerer airflow-init airflow-cli flower
+
 
 build-database: install
 	. $(VENV_ACTIVATE)
-	docker compose -f postgres-docker-compose.yaml down -v --remove-orphans
-	docker compose -f postgres-docker-compose.yaml up -d
+	docker compose up -d --force-recreate db
 	alembic upgrade head

@@ -17,6 +17,8 @@ class OgrCaller:
             f"password={db_settings.POSTGRES_PASSWORD} "
             f"dbname={db_settings.POSTGRES_DB}"
         )
+
+        # TODO: refactor it to use python GDAL library instead of bash command.
         cmd = [
             "ogr2ogr",
             "-f",
