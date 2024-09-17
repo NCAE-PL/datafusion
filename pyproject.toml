@@ -10,9 +10,9 @@ authors = [
 ]
 description = "Tool for integrating climate data"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 classifiers = [
-    "Programming Language :: Python :: 3"
+    "Programming Language :: Python :: 3.12"
 ]
 dependencies = [
     "numpy~=1.26.4",
@@ -23,9 +23,35 @@ dependencies = [
     "sqlalchemy~=1.4.53",
     "geoalchemy2~=0.15.2",
     "gdal==3.6.2",
+    "alembic~=1.13.2",
+    "psycopg2-binary~=2.9.9",
+    "sqlalchemy_json~=0.7.0",
+    "apache-airflow==2.10.1",
+
+]
+
+[project.optional-dependencies]
+dev = [
+    "flake8==7.0.0",
+    "black==24.2.0",
+    "pre-commit",
+    "pylama[radon,mypy,toml]",
 ]
 
 [tool.setuptools.packages.find]
 include = ["datafusion"]
 exclude = ["airflow"]
 
+[tool.mypy]
+ignore_missing_imports = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+disallow_untyped_decorators = false
+
+[tool.pylama.linter.pycodestyle]
+max_line_length = 120
+[tool.pylama.linter.pylint]
+max_line_length = 120
+[tool.pylama.linter.radon]
+no_assert = true

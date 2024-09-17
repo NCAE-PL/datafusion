@@ -86,6 +86,14 @@ x-airflow-common:
       condition: service_healthy
 
 services:
+  db:
+    image: postgis/postgis:latest
+    env_file:
+      - .env
+    ports:
+      - ${POSTGRES_PORT}:${POSTGRES_PORT}
+    restart: unless-stopped
+
   postgres:
     image: postgres:13
     environment:
@@ -93,7 +101,7 @@ services:
       POSTGRES_PASSWORD: airflow
       POSTGRES_DB: airflow
     volumes:
-      - postgres-db-volume:/var/lib/postgresql/data
+      - postgres-db-volume:/var/lib/airflow_postgresql/data
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "airflow"]
       interval: 10s
