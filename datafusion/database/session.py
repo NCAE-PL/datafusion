@@ -1,7 +1,8 @@
 from typing import Iterator
 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, Session
+from sqlalchemy import create_engine, inspect
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.schema import CreateSchema
 
 from datafusion.settings import db_settings
 
@@ -16,3 +17,13 @@ def get_session() -> Iterator[Session]:
         yield session
     finally:
         session.close()
+
+
+def create_schema_if_not_exists(schema: str) -> None:
+    inspector = inspect(_engine)
+    if schema not in inspector.get_schema_names():
+        try:
+            with _engine.connect() as conn:
+                conn.execute(CreateSchema(schema))
+        except Exception:
+            pass

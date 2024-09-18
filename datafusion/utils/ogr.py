@@ -1,15 +1,24 @@
-import subprocess
 from pathlib import Path
+from typing import Optional
+
+from osgeo import gdal
 
 from datafusion.settings import db_settings
 
 
 class OgrCaller:
-    def __init__(self, layer_name: str, table_name: str) -> None:
-        self.layer_name = layer_name
+    def __init__(
+        self,
+        table_name: str,
+        layer_name: str,
+        layer_type: Optional[str] = "PROMOTE_TO_MULTI",
+    ) -> None:
         self.table_name = table_name
+        self.layer_name = layer_name
+        self.layer_type = layer_type
 
-    def __call__(self, file: Path) -> None:
+    def __call__(self, file: Path, replace: bool = True) -> None:
+
         db_params = (
             f"PG:host={db_settings.POSTGRES_HOST_ADDRESS} "
             f"user={db_settings.POSTGRES_USER} "
@@ -17,22 +26,16 @@ class OgrCaller:
             f"password={db_settings.POSTGRES_PASSWORD} "
             f"dbname={db_settings.POSTGRES_DB}"
         )
-
-        # TODO: refactor it to use python GDAL library instead of bash command.
-        cmd = [
-            "ogr2ogr",
-            "-f",
-            "PostgreSQL",
-            db_params,
-            file,
-            "-nln",
-            self.table_name,
-            "-forceNullable",
-            "-lco",
-            "PRECISION=no",
-            self.layer_name,
-            "-oo",
-            "FORCE_SRS_DETECTION=YES",
-        ]
-
-        subprocess.run(cmd, capture_output=True, text=True, check=True)
+        options = gdal.VectorTranslateOptions(
+            format="PostgreSQL",
+            layerName=self.table_name,
+            datasetCreationOptions=["PRECISION=NO"],
+            accessMode="overwrite" if replace else "append",
+            skipFailures=False,
+            forceNullable=True,
+            geometryType=self.layer_type,
+        )
+        src_ds = gdal.OpenEx(
+            str(file), gdal.OF_VECTOR, open_options=["FORCE_SRS_DETECTION=YES"]
+        )
+        gdal.VectorTranslate(destNameOrDestDS=db_params, srcDS=src_ds, options=options)
