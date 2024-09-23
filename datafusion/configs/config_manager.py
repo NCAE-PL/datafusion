@@ -3,8 +3,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Self
 
-from datafusion import ROOT_DIR
 from datafusion.configs.bdot_config import BDOTConfig
+from datafusion.configs.default_paths import CONFIG_INI_PATH
+from datafusion.configs.exceptions import ConfigManagerValidationException
+
+_DEFAULT_CONFIG_SECTIONS = ["bdot", "kiut", "ceeb", "pvgis"]
 
 
 class ConfigManagerMeta(type):
@@ -28,5 +31,16 @@ class ConfigManager(metaclass=ConfigManagerMeta):
         bdot_config = BDOTConfig(**config["bdot"])
         return cls(bdot_config)
 
+    def _validate_config_ini_structure(self, config: configparser.ConfigParser) -> None:
+        self._validate_config_ini_structure(config)
 
-config_manager: Final = ConfigManager.from_config_ini(ROOT_DIR / "config.ini")
+    @staticmethod
+    def _validate_sections(config: configparser.ConfigParser) -> None:
+        diff = [s for s in config.sections() if s in _DEFAULT_CONFIG_SECTIONS]
+        if diff:
+            raise ConfigManagerValidationException(
+                f"Sections defined in config file are invalid: {diff}"
+            )
+
+
+config_manager: Final = ConfigManager.from_config_ini(CONFIG_INI_PATH)

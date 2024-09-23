@@ -1,0 +1,2 @@
+class ConfigManagerValidationException(Exception):
+    pass

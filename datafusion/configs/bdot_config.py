@@ -3,14 +3,14 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings
 
-from datafusion.configs.paths import MAPPER_PATH
+from datafusion.configs.default_paths import MAPPER_PATH
 
 
 class BDOTConfig(BaseSettings):
     url: str | None = None
     nr_powiatu: str
     nr_wojewodztwa: str
-    layer_name: str
+    layer_name: str = "OT_BUBD_A"
     tmp_table_name: str
     tmp_table_schema: str
     geom_col_name: str

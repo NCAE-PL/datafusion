@@ -4,7 +4,7 @@ from sqlalchemy import create_engine, inspect
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.schema import CreateSchema
 
-from datafusion.settings import db_settings
+from datafusion.database.settings import db_settings
 
 _engine = create_engine(db_settings.connection_string)
 _session_maker = sessionmaker(autocommit=False, autoflush=False, bind=_engine)
