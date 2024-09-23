@@ -65,7 +65,12 @@ pre-commit install
 ```
 
 ## Preparing `config.ini` file
-Config.ini has defined structure:
+Create config.ini file from the template
+```bash
+cp template-config.ini config.ini
+```
+
+and fill it by your own parameters following the defined structure:
 ```ini
 [bdot]
 nr_powiatu = Powiat number
@@ -74,6 +79,4 @@ layer_name = Name of the layer from which the data will be extracted (default: O
 tmp_table_name = Name of database temporary table name
 tmp_table_schema = Name of database temporary schema name
 geom_col_name = Name of nested element in GML, contained geometry data (the most common: geometria, geometry, wkb_geometry)
-
-[kiut]
 ```
