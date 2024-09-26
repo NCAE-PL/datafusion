@@ -78,14 +78,12 @@ x-airflow-common:
   user: "${AIRFLOW_UID:-50000}:0"
   depends_on:
     &airflow-common-depends-on
-#    redis:
-#      condition: service_healthy
     postgres:
       condition: service_healthy
 
 services:
   db:
-    image: postgis/postgis:12-master
+    image: postgis/postgis:12-3.2
     environment:
       POSTGRES_HOST_ADDRESS: ${POSTGRES_HOST_ADDRESS}
       POSTGRES_USER: ${POSTGRES_USER}
