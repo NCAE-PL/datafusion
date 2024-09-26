@@ -1,9 +1,11 @@
 import json
 from pathlib import Path
+from urllib.parse import urljoin
 
 from pydantic_settings import BaseSettings
 
 from datafusion.configs.default_paths import MAPPER_PATH
+from datafusion.constants import BDOT_BASE_URL
 
 
 class BDOTConfig(BaseSettings):
@@ -23,9 +25,8 @@ class BDOTConfig(BaseSettings):
         )
 
     def _set_url(self) -> str:
-        return (
-            f"https://opendata.geoportal.gov.pl/bdot10k/"
-            f"{self.nr_wojewodztwa}/{self.nr_powiatu}_GML.zip"
+        return urljoin(
+            BDOT_BASE_URL, f"{self.nr_wojewodztwa}/{self.nr_powiatu}_GML.zip"
         )
 
     @staticmethod
