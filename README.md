@@ -63,3 +63,20 @@ pip install .[dev]
 # Init pre-commit hook
 pre-commit install
 ```
+
+## Preparing `config.ini` file
+Create config.ini file from the template
+```bash
+cp template-config.ini config.ini
+```
+
+and fill it by your own parameters following the defined structure:
+```ini
+[bdot]
+nr_powiatu = Powiat number
+nr_wojewodztwa = Voivodeship number
+layer_name = Name of the layer from which the data will be extracted (default: OT_BUBD_A)
+tmp_table_name = Name of database temporary table name
+tmp_table_schema = Name of database temporary schema name
+geom_col_name = Name of nested element in GML, contained geometry data (the most common: geometria, geometry, wkb_geometry)
+```

@@ -37,6 +37,7 @@ build-airflow:
 
 
 build-database: install
-	. $(VENV_ACTIVATE)
-	docker compose up -d --force-recreate db
-	alembic upgrade head
+	docker compose down db -v && docker compose up db -d
+	sleep 4
+	. $(VENV_ACTIVATE) && alembic upgrade head
+
