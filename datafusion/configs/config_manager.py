@@ -26,17 +26,21 @@ class ConfigManager(metaclass=ConfigManagerMeta):
 
     @classmethod
     def from_config_ini(cls, path: Path) -> Self:
+        if not path.exists() or path.suffix != ".ini":
+            raise ConfigManagerValidationException(
+                "Config.ini file was not found in the project's root, or it is not an 'ini' extension."
+            )
         config = configparser.ConfigParser()
         config.read(path)
-        bdot_config = BDOTConfig(**config["bdot"])
-        return cls(bdot_config)
+        cls._validate_sections(config)
 
-    def _validate_config_ini_structure(self, config: configparser.ConfigParser) -> None:
-        self._validate_config_ini_structure(config)
+        bdot_config = BDOTConfig(**config["bdot"])
+
+        return cls(bdot_config)
 
     @staticmethod
     def _validate_sections(config: configparser.ConfigParser) -> None:
-        diff = [s for s in config.sections() if s in _DEFAULT_CONFIG_SECTIONS]
+        diff = [s for s in config.sections() if s not in _DEFAULT_CONFIG_SECTIONS]
         if diff:
             raise ConfigManagerValidationException(
                 f"Sections defined in config file are invalid: {diff}"
