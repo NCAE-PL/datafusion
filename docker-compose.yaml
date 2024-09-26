@@ -85,7 +85,7 @@ x-airflow-common:
 
 services:
   db:
-    image: postgis/postgis:latest
+    image: postgis/postgis:12-master
     environment:
       POSTGRES_HOST_ADDRESS: ${POSTGRES_HOST_ADDRESS}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -234,6 +234,6 @@ services:
       - bash
       - -c
       - airflow
-      -
+
 volumes:
   postgres-db-volume:
