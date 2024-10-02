@@ -3,7 +3,7 @@ from typing import Optional
 
 from osgeo import gdal
 
-from datafusion.database.settings import db_settings
+from datafusion.database.settings import DBSettings
 
 
 class OgrCaller:
@@ -17,8 +17,9 @@ class OgrCaller:
         self.layer_name = layer_name
         self.layer_type = layer_type
 
-    def __call__(self, file: Path, replace: bool = True) -> None:
-
+    def __call__(
+        self, file: Path, db_settings: DBSettings, replace: bool = True
+    ) -> None:
         db_params = (
             f"PG:host={db_settings.POSTGRES_HOST_ADDRESS} "
             f"user={db_settings.POSTGRES_USER} "

@@ -26,7 +26,11 @@ target_metadata = Base.metadata
 # my_important_option = config.get_main_option("my_important_option")
 # ... etc.
 
-config.set_section_option("alembic", "sqlalchemy.url", db_settings.connection_string)
+if config.get_main_option("is_testing", "False") == "True":
+    url = config.get_main_option("sqlalchemy.url")
+else:
+    url = db_settings.connection_string
+config.set_section_option("alembic", "sqlalchemy.url", url)
 
 
 excluded_tables = config.get_section("alembic:exclude").get("tables", "").split(",")

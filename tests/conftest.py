@@ -1,0 +1,78 @@
+import logging
+import time
+from typing import Final
+
+import docker
+import pytest
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import create_engine
+from sqlalchemy.engine import Engine
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy_utils import drop_database
+
+from datafusion.database.settings import DBSettings
+from tests.mock_configs import TEST_DATABASE_CONFIG
+from tests.utils import get_alembic_path
+
+logger = logging.getLogger(__name__)
+mock_sett: Final = DBSettings(**TEST_DATABASE_CONFIG)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def setup_and_teardown_test_db():
+    """Fixture to set up and tear down a Docker container for the test session."""
+    logger.info("Setup test database.")
+    client = docker.from_env()
+
+    uri = mock_sett.connection_string
+    # if database_exists(uri):
+    #     drop_database(uri)
+    container = client.containers.run(
+        "postgis/postgis:12-3.2",
+        environment={
+            "POSTGRES_USER": mock_sett.POSTGRES_USER,
+            "POSTGRES_PASSWORD": mock_sett.POSTGRES_PASSWORD,
+            "POSTGRES_DB": mock_sett.POSTGRES_DB,
+        },
+        ports={"5432": f"{mock_sett.POSTGRES_PORT}/tcp"},
+        detach=True,
+    )
+    time.sleep(10)
+    run_alembic_migrations(uri, get_test_engine(), testing_flag="True")
+    yield container
+
+    logger.info("Tear down test database.")
+    drop_database(uri)
+    container.stop()
+    container.remove()
+
+
+def run_alembic_migrations(
+    db_uri: str, engine: Engine, testing_flag: str = "False"
+) -> None:
+    """Run Alembic migrations to set up the database schema."""
+    logger.info("Setup alembic config")
+    path = get_alembic_path()
+    alembic_cfg = Config(path)
+    alembic_cfg.set_main_option("is_testing", testing_flag)
+    alembic_cfg.set_main_option("sqlalchemy.url", db_uri)
+    with engine.begin() as conn:
+        alembic_cfg.attributes["connection"] = conn
+    command.upgrade(alembic_cfg, "head")
+
+
+def get_test_engine() -> Engine:
+    return create_engine(mock_sett.connection_string)
+
+
+@pytest.fixture
+def test_session() -> Session:
+    session_maker = sessionmaker(
+        autocommit=False, autoflush=False, bind=get_test_engine()
+    )
+    session = session_maker()
+    try:
+        yield session
+    finally:
+        session.close()

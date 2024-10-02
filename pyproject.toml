@@ -36,6 +36,8 @@ dev = [
     "black==24.2.0",
     "pre-commit",
     "pylama[radon,mypy,toml]",
+    "pytest==8.3.3",
+    "docker==7.1.0",
 ]
 
 [tool.setuptools.packages.find]
