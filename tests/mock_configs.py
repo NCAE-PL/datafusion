@@ -8,8 +8,8 @@ TEST_DATABASE_CONFIG: dict[str, str] = {
 
 
 BDOT_CONFIG: dict[str, str] = {
-    "nr_powiatu": "18",
-    "nr_wojewodztwa": "1863",
+    "nr_powiatu": "1863",
+    "nr_wojewodztwa": "18",
     "layer_name": "OT_BUBD_A",
     "tmp_table_name": "bdot",
     "tmp_table_schema": "tmp",
