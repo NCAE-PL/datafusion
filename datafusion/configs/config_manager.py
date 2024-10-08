@@ -27,7 +27,7 @@ class ConfigManager(metaclass=ConfigManagerMeta):
     def from_config_ini(cls, path: Path) -> Self:
         if not path.exists() or path.suffix != ".ini":
             raise ConfigManagerValidationException(
-                "Config.ini file was not found in the project's root, or it is not an 'ini' extension."
+                f"Path: {path} does not exist or it is not an 'ini' extension."
             )
         config = configparser.ConfigParser()
         config.read(path)

@@ -11,23 +11,23 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy_utils import drop_database
 
+from datafusion.configs.bdot_config import BDOTConfig
+from datafusion.configs.config_manager import ConfigManager
 from datafusion.database.settings import DBSettings
-from tests.mock_configs import TEST_DATABASE_CONFIG
+from tests.mock_configs import BDOT_CONFIG, TEST_DATABASE_CONFIG
 from tests.utils import get_alembic_path
 
 logger = logging.getLogger(__name__)
 mock_sett: Final = DBSettings(**TEST_DATABASE_CONFIG)
 
 
-@pytest.fixture(scope="session", autouse=True)
+@pytest.fixture(scope="session")
 def setup_and_teardown_test_db():
     """Fixture to set up and tear down a Docker container for the test session."""
     logger.info("Setup test database.")
     client = docker.from_env()
 
     uri = mock_sett.connection_string
-    # if database_exists(uri):
-    #     drop_database(uri)
     container = client.containers.run(
         "postgis/postgis:12-3.2",
         environment={
@@ -76,3 +76,15 @@ def test_session() -> Session:
         yield session
     finally:
         session.close()
+
+
+@pytest.fixture
+def mock_config_manager() -> ConfigManager:
+    return ConfigManager(
+        bdot=BDOTConfig(**BDOT_CONFIG),
+    )
+
+
+@pytest.fixture
+def mock_database_settings() -> DBSettings:
+    return DBSettings(**TEST_DATABASE_CONFIG)

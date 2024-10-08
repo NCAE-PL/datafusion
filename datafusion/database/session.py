@@ -11,9 +11,7 @@ _engine = create_engine(db_settings.connection_string)
 _session_maker = sessionmaker(autocommit=False, autoflush=False, bind=_engine)
 
 
-def get_engine(con_str: str | None = None) -> Engine:
-    if con_str:
-        return create_engine(con_str)
+def get_engine() -> Engine:
     return _engine
 
 

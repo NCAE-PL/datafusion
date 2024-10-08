@@ -3,6 +3,7 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 import pandas as pd
+import pytest
 import requests
 from osgeo import ogr
 from sqlalchemy import select
@@ -16,6 +17,7 @@ from tests.conftest import get_test_engine
 from tests.utils import get_resources
 
 
+@pytest.mark.usefixtures("setup_and_teardown_test_db")
 def test_run(
     test_session: Session,
     mock_config_manager: ConfigManager,
