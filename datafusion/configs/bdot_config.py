@@ -19,10 +19,12 @@ class BDOTConfig(BaseSettings):
     source_column_map: dict[str, str] | None = None
 
     def model_post_init(self, __context):
-        self.url = self._set_url()
-        self.source_column_map = self._get_map_from_json(
-            MAPPER_PATH / "bdot_mapper.json"
-        )
+        if not self.url:
+            self.url = self._set_url()
+        if not self.source_column_map:
+            self.source_column_map = self._get_map_from_json(
+                MAPPER_PATH / "bdot_mapper.json"
+            )
 
     def _set_url(self) -> str:
         return urljoin(

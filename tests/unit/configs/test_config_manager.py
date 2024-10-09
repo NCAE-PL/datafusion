@@ -1,0 +1,83 @@
+import configparser
+from pathlib import Path
+
+import pytest
+
+from datafusion.configs.bdot_config import BDOTConfig
+from datafusion.configs.config_manager import ConfigManager
+from datafusion.configs.exceptions import ConfigManagerValidationException
+from tests.mock_configs import BDOT_CONFIG
+
+
+@pytest.fixture
+def config_manager() -> ConfigManager:
+    return ConfigManager(bdot=BDOTConfig(**BDOT_CONFIG))
+
+
+def test_config_manager_single_instance(config_manager: ConfigManager) -> None:
+    second_instance = ConfigManager(
+        bdot=BDOTConfig(
+            url="dummy_url",
+            nr_powiatu="99",
+            nr_wojewodztwa="9999",
+            layer_name="dummy_layer_name",
+            tmp_table_name="dummy_table_name",
+            tmp_table_schema="dummy_table_schema",
+            geom_col_name="dummy_geom_col_name",
+            source_column_map={"dummy_key": "dummy_value"},
+        )
+    )
+
+    assert config_manager.bdot.url == second_instance.bdot.url
+    assert config_manager.bdot.nr_powiatu == second_instance.bdot.nr_powiatu
+    assert config_manager.bdot.nr_wojewodztwa == second_instance.bdot.nr_wojewodztwa
+    assert config_manager.bdot.layer_name == second_instance.bdot.layer_name
+    assert config_manager.bdot.tmp_table_name == second_instance.bdot.tmp_table_name
+    assert config_manager.bdot.tmp_table_schema == second_instance.bdot.tmp_table_schema
+    assert config_manager.bdot.geom_col_name == second_instance.bdot.geom_col_name
+    assert (
+        config_manager.bdot.source_column_map == second_instance.bdot.source_column_map
+    )
+
+
+@pytest.mark.parametrize(
+    "path, expected_exception",
+    [
+        pytest.param(
+            Path("dummy_path"),
+            "Path: dummy_path does not exist or it is not an 'ini' extension.",
+            id="invalid path",
+        ),
+        pytest.param(
+            Path(__file__),
+            f"Path: {Path(__file__)} does not exist or it is not an 'ini' extension.",
+            id="invalid extension",
+        ),
+    ],
+)
+def test_from_config_ini_path(path: Path, expected_exception: str) -> None:
+    with pytest.raises(ConfigManagerValidationException) as e_info:
+        ConfigManager.from_config_ini(path)
+    assert str(e_info.value) == expected_exception
+
+
+@pytest.mark.parametrize(
+    "section_list, expected_exception",
+    [
+        pytest.param(
+            ["invalid_section_name"],
+            "Sections defined in config file are invalid: ['invalid_section_name']",
+            id="invalid section",
+        ),
+    ],
+)
+def test_validate_sections(
+    config_manager: ConfigManager, section_list: list[str], expected_exception: str
+) -> None:
+    config = configparser.ConfigParser()
+    for s in section_list:
+        config.add_section(s)
+        config.set(s, "dummy_option", "dummy_value")
+    with pytest.raises(ConfigManagerValidationException) as e_info:
+        config_manager._validate_sections(config)
+    assert str(e_info.value) == expected_exception

@@ -1,10 +1,9 @@
 import configparser
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final, Self
+from typing import Self
 
 from datafusion.configs.bdot_config import BDOTConfig
-from datafusion.configs.default_paths import CONFIG_INI_PATH
 from datafusion.configs.exceptions import ConfigManagerValidationException
 
 _DEFAULT_CONFIG_SECTIONS = ["bdot", "kiut", "ceeb", "pvgis"]
@@ -28,7 +27,7 @@ class ConfigManager(metaclass=ConfigManagerMeta):
     def from_config_ini(cls, path: Path) -> Self:
         if not path.exists() or path.suffix != ".ini":
             raise ConfigManagerValidationException(
-                "Config.ini file was not found in the project's root, or it is not an 'ini' extension."
+                f"Path: {path} does not exist or it is not an 'ini' extension."
             )
         config = configparser.ConfigParser()
         config.read(path)
@@ -45,6 +44,3 @@ class ConfigManager(metaclass=ConfigManagerMeta):
             raise ConfigManagerValidationException(
                 f"Sections defined in config file are invalid: {diff}"
             )
-
-
-config_manager: Final = ConfigManager.from_config_ini(CONFIG_INI_PATH)
