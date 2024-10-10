@@ -80,3 +80,7 @@ tmp_table_name = Name of database temporary table name
 tmp_table_schema = Name of database temporary schema name
 geom_col_name = Name of nested element in GML, contained geometry data (the most common: geometria, geometry, wkb_geometry)
 ```
+
+## Database migration
+
+1. Make changes to model class in `datafusion/database/models/` directory

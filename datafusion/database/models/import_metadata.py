@@ -4,7 +4,7 @@ from sqlalchemy import Column, DateTime, Integer, String
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy_json import mutable_json_type
 
-from datafusion.database.models.base import Base
+from datafusion.database.models.base_class import Base
 
 
 class ImportMetadata(Base):

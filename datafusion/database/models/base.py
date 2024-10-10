@@ -1,18 +1,12 @@
 from sqlalchemy import MetaData
 from sqlalchemy.ext.declarative import as_declarative
 
-
-meta = MetaData(
-    naming_convention={
-        "ix": "ix_%(column_0_label)s",
-        "uq": "uq_%(table_name)s_%(column_0_name)s",
-        "ck": "ck_%(table_name)s_%(constraint_name)s",
-        "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
-        "pk": "pk_%(table_name)s",
-    }
-)
-
-
-@as_declarative(metadata=meta)
-class Base:
-    pass
+from datafusion.database.models.administrative_boundary import AdministrativeBoundary
+from datafusion.database.models.base_class import Base
+from datafusion.database.models.bdot import BDOT
+from datafusion.database.models.import_metadata import ImportMetadata
+from datafusion.database.models.kiut_layer import KIUTLayer
+from datafusion.database.models.map import Map
+from datafusion.database.models.mapping_import_to_terc import MappingImportToTerc
+from datafusion.database.models.terc import Terc
+from datafusion.database.models.tile import Tile

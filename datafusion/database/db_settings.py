@@ -14,6 +14,12 @@ class DBSettings(BaseSettings):
     POSTGRES_PORT: int = 5432
 
     DB_STAGING_SCHEMA: str = TEMP_TABLE_NAME
+    DB_SRID: int = 2180  # Poland CS92
+    """
+    SRID - Spatial Reference System Identifier
+    identifier specifying coordinate system, projection
+    and datum for spacial data
+    """
 
     class Config:
         _case_sensitive = True

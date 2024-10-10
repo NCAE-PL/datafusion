@@ -3,8 +3,8 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-from datafusion.database.models import Base
-from datafusion.database.settings import db_settings
+from datafusion.database.db_settings import db_settings
+from datafusion.database.models.base import Base
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -36,7 +36,7 @@ config.set_section_option("alembic", "sqlalchemy.url", url)
 excluded_tables = config.get_section("alembic:exclude").get("tables", "").split(",")
 
 
-def include_object(obj, name, type_, reflected, compare_to):
+def include_object(obj, name, type_, reflected, compare_to) -> bool:
     if type_ == "table" and name in excluded_tables:
         return False
 
@@ -68,7 +68,7 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
-def run_migrations_online():
+def run_migrations_online() -> None:
     """Run migrations in 'online' mode.
 
     In this scenario we need to create an Engine

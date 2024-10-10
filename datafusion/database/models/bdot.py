@@ -4,7 +4,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import declared_attr
 from sqlalchemy_json import mutable_json_type
 
-from datafusion.database.models.base import Base
+from datafusion.database.models.base_class import Base
 
 
 class BDOT(Base):
@@ -21,7 +21,7 @@ class BDOT(Base):
     geom = Column(Geometry("Multipolygon", spatial_index=False))
 
     @declared_attr
-    def __table_args__(self):
+    def __table_args__(self) -> tuple[Index]:
         return (
             Index(
                 "idx_{}_geom".format(self.__tablename__),

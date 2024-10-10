@@ -25,7 +25,7 @@ RUN apt-get update
 RUN apt-get install -y --no-install-recommends \
     libgdal-dev g++ \
     && apt-get autoremove -yqq --purge \
-    && apt-get clean \
+    && apt-get clean  \
     && rm -rf /var/lib/apt/lists/*
 USER airflow
 RUN pip install /opt/datafusion/*.whl

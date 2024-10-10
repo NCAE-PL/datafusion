@@ -1,0 +1,6 @@
+---
+include:
+  - project: cae/gitlabcitemplates
+    file: dockertestdeploy.gitlab-ci.yml
+  - project: cae/gitlabcitemplates
+    file: python.gitlab-ci.yml

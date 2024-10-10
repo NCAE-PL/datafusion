@@ -5,10 +5,12 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.schema import CreateSchema
 
-from datafusion.database.settings import db_settings
+from datafusion.database.db_settings import db_settings
 
 _engine = create_engine(db_settings.connection_string)
 _session_maker = sessionmaker(autocommit=False, autoflush=False, bind=_engine)
+
+SessionLocal = _session_maker
 
 
 def get_engine() -> Engine:

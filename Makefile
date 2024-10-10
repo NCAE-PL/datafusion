@@ -1,9 +1,9 @@
-EDITABLE ?= no
+EDITABLE ?= yes
 
 ifeq ($(EDITABLE), yes)
-	PIP_INSTALL := pip install -U -e .[dev]
+	PIP_INSTALL := pip install -U -e ".[dev]"
 else
-	PIP_INSTALL := pip install -U .[dev]
+	PIP_INSTALL := pip install -U ".[dev]"
 endif
 
 

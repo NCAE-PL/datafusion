@@ -118,3 +118,5 @@ dmypy.json
 cython_debug/
 
 .idea
+
+config.ini
