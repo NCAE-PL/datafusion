@@ -27,6 +27,7 @@ dependencies = [
     "psycopg2-binary~=2.9.9",
     "sqlalchemy_json~=0.7.0",
     "apache-airflow==2.10.1",
+    "openpyxl==3.1.5",
     "geopandas",
     "owslib",
     "retrying",

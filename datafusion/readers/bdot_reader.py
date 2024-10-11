@@ -9,12 +9,12 @@ from sqlalchemy import Table, bindparam, column, func
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm.session import Session
 
-from datafusion.base_reader import Reader
 from datafusion.configs.config_manager import ConfigManager
+from datafusion.database.db_settings import DBSettings
 from datafusion.database.models.base import Base
 from datafusion.database.models.bdot import BDOT
 from datafusion.database.session import create_schema_if_not_exists
-from datafusion.database.settings import DBSettings
+from datafusion.readers.base_reader import Reader
 from datafusion.utils.crud import create_import_metadata
 from datafusion.utils.ogr import OgrCaller
 from datafusion.utils.sql import build_insert, build_json_column
@@ -47,7 +47,6 @@ class BDOTReader(Reader):
             schema=self.bdot_config.tmp_table_schema, engine=self.engine
         )
         self._get_raw_bdot_data(table_name=full_table_name)
-
         raw_table = Table(
             self.bdot_config.tmp_table_name,
             Base.metadata,
@@ -90,7 +89,6 @@ class BDOTReader(Reader):
                 for col, label in self.bdot_config.source_column_map.items()
             ]
         )
-
         ins = build_insert(
             columns=columns, source=raw_table, destination=BDOT.__table__
         )

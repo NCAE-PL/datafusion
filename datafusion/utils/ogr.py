@@ -3,7 +3,7 @@ from typing import Optional
 
 from osgeo import gdal
 
-from datafusion.database.settings import DBSettings
+from datafusion.database.db_settings import DBSettings
 
 
 class OgrCaller:

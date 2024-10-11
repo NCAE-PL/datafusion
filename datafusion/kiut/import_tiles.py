@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 
 def _is_blank(arr: np.ndarray) -> bool:
-    return all(is_background(arr))
+    return is_background(arr).all()
 
 
 Mapping_Type = list[dict[str, Any]]

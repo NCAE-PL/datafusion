@@ -4,14 +4,35 @@ from pathlib import Path
 import pytest
 
 from datafusion.configs.bdot_config import BDOTConfig
+from datafusion.configs.borders_config import BordersConfig
+from datafusion.configs.ceeb_config import CEEBConfig
 from datafusion.configs.config_manager import ConfigManager
 from datafusion.configs.exceptions import ConfigManagerValidationException
-from tests.mock_configs import BDOT_CONFIG
+from datafusion.configs.kiut_config import KIUTConfig, KIUTImportParams
+from datafusion.configs.teryt_config import TerytConfig
+from tests.mock_configs import (
+    BDOT_CONFIG,
+    BORDER_CONFIG,
+    CEEB_CONFIG,
+    CEEB_MOCK_FILE,
+    KIUT_CONFIG,
+    KIUT_IMPORT_PARAMS,
+    TERYT_CONFIG,
+    ResourcesSubDirectory,
+)
+from tests.utils import get_resources
 
 
 @pytest.fixture
 def config_manager() -> ConfigManager:
-    return ConfigManager(bdot=BDOTConfig(**BDOT_CONFIG))
+    return ConfigManager(
+        bdot=BDOTConfig(**BDOT_CONFIG),
+        teryt=TerytConfig(**TERYT_CONFIG),
+        border=BordersConfig(**BORDER_CONFIG),
+        kiut_config=KIUTConfig(**KIUT_CONFIG),
+        kiut_import_params=KIUTImportParams(**KIUT_IMPORT_PARAMS),
+        ceeb=CEEBConfig(**CEEB_CONFIG),
+    )
 
 
 def test_config_manager_single_instance(config_manager: ConfigManager) -> None:
@@ -25,7 +46,11 @@ def test_config_manager_single_instance(config_manager: ConfigManager) -> None:
             tmp_table_schema="dummy_table_schema",
             geom_col_name="dummy_geom_col_name",
             source_column_map={"dummy_key": "dummy_value"},
-        )
+        ),
+        ceeb=CEEBConfig(
+            file_path=get_resources(f"{ResourcesSubDirectory.CEEB}/{CEEB_MOCK_FILE}"),
+            tmp_table_schema="",
+        ),
     )
 
     assert config_manager.bdot.url == second_instance.bdot.url

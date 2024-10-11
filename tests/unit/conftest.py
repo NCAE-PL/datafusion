@@ -2,7 +2,7 @@ import pytest
 from sqlalchemy.orm import Session
 
 from datafusion.configs.config_manager import ConfigManager
-from datafusion.database.settings import DBSettings
+from datafusion.database.db_settings import DBSettings
 from datafusion.readers.bdot_reader import BDOTReader
 from tests.conftest import get_test_engine
 

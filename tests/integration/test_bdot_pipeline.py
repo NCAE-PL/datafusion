@@ -10,10 +10,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from datafusion.configs.config_manager import ConfigManager
+from datafusion.database.db_settings import DBSettings
 from datafusion.database.models.bdot import BDOT
-from datafusion.database.settings import DBSettings
 from datafusion.readers.bdot_reader import BDOTReader
 from tests.conftest import get_test_engine
+from tests.mock_configs import BDOT_MOCK_MAPPER, ResourcesSubDirectory
 from tests.utils import get_resources
 
 
@@ -45,7 +46,7 @@ def test_run(
     tested_df = tested_df[expected_common_columns]
 
     mapper = mock_config_manager.bdot._get_map_from_json(
-        get_resources("bdot/bdot_mapper.json")
+        get_resources(f"{ResourcesSubDirectory.BDOT}/{BDOT_MOCK_MAPPER}")
     )
 
     response = requests.get(mock_config_manager.bdot.url)

@@ -6,8 +6,8 @@ import pandas as pd
 import pytest
 
 from datafusion.configs.config_manager import ConfigManager
+from datafusion.database.db_settings import DBSettings
 from datafusion.database.session import create_schema_if_not_exists
-from datafusion.database.settings import DBSettings
 from datafusion.readers.bdot_reader import BDOTReader
 from datafusion.utils.ogr import OgrCaller
 from tests.conftest import get_test_engine

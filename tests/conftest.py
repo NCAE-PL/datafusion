@@ -12,9 +12,21 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy_utils import drop_database
 
 from datafusion.configs.bdot_config import BDOTConfig
+from datafusion.configs.borders_config import BordersConfig
+from datafusion.configs.ceeb_config import CEEBConfig
 from datafusion.configs.config_manager import ConfigManager
-from datafusion.database.settings import DBSettings
-from tests.mock_configs import BDOT_CONFIG, TEST_DATABASE_CONFIG
+from datafusion.configs.kiut_config import KIUTConfig, KIUTImportParams
+from datafusion.configs.teryt_config import TerytConfig
+from datafusion.database.db_settings import DBSettings
+from tests.mock_configs import (
+    BDOT_CONFIG,
+    BORDER_CONFIG,
+    CEEB_CONFIG,
+    KIUT_CONFIG,
+    KIUT_IMPORT_PARAMS,
+    TERYT_CONFIG,
+    TEST_DATABASE_CONFIG,
+)
 from tests.utils import get_alembic_path
 
 logger = logging.getLogger(__name__)
@@ -82,6 +94,11 @@ def test_session() -> Session:
 def mock_config_manager() -> ConfigManager:
     return ConfigManager(
         bdot=BDOTConfig(**BDOT_CONFIG),
+        teryt=TerytConfig(**TERYT_CONFIG),
+        border=BordersConfig(**BORDER_CONFIG),
+        kiut_config=KIUTConfig(**KIUT_CONFIG),
+        kiut_import_params=KIUTImportParams(**KIUT_IMPORT_PARAMS),
+        ceeb=CEEBConfig(**CEEB_CONFIG),
     )
 
 

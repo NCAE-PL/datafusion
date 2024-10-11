@@ -1,11 +1,11 @@
-import json
 from pathlib import Path
 from urllib.parse import urljoin
 
 from pydantic_settings import BaseSettings
 
-from datafusion.configs.default_paths import MAPPER_PATH
+from datafusion.configs.default_paths import get_jsons_path
 from datafusion.constants import BDOT_BASE_URL
+from datafusion.utils.utils import read_json
 
 
 class BDOTConfig(BaseSettings):
@@ -23,7 +23,7 @@ class BDOTConfig(BaseSettings):
             self.url = self._set_url()
         if not self.source_column_map:
             self.source_column_map = self._get_map_from_json(
-                MAPPER_PATH / "bdot_mapper.json"
+                get_jsons_path() / "bdot_mapper.json"
             )
 
     def _set_url(self) -> str:
@@ -33,5 +33,4 @@ class BDOTConfig(BaseSettings):
 
     @staticmethod
     def _get_map_from_json(file: Path) -> dict[str, str]:
-        with open(file, "r") as f:
-            return json.load(f)
+        return read_json(file)

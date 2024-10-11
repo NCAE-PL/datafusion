@@ -1,7 +1,9 @@
+from logging import warning
 from typing import Iterator
 
 from sqlalchemy import create_engine, inspect
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.schema import CreateSchema
 
@@ -32,5 +34,6 @@ def create_schema_if_not_exists(schema: str, engine: Engine) -> None:
         try:
             with engine.connect() as conn:
                 conn.execute(CreateSchema(schema))
-        except Exception:
-            pass
+        except SQLAlchemyError as error_msg:
+            # TODO: implement logger
+            warning(error_msg)

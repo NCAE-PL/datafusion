@@ -6,6 +6,7 @@ from typing import Final, Self
 
 from datafusion.configs.bdot_config import BDOTConfig
 from datafusion.configs.borders_config import BordersConfig
+from datafusion.configs.ceeb_config import CEEBConfig
 from datafusion.configs.exceptions import ConfigManagerValidationException
 from datafusion.configs.kiut_config import (
     AnalyzeColorsOnMapConfig,
@@ -70,6 +71,7 @@ class ConfigManager(metaclass=ConfigManagerMeta):
     border: BordersConfig
     kiut_config: KIUTConfig
     kiut_import_params: KIUTImportParams
+    ceeb: CEEBConfig
 
     @classmethod
     def from_config_ini(cls, path: Path) -> Self:
@@ -86,6 +88,7 @@ class ConfigManager(metaclass=ConfigManagerMeta):
         borders_config = BordersConfig(**config[BORDERS_LABEL])
         kiut_config = cls.parse_kiut(config)
         kiut_import_params = cls.parse_kiut_import_params(config)
+        ceeb_config = CEEBConfig(**config["ceeb"])
 
         return cls(
             bdot=bdot_config,
@@ -93,6 +96,7 @@ class ConfigManager(metaclass=ConfigManagerMeta):
             border=borders_config,
             kiut_config=kiut_config,
             kiut_import_params=kiut_import_params,
+            ceeb=ceeb_config,
         )
 
     @staticmethod
