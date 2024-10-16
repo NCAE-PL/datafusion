@@ -10,7 +10,7 @@ from tests.utils import compare_xmls
 
 def test_bdot_fetch_layer(bdot_reader: BDOTReader) -> None:
     with TemporaryDirectory() as tmp_dir:
-        content = BytesIO(bdot_reader.read(bdot_reader.bdot_config.url))
+        content = BytesIO(bdot_reader.read(bdot_reader.config.url))
 
         tested_layer = bdot_reader._fetch_layer(content, tmp_dir)
         tested_layer = tested_layer.rename(tested_layer.parent / "tested_xml.xml")
@@ -19,7 +19,7 @@ def test_bdot_fetch_layer(bdot_reader: BDOTReader) -> None:
             building_xmls = [
                 file
                 for file in _zip.infolist()
-                if bdot_reader.bdot_config.layer_name in file.filename
+                if bdot_reader.config.layer_name in file.filename
             ]
             if len(building_xmls) == 1:
                 building_xml = building_xmls[0]

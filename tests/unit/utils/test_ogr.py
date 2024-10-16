@@ -74,7 +74,7 @@ def test_ogr_caller(
 
     test_engine = get_test_engine(mock_database_settings)
     with TemporaryDirectory() as tmp_dir:
-        content = BytesIO(bdot_reader.read(bdot_reader.bdot_config.url))
+        content = BytesIO(bdot_reader.read(bdot_reader.config.url))
         layer = bdot_reader._fetch_layer(content, Path(tmp_dir))
         create_schema_if_not_exists(
             mock_config_manager.bdot.tmp_table_schema, test_engine

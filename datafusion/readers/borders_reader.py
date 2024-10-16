@@ -6,7 +6,6 @@ from owslib.wfs import WebFeatureService
 from sqlalchemy import Table, select, text
 from sqlalchemy.orm import Session
 
-from datafusion.base_reader import Reader
 from datafusion.configs.borders_config import BordersConfig
 from datafusion.constants import CONFIG_KEY
 from datafusion.database.db_settings import DBSettings
@@ -17,6 +16,7 @@ from datafusion.database.session import (
     create_schema_if_not_exists,
     get_engine,
 )
+from datafusion.readers.base_reader import Reader
 from datafusion.utils.crud import create_import_metadata
 from datafusion.utils.ogr import OgrCaller
 

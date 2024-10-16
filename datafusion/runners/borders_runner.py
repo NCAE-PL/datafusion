@@ -4,6 +4,7 @@ from pathlib import Path
 import click
 
 from datafusion.configs.config_manager import ConfigManager
+from datafusion.database.db_settings import db_settings
 from datafusion.readers.borders_reader import BordersReader
 from datafusion.utils.setup_logging import setup_logging
 
@@ -15,7 +16,7 @@ _logger = logging.getLogger(__name__)
 def import_borders(config_path: Path) -> None:
     _logger.info("Importing borders with config from file %s", str(config_path))
     config_manager = ConfigManager.from_config_ini(Path(config_path))
-    borders_reader = BordersReader(config_manager.border)
+    borders_reader = BordersReader(config_manager.border, db_settings)
     borders_reader.run()
 
 

@@ -1,13 +1,17 @@
 from abc import ABC, abstractmethod
 from pathlib import Path
 
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from datafusion.configs.bdot_config import BDOTConfig
 from datafusion.configs.ceeb_config import CEEBConfig
+from datafusion.configs.kiut_config import KIUTConfig
 from datafusion.database.models.import_metadata import ImportMetadata
-from datafusion.database.session import create_schema_if_not_exists, get_engine
+from datafusion.database.session import create_schema_if_not_exists
 from datafusion.utils.crud import create_import_metadata
+
+_ALLOWED_CONFIGS_T = BDOTConfig | CEEBConfig | KIUTConfig
 
 
 class Reader(ABC):
@@ -16,17 +20,21 @@ class Reader(ABC):
     def run(self) -> None:
         pass
 
-    def _get_meta_obj(
-        self, session: Session, table_name: str, config: BDOTConfig | CEEBConfig
+    @staticmethod
+    def get_meta_obj(
+        session: Session,
+        table_name: str,
+        config: _ALLOWED_CONFIGS_T,
+        engine: Engine,
+        use_tmp_schema: bool = True,
     ) -> ImportMetadata:
-        engine = get_engine()
-        config = self._cast_all_paths_to_str(config)
         meta_obj = create_import_metadata(
             session=session,
             table_name=table_name,
             metadata={"config": dict(config)},
         )
-        create_schema_if_not_exists(schema=config.tmp_table_schema, engine=engine)
+        if use_tmp_schema:
+            create_schema_if_not_exists(schema=config.tmp_table_schema, engine=engine)
         return meta_obj
 
     @staticmethod

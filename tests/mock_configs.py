@@ -32,7 +32,7 @@ BDOT_CONFIG: dict[str, str] = {
 
 
 TERYT_CONFIG: dict[str, str] = {
-    "terc_urzedowy_xml_path": "tests/assets/TERC_Urzedowy_2024-09-30.xml",
+    "terc_urzedowy_xml_path": "tests/resources/kiut/TERC_Urzedowy.xml",
 }
 
 
@@ -56,6 +56,6 @@ KIUT_IMPORT_PARAMS: dict[str, str | list[str]] = {
 }
 
 CEEB_CONFIG: dict[str, str] = {
-    "file_path": get_resources(f"{ResourcesSubDirectory.CEEB}/{CEEB_MOCK_FILE}"),
+    "file_path": str(get_resources(f"{ResourcesSubDirectory.CEEB}/{CEEB_MOCK_FILE}")),
     "tmp_table_schema": "tmp",
 }

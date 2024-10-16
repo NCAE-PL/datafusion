@@ -1,6 +1,6 @@
 from sqlalchemy import Column, ForeignKey, Integer
 
-from datafusion.database.models.base import Base
+from datafusion.database.models.base_class import Base
 
 
 class CEEB(Base):

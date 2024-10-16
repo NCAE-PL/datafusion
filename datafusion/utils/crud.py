@@ -19,7 +19,6 @@ def create_import_metadata(
 def create_import_to_terc_mapping(
     db: Session, import_id: int, terc: str
 ) -> MappingImportToTerc:
-
     obj = MappingImportToTerc(import_id=import_id, terc=terc)
     db.add(obj)
     db.flush()

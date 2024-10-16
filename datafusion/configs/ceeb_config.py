@@ -6,11 +6,11 @@ from datafusion.configs.exceptions import ConfigManagerValidationException
 
 
 class CEEBConfig(BaseSettings):
-    file_path: Path
+    file_path: str
     tmp_table_schema: str
 
     def model_post_init(self, __context):
-        self._validate_file_path(self.file_path)
+        self._validate_file_path(Path(self.file_path))
 
     @staticmethod
     def _validate_file_path(file_path: Path) -> None:

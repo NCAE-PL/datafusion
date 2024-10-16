@@ -21,19 +21,20 @@ class CEEBReader(Reader):
         engine: Engine,
         db_settings: DBSettings,
     ) -> None:
-        self.ceeb_config = config_manager.ceeb
+        self.config = config_manager.ceeb
         self.db_settings = db_settings
         self.session = session
         self.engine = engine
 
     def run(self) -> None:
-        data = self.read_from_file(Path(self.ceeb_config.file_path))
+        data = self.read_from_file(Path(self.config.file_path))
         self.validate(data=data)
 
-        meta_obj = self._get_meta_obj(
+        meta_obj = self.get_meta_obj(
             session=self.session,
             table_name=CEEB.__tablename__,
-            config=self.ceeb_config,
+            config=self.config,
+            engine=self.engine,
         )
         data["import_id"] = meta_obj.id
         data.to_sql(

@@ -48,8 +48,25 @@ def test_config_manager_single_instance(config_manager: ConfigManager) -> None:
             source_column_map={"dummy_key": "dummy_value"},
         ),
         ceeb=CEEBConfig(
-            file_path=get_resources(f"{ResourcesSubDirectory.CEEB}/{CEEB_MOCK_FILE}"),
-            tmp_table_schema="",
+            file_path=str(
+                get_resources(f"{ResourcesSubDirectory.CEEB}/{CEEB_MOCK_FILE}")
+            ),
+            tmp_table_schema="tmp",
+        ),
+        teryt=TerytConfig(terc_urzedowy_xml_path=get_resources("kiut/TERC_Urzedowy")),
+        border=BordersConfig(
+            url="https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WFS/AdministrativeBoundaries",
+            layer_name="A05_Granice_jednostek_ewidencyjnych",
+            tmp_table_name="tmp_administative_boundaries",
+            wfs_version="1.1.0",
+            timeout="600",
+            tmp_table_schema="tmp",
+        ),
+        kiut_config=KIUTConfig(
+            number_of_slices_of_image_side=50,
+        ),
+        kiut_import_params=KIUTImportParams(
+            terc="2212011",
         ),
     )
 

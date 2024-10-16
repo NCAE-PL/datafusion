@@ -1,5 +1,4 @@
-from sqlalchemy import MetaData
-from sqlalchemy.ext.declarative import as_declarative
+# flake8: noqa
 
 from datafusion.database.models.administrative_boundary import AdministrativeBoundary
 from datafusion.database.models.base_class import Base

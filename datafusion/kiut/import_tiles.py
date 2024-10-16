@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 
 def _is_blank(arr: np.ndarray) -> bool:
-    return is_background(arr).all()
+    return all(is_background(arr))
 
 
 Mapping_Type = list[dict[str, Any]]
@@ -36,7 +36,6 @@ def _process_map(
     srid: int,
 ) -> Mapping_Type:
     map_id = map_data["id"]
-    # logger.debug("Process map %d", map_id)
     image = Image.open(io.BytesIO(map_data["image"]))
     image = image.convert("RGBA")
     list_of_mappings = []  # type: ignore
@@ -65,9 +64,6 @@ def _process_map(
                 "geom": from_shape(tile.get_geom(), srid=srid),
                 "layer": layername2id[layer],
                 "debug": debug_data,
-                # (map_id == 2604) &
-                # (debug_data["col_slice"] == "(820, 830)")
-                # & (debug_data["row_slice"]: "(980, 990)")
                 "image": image_to_bytes(tile.get_image()),
             }
             list_of_mappings.append(mapping)
