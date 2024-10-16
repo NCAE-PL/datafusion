@@ -1,17 +1,17 @@
 from dotenv import load_dotenv
 from pydantic_settings import BaseSettings
 
-from datafusion.constants import LOCALHOST, TEMP_TABLE_NAME
+from datafusion.constants import TEMP_TABLE_NAME
 
 load_dotenv()
 
 
 class DBSettings(BaseSettings):
-    POSTGRES_HOST_ADDRESS: str = LOCALHOST
+    POSTGRES_HOST: str
     POSTGRES_DB: str
     POSTGRES_USER: str
     POSTGRES_PASSWORD: str
-    POSTGRES_PORT: int = 5432
+    POSTGRES_PORT: str
 
     DB_STAGING_SCHEMA: str = TEMP_TABLE_NAME
     DB_SRID: int = 2180  # Poland CS92
@@ -27,8 +27,8 @@ class DBSettings(BaseSettings):
     @property
     def connection_string(self) -> str:
         return (
-            f"postgresql://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}@"
-            f"{self.POSTGRES_HOST_ADDRESS}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
+            f"postgresql+psycopg2://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}@"
+            f"{self.POSTGRES_HOST}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
         )
 
 

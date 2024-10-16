@@ -16,6 +16,6 @@ def bdot_reader(
     return BDOTReader(
         config_manager=mock_config_manager,
         session=test_session,
-        engine=get_test_engine(),
+        engine=get_test_engine(mock_database_settings),
         db_settings=mock_database_settings,
     )

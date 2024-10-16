@@ -13,7 +13,7 @@ class ResourcesSubDirectory:
 
 
 TEST_DATABASE_CONFIG: dict[str, str] = {
-    "POSTGRES_HOST_ADDRESS": "localhost",
+    "POSTGRES_HOST": "localhost",
     "POSTGRES_DB": "test_postgres",
     "POSTGRES_USER": "test_postgres",
     "POSTGRES_PASSWORD": "test_postgres",

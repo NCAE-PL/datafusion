@@ -65,7 +65,6 @@ def ogr(mock_config_manager: ConfigManager) -> OgrCaller:
     )
 
 
-@pytest.mark.usefixtures("setup_and_teardown_test_db")
 def test_ogr_caller(
     mock_config_manager: ConfigManager,
     bdot_reader: BDOTReader,
@@ -73,7 +72,7 @@ def test_ogr_caller(
     mock_database_settings: DBSettings,
 ) -> None:
 
-    test_engine = get_test_engine()
+    test_engine = get_test_engine(mock_database_settings)
     with TemporaryDirectory() as tmp_dir:
         content = BytesIO(bdot_reader.read(bdot_reader.bdot_config.url))
         layer = bdot_reader._fetch_layer(content, Path(tmp_dir))

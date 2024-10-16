@@ -21,7 +21,7 @@ class OgrCaller:
         self, file: Path, db_settings: DBSettings, replace: bool = True
     ) -> None:
         db_params = (
-            f"PG:host={db_settings.POSTGRES_HOST_ADDRESS} "
+            f"PG:host={db_settings.POSTGRES_HOST} "
             f"user={db_settings.POSTGRES_USER} "
             f"port={db_settings.POSTGRES_PORT} "
             f"password={db_settings.POSTGRES_PASSWORD} "

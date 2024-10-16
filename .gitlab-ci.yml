@@ -1,6 +1,23 @@
----
-include:
-  - project: cae/gitlabcitemplates
-    file: dockertestdeploy.gitlab-ci.yml
-  - project: cae/gitlabcitemplates
-    file: python.gitlab-ci.yml
+stages:
+  - test
+
+variables:
+  POSTGRES_DB: postgres
+  POSTGRES_USER: postgres
+  POSTGRES_PASSWORD: postgres
+  POSTGRES_PORT: 5432
+  POSTGRES_HOST: db
+
+services:
+  - name: "docker.nexus.services.idea.edu.pl/postgis/postgis:12-3.2"
+    alias: db
+
+run_tests:
+  stage: test
+  image: docker.nexus.services.idea.edu.pl/datafusion
+  before_script:
+    - pip install --upgrade pip setuptools wheel
+    - pip install .[dev]
+    - alembic upgrade head
+  script:
+    - python -m pytest tests/
