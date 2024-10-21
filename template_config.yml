@@ -1,0 +1,40 @@
+---
+bdot:
+  nr_powiatu: '1863'
+  nr_wojewodztwa: '18'
+  layer_name: OT_BUDB_A
+  tmp_table_name: bdot
+  tmp_table_schema: tmp
+  geom_col_name: geometria
+
+teryt:
+  terc_urzedowy_xml_path: tests/resources/kiut/TERC_Urzedowy.xml
+
+borders:
+  url: https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WFS/AdministrativeBoundaries
+  layer_name: A05_Granice_jednostek_ewidencyjnych
+  tmp_table_name: tmp_administative_boundaries
+  wfs_version: 1.1.0
+  timeout: 600
+  tmp_table_schema: tmp
+
+kiut:
+  terc: '2212011'
+  layers:
+    - przewod_cieplowniczy
+    - przewod_gazowy
+  polygonization:
+    grid_existence_threshold: 0.005
+    method: ANALYZE_COLORS_ON_MAP
+    background_rgba: 0, 0, 0, 0
+  wms:
+    bbox_size: 500
+    image_size: 1000
+    url: https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaUzbrojeniaTerenu
+    version: 1.3.0
+    srid: 2180
+  number_of_slices_of_image_side: 50
+
+ceeb:
+  file_path: tests/resources/ceeb/ceeb.csv
+  tmp_table_schema: tmp

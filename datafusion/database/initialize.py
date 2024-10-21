@@ -2,6 +2,7 @@ import logging
 
 from sqlalchemy.orm import Session
 
+from datafusion.configs.teryt_config import TerytConfig
 from datafusion.database.models.kiut_layer import KIUTLayer
 from datafusion.database.models.terc import Terc
 from datafusion.kiut.layers import AllowedLayerNames
@@ -21,12 +22,12 @@ def _add_kiut_layers(db: Session) -> None:
     db.commit()
 
 
-def _add_terc_codes(db: Session) -> None:
+def _add_terc_codes(db: Session, teryt_config: TerytConfig) -> None:
     if not db.query(Terc).first():
-        import_terc_codes(db)
+        import_terc_codes(db, teryt_config)
 
 
-def initialize_kiut_util_database(db: Session) -> None:
+def initialize_kiut_util_database(db: Session, teryt_config: TerytConfig) -> None:
     logger.info("Initializing KIUT util database")
     _add_kiut_layers(db)
-    _add_terc_codes(db)
+    _add_terc_codes(db, teryt_config)

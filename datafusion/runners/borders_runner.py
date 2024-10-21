@@ -3,8 +3,9 @@ from pathlib import Path
 
 import click
 
-from datafusion.configs.config_manager import ConfigManager
+from datafusion.configs.config import Config
 from datafusion.database.db_settings import db_settings
+from datafusion.database.session import get_engine, get_session
 from datafusion.readers.borders_reader import BordersReader
 from datafusion.utils.setup_logging import setup_logging
 
@@ -15,8 +16,15 @@ _logger = logging.getLogger(__name__)
 
 def import_borders(config_path: Path) -> None:
     _logger.info("Importing borders with config from file %s", str(config_path))
-    config_manager = ConfigManager.from_config_ini(Path(config_path))
-    borders_reader = BordersReader(config_manager.border, db_settings)
+    config = Config.from_yml(Path(config_path))
+    session = next(iter(get_session()))
+    engine = get_engine()
+    borders_reader = BordersReader(
+        config=config.borders,
+        db_settings=db_settings,
+        session=session,
+        engine=engine,
+    )
     borders_reader.run()
 
 
@@ -24,7 +32,7 @@ def import_borders(config_path: Path) -> None:
 @click.option(
     "-c",
     "--config",
-    default=Path("config.ini"),
+    default=Path("config.yml"),
     required=True,
     type=click.Path(exists=True, dir_okay=False),
 )

@@ -4,7 +4,6 @@ from enum import StrEnum
 from pydantic import BaseModel
 
 from datafusion.constants import BACKGROUND_RGBA, POLAND_CS92_SRID
-from datafusion.kiut.layers import LAYERS_COLORS, AllowedLayerNames
 from datafusion.utils.typings import RGBA_T
 
 KIUT_URL = "https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaUzbrojeniaTerenu"
@@ -33,7 +32,7 @@ class NotBlankMapConfig(IPolygonizationMethodConfig):
 
 class AnalyzeColorsOnMapConfig(IPolygonizationMethodConfig):
     background_rgba: RGBA_T = BACKGROUND_RGBA
-    layer_colors: dict[AllowedLayerNames, RGBA_T] = LAYERS_COLORS
+    # layer_colors: dict[AllowedLayerNames, RGBA_T] = LAYERS_COLORS
 
     @property
     def name(self) -> str:
@@ -53,15 +52,8 @@ class WMSConfig(BaseModel):
 
 
 class KIUTConfig(BaseModel):
-    number_of_slices_of_image_side: int = 100
-    polygonization: PolygonizationMethodsConfig_T = NotBlankMapConfig()
-    wms: WMSConfig = WMSConfig()
-
-
-class KIUTImportParams(BaseModel):
     terc: str
-    config: KIUTConfig = KIUTConfig()
-    layers: tuple[AllowedLayerNames, ...] = (
-        AllowedLayerNames.przewod_cieplowniczy.value,
-        AllowedLayerNames.przewod_gazowy.value,
-    )
+    layers: list[str]
+    polygonization: PolygonizationMethodsConfig_T
+    wms: WMSConfig
+    number_of_slices_of_image_side: int

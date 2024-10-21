@@ -8,23 +8,24 @@ from osgeo import ogr
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from datafusion.configs.config_manager import ConfigManager
+from datafusion.configs.bdot_config import BDOTConfig
+from datafusion.configs.config import Config
 from datafusion.database.db_settings import DBSettings
 from datafusion.database.models.bdot import BDOT
 from datafusion.readers.bdot_reader import BDOTReader
 from tests.conftest import get_test_engine
-from tests.mock_configs import BDOT_MOCK_MAPPER, ResourcesSubDirectory
+from tests.mock_configs import BDOT_CONFIG, BDOT_MOCK_MAPPER, ResourcesSubDirectory
 from tests.utils import get_resources
 
 
 def test_run(
     test_session: Session,
-    mock_config_manager: ConfigManager,
+    mock_config: Config,
     mock_database_settings: DBSettings,
 ) -> None:
     test_engine = get_test_engine(mock_database_settings)
     bdot_reader = BDOTReader(
-        config_manager=mock_config_manager,
+        config=BDOTConfig(**BDOT_CONFIG),
         session=test_session,
         engine=test_engine,
         db_settings=mock_database_settings,
@@ -43,17 +44,17 @@ def test_run(
         tested_df = pd.read_sql(sql=str(select(BDOT)), con=conn)
     tested_df = tested_df[expected_common_columns]
 
-    mapper = mock_config_manager.bdot._get_map_from_json(
+    mapper = mock_config.bdot._get_map_from_json(
         get_resources(f"{ResourcesSubDirectory.BDOT}/{BDOT_MOCK_MAPPER}")
     )
 
-    response = requests.get(mock_config_manager.bdot.url)
+    response = requests.get(mock_config.bdot.url)
     content = BytesIO(response.content)
     with ZipFile(content) as _zip:
         building_xmls = [
             file
             for file in _zip.infolist()
-            if mock_config_manager.bdot.layer_name in file.filename
+            if mock_config.bdot.layer_name in file.filename
         ]
         if len(building_xmls) == 1:
             building_xml = building_xmls[0]

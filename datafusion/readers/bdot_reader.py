@@ -1,3 +1,4 @@
+import logging
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,7 +10,7 @@ from sqlalchemy import Table, bindparam, column, func
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm.session import Session
 
-from datafusion.configs.config_manager import ConfigManager
+from datafusion.configs.bdot_config import BDOTConfig
 from datafusion.database.db_settings import DBSettings
 from datafusion.database.models.base_class import Base
 from datafusion.database.models.bdot import BDOT
@@ -17,30 +18,33 @@ from datafusion.readers.base_reader import Reader
 from datafusion.utils.ogr import OgrCaller
 from datafusion.utils.sql import build_insert, build_json_column
 
+_logger = logging.getLogger(__name__)
+
 
 class BDOTReader(Reader):
     def __init__(
         self,
-        config_manager: ConfigManager,
+        config: BDOTConfig,
         session: Session,
         engine: Engine,
         db_settings: DBSettings,
     ) -> None:
-        self.config = config_manager.bdot
+        self.config = config
         self.db_settings = db_settings
         self.session = session
         self.engine = engine
 
     def run(self) -> None:
+        _logger.info("Running BDOT reader")
+        _logger.info("Getting meta data")
         meta_obj = self.get_meta_obj(
             session=self.session,
             table_name=BDOT.__tablename__,
             config=self.config,
             engine=self.engine,
         )
-        full_table_name = (
-            f"{self.config.tmp_table_schema}." f"{self.config.tmp_table_name}"
-        )
+        full_table_name = f"{self.config.tmp_table_schema}.{self.config.tmp_table_name}"
+        _logger.info("Getting raw BDOT data")
         self._get_raw_bdot_data(table_name=full_table_name)
         raw_table = Table(
             self.config.tmp_table_name,
@@ -48,6 +52,7 @@ class BDOTReader(Reader):
             autoload_with=self.session.bind,
             schema=self.config.tmp_table_schema,
         )
+        _logger.info("Appending BDOT table")
         self._append_bdot_table(
             self.session,
             meta_obj.id,
@@ -61,6 +66,7 @@ class BDOTReader(Reader):
         import_id: int,
         raw_table: Table,
     ):
+        _logger.debug("Appending bdot data")
         jsonized_cols = [
             column(col.name)
             for col in raw_table.columns
@@ -84,25 +90,33 @@ class BDOTReader(Reader):
                 for col, label in self.config.source_column_map.items()
             ]
         )
+        _logger.debug("Inserting bdot data")
         ins = build_insert(
             columns=columns, source=raw_table, destination=BDOT.__table__
         )
         session.execute(ins, {placeholder: import_id})
 
-    def _fetch_layer(self, content: BinaryIO, tmp_dir: Path) -> Path:
+    def _fetch_layer(self, content: BinaryIO, tmp_dir: Path) -> Path | None:
+        _logger.info("Fetching layer from %s", tmp_dir)
         with ZipFile(content) as _zip:
             building_xmls = [
                 file
                 for file in _zip.infolist()
                 if self.config.layer_name in file.filename
             ]
-            if len(building_xmls) == 1:
-                building_xml = building_xmls[0]
+            if len(building_xmls) != 1:
+                raise ValueError(
+                    f"Layer name {self.config.layer_name} not found config"
+                )
+            # TODO: Print all available layers in xml
+            building_xml = building_xmls[0]
             filepath = _zip.extract(building_xml.filename, path=tmp_dir)
         return Path(filepath)
 
     def _get_raw_bdot_data(self, table_name: str):
+        _logger.info("Getting raw BDOT data %s", table_name)
         with TemporaryDirectory() as tmp_dir:
+            _logger.debug("Using temporary directory: %s", tmp_dir)
             content = BytesIO(self.read(self.config.url))
             layer = self._fetch_layer(content, Path(tmp_dir))
             OgrCaller(
@@ -112,5 +126,6 @@ class BDOTReader(Reader):
 
     @staticmethod
     def read(url: str) -> bytes:
+        _logger.info("Reading from %s", url)
         response = requests.get(url)
         return response.content

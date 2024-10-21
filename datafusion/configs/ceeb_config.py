@@ -1,20 +1,17 @@
-from pathlib import Path
+from typing import Any
 
-from pydantic_settings import BaseSettings
-
-from datafusion.configs.exceptions import ConfigManagerValidationException
+from pydantic import BaseModel, field_validator
 
 
-class CEEBConfig(BaseSettings):
+class CEEBConfig(BaseModel):
     file_path: str
     tmp_table_schema: str
 
-    def model_post_init(self, __context):
-        self._validate_file_path(Path(self.file_path))
-
-    @staticmethod
-    def _validate_file_path(file_path: Path) -> None:
-        if not file_path.exists() or file_path.suffix != ".csv":
-            raise ConfigManagerValidationException(
-                "Path is not exist or it is not a CSV file."
-            )
+    @classmethod
+    @field_validator("file_path")
+    def file_should_exists_and_be_csv(cls, path: Any):
+        if not path.exists():
+            raise ValueError(f"File {path} does not exist")
+        elif path.suffix != ".csv":
+            raise ValueError(f"Path {path} is not a CSV file.")
+        return path

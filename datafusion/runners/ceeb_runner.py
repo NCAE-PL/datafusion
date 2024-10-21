@@ -1,16 +1,26 @@
-from datafusion.configs.config_manager import ConfigManager
-from datafusion.configs.default_paths import get_config_ini_path
+import logging
+from pathlib import Path
+
+import click
+
+from datafusion.configs.config import Config
 from datafusion.database.db_settings import db_settings
 from datafusion.database.session import get_engine, get_session
 from datafusion.readers.ceeb_reader import CEEBReader
+from datafusion.utils.setup_logging import setup_logging
+
+setup_logging()
+
+_logger = logging.getLogger(__name__)
 
 
-def ceeb_runner():
-    config_manager = ConfigManager.from_config_ini(get_config_ini_path())
+def ceeb_runner(config):
+    _logger.info("Starting CEEB runner")
+    config = Config.from_yml(Path(config))
     session = next(iter(get_session()))
     engine = get_engine()
     ceeb_reader = CEEBReader(
-        config_manager=config_manager,
+        config=config.ceeb,
         session=session,
         engine=engine,
         db_settings=db_settings,
@@ -18,5 +28,19 @@ def ceeb_runner():
     ceeb_reader.run()
 
 
+@click.command()
+@click.option(
+    "-c",
+    "--config",
+    default=Path("config.yml"),
+    required=True,
+    type=click.Path(exists=True, dir_okay=False),
+)
+def ceeb_runner_cli(config: Path) -> None:
+    if not isinstance(config, Path):
+        config = Path(config)
+    ceeb_runner(config)
+
+
 if __name__ == "__main__":
-    ceeb_runner()
+    ceeb_runner_cli()

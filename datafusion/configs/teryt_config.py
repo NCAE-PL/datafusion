@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from pydantic_settings import BaseSettings
+from pydantic import BaseModel
 
 
-class TerytConfig(BaseSettings):
+class TerytConfig(BaseModel):
     terc_urzedowy_xml_path: Path

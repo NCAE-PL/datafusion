@@ -47,15 +47,34 @@ BORDER_CONFIG: dict[str, str | int | float] = {
 
 
 KIUT_CONFIG: dict[str, str | int | float] = {
+    "terc": "2212011",
+    "layers": ["przewod_cieplowniczy", "przewod_gazowy"],
+    "polygonization": {
+        "grid_existence_threshold": 0.005,
+        "method": "ANALYZE_COLORS_ON_MAP",
+        "background_rgba": "0, 0, 0, 0",
+    },
+    "wms": {
+        "bbox_size": 500,
+        "image_size": 1000,
+        "url": "https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaUzbrojeniaTerenu",
+        "version": "1.3.0",
+        "srid": 2180,
+    },
     "number_of_slices_of_image_side": 50,
 }
 
-KIUT_IMPORT_PARAMS: dict[str, str | list[str]] = {
-    "terc": "2212011",
-    "layers": ["przewod_cieplowniczy", "przewod_gazowy"],
-}
 
 CEEB_CONFIG: dict[str, str] = {
     "file_path": str(get_resources(f"{ResourcesSubDirectory.CEEB}/{CEEB_MOCK_FILE}")),
     "tmp_table_schema": "tmp",
+}
+
+
+CONFIG = {
+    "bdot": BDOT_CONFIG,
+    "kiut": KIUT_CONFIG,
+    "ceeb": CEEB_CONFIG,
+    "borders": BORDER_CONFIG,
+    "teryt": TERYT_CONFIG,
 }

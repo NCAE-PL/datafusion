@@ -4,6 +4,7 @@ from tempfile import TemporaryDirectory
 
 from owslib.wfs import WebFeatureService
 from sqlalchemy import Table, select, text
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from datafusion.configs.borders_config import BordersConfig
@@ -11,11 +12,7 @@ from datafusion.constants import CONFIG_KEY
 from datafusion.database.db_settings import DBSettings
 from datafusion.database.models.administrative_boundary import AdministrativeBoundary
 from datafusion.database.models.base_class import Base
-from datafusion.database.session import (
-    SessionLocal,
-    create_schema_if_not_exists,
-    get_engine,
-)
+from datafusion.database.session import create_schema_if_not_exists, get_engine
 from datafusion.readers.base_reader import Reader
 from datafusion.utils.crud import create_import_metadata
 from datafusion.utils.ogr import OgrCaller
@@ -24,9 +21,19 @@ _logger = logging.getLogger(__name__)
 
 
 class BordersReader(Reader):
-    def __init__(self, config: BordersConfig, db_settings: DBSettings):
+    def __init__(
+        self,
+        config: BordersConfig,
+        db_settings: DBSettings,
+        session: Session,
+        # TODO: session should be created in context manager based on engine,
+        # there is no need to pass it in constructor
+        engine: Engine,
+    ):
         self.config = config
         self.db_settings = db_settings
+        self.session = session
+        self.engine = engine
 
     def run(self) -> None:
         _logger.info("Reading borders")
@@ -35,47 +42,47 @@ class BordersReader(Reader):
 
     def _import_gmina_borders(self, remove_staging_table: bool = False) -> None:
         _logger.info("START")
-        with SessionLocal() as db:
-            try:
-                _logger.info("Process administrative boundaries.")
-                _logger.debug("Creating metadata")
-                engine = get_engine()
-                # todo: replace it by Reader.create_import_metadata available in ceeb_implementation branch
-                meta_obj = create_import_metadata(
-                    db,
-                    table_name=AdministrativeBoundary.__tablename__,
-                    metadata={CONFIG_KEY: self.config.dict()},
-                )
-                create_schema_if_not_exists(
-                    schema=self.config.tmp_table_schema, engine=engine
-                )
-                _logger.debug("Starting importing data for boundaries")
-                self._import_raw_gminy_boundaries(
-                    url=self.config.url,
-                    table_name=self.config.tmp_table_name,
-                    table_schema=self.config.tmp_table_schema,
-                    tmp_dir_root=Path(self.config.tmp_dir_root),
-                    layer_name=self.config.layer_name,
-                    wfs_version=self.config.wfs_version,
-                    timeout=self.config.timeout,
-                )
 
-                raw_table = Table(
-                    self.config.tmp_table_name,
-                    Base.metadata,
-                    autoload_with=db.bind,
-                    schema=self.config.tmp_table_schema,
-                )
-                self._process_boundaries_normalization(db, raw_table, meta_obj.id)
-                if remove_staging_table:
-                    raw_table.drop(db.bind)
-                db.commit()
-                _logger.info("Administrative boundaries inserted to db")
+        try:
+            _logger.info("Process administrative boundaries.")
+            _logger.debug("Creating metadata")
+            engine = get_engine()
+            # todo: replace it by Reader.create_import_metadata available in ceeb_implementation branch
+            meta_obj = create_import_metadata(
+                self.session,
+                table_name=AdministrativeBoundary.__tablename__,
+                metadata={CONFIG_KEY: self.config.dict()},
+            )
+            create_schema_if_not_exists(
+                schema=self.config.tmp_table_schema, engine=engine
+            )
+            _logger.debug("Starting importing data for boundaries")
+            self._import_raw_gminy_boundaries(
+                url=self.config.url,
+                table_name=self.config.tmp_table_name,
+                table_schema=self.config.tmp_table_schema,
+                tmp_dir_root=Path(self.config.tmp_dir_root),
+                layer_name=self.config.layer_name,
+                wfs_version=self.config.wfs_version,
+                timeout=self.config.timeout,
+            )
 
-            except Exception as e:
-                _logger.error("Failed %s. Changes are rolled back", self.config.url)
-                db.rollback()
-                raise e
+            raw_table = Table(
+                self.config.tmp_table_name,
+                Base.metadata,
+                autoload_with=self.session.bind,
+                schema=self.config.tmp_table_schema,
+            )
+            self._process_boundaries_normalization(self.session, raw_table, meta_obj.id)
+            if remove_staging_table:
+                raw_table.drop(self.session.bind)
+            self.session.commit()
+            _logger.info("Administrative boundaries inserted to db")
+
+        except Exception as e:
+            _logger.error("Failed %s. Changes are rolled back", self.config.url)
+            self.session.rollback()
+            raise e
 
     def _import_raw_gminy_boundaries(
         self,
@@ -135,6 +142,7 @@ class BordersReader(Reader):
             AdministrativeBoundary.name.name,
             AdministrativeBoundary.geom.name,
         ]
-        ins = AdministrativeBoundary.__tablename__.insert().from_select(columns, stm)
+
+        ins = AdministrativeBoundary.__table__.insert().from_select(columns, stm)
         db.execute(ins, {"import_id": import_id})
         db.flush()

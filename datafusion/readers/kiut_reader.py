@@ -3,7 +3,7 @@ import logging
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
-from datafusion.configs.kiut_config import KIUTConfig, KIUTImportParams
+from datafusion.configs.kiut_config import KIUTConfig
 from datafusion.constants import CONFIG_KEY
 from datafusion.database.models.map import Map
 from datafusion.kiut.array_slicer import ArraySlicer
@@ -22,22 +22,20 @@ class KIUTReader(Reader):
     def __init__(
         self,
         config: KIUTConfig,
-        import_params: KIUTImportParams,
         session: Session,
         engine: Engine,
     ) -> None:
         self.config = config
-        self.import_params = import_params
         self.session = session
         self.engine = engine
 
     def run(self) -> None:
         try:
-            for layer in self.import_params.layers:
-                layer_name = layer.value
+            for layer in self.config.layers:
+                layer_name = layer
                 logger.info(
                     "(%s) Import: maps table (layer '%s')",
-                    self.import_params.terc,
+                    self.config.terc,
                     layer_name,
                 )
 
@@ -49,11 +47,11 @@ class KIUTReader(Reader):
     def _run(self, layer_name: str) -> None:
         logger.info(
             "(%s) Import: maps table (layer '%s')",
-            self.import_params.terc,
+            self.config.terc,
             layer_name,
         )
         metadata = {
-            "terc": self.import_params.terc,
+            "terc": self.config.terc,
             "layer_name": layer_name,
             CONFIG_KEY: self.config.model_dump(),
         }
@@ -61,18 +59,18 @@ class KIUTReader(Reader):
             self.session, Map.__tablename__, metadata=metadata
         )
         create_import_to_terc_mapping(
-            self.session, import_id=meta_obj.id, terc=self.import_params.terc
+            self.session, import_id=meta_obj.id, terc=self.config.terc
         )
         import_maps(
             self.session,
             layer_name,
-            terc=self.import_params.terc,
+            terc=self.config.terc,
             import_id=meta_obj.id,
             wms_params=self.config.wms,
         )
         logger.info(
             "(%s) Import: tiles table. (layer '%s')",
-            self.import_params.terc,
+            self.config.terc,
             layer_name,
         )
         polygonizer = get_grid_checker(layer_name, self.config.polygonization)
@@ -80,4 +78,4 @@ class KIUTReader(Reader):
         import_tiles(
             self.session, meta_obj.id, polygonizer, slicer, self.config.wms.srid
         )
-        logger.info("(%s)(%s) Finished.", meta_obj.id, self.import_params.terc)
+        logger.info("(%s)(%s) Finished.", meta_obj.id, self.config.terc)

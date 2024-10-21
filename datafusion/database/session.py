@@ -1,4 +1,4 @@
-from logging import warning
+import logging
 from typing import Iterator
 
 from sqlalchemy import create_engine, inspect
@@ -11,6 +11,7 @@ from datafusion.database.db_settings import db_settings
 
 _engine = create_engine(db_settings.connection_string)
 _session_maker = sessionmaker(autocommit=False, autoflush=False, bind=_engine)
+_logger = logging.getLogger(__name__)
 
 
 def get_engine() -> Engine:
@@ -33,5 +34,4 @@ def create_schema_if_not_exists(schema: str, engine: Engine) -> None:
             with engine.connect() as conn:
                 conn.execute(CreateSchema(schema))
         except SQLAlchemyError as error_msg:
-            # TODO: implement logger
-            warning(error_msg)
+            _logger.warning(error_msg)

@@ -47,6 +47,12 @@ dev = [
     "pytest-cov~=5.0.0",
 ]
 
+[project.scripts]
+bdot = "datafusion.runners.bdot_runner:bdot_runner_cli"
+kiut = "datafusion.runners.kiut_runner:kiut_runner_cli"
+ceeb = "datafusion.runners.ceeb_runner:ceeb_runner_cli"
+borders = "datafusion.runners.borders_runner:import_borders_cli"
+
 [tool.setuptools.packages.find]
 include = ["datafusion"]
 exclude = ["airflow"]

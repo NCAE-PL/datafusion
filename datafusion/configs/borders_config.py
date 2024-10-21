@@ -1,9 +1,9 @@
 from pathlib import Path
 
-from pydantic_settings import BaseSettings
+from pydantic import BaseModel
 
 
-class BordersConfig(BaseSettings):
+class BordersConfig(BaseModel):
     url: str
     layer_name: str
     tmp_table_name: str

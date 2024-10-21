@@ -1,14 +1,14 @@
 from pathlib import Path
 from urllib.parse import urljoin
 
-from pydantic_settings import BaseSettings
+from pydantic import BaseModel
 
 from datafusion.configs.default_paths import get_jsons_path
 from datafusion.constants import BDOT_BASE_URL
 from datafusion.utils.utils import read_json
 
 
-class BDOTConfig(BaseSettings):
+class BDOTConfig(BaseModel):
     url: str | None = None
     nr_powiatu: str
     nr_wojewodztwa: str

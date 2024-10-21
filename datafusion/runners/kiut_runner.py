@@ -3,7 +3,7 @@ from pathlib import Path
 
 import click
 
-from datafusion.configs.config_manager import ConfigManager
+from datafusion.configs.config import Config
 from datafusion.database.initialize import initialize_kiut_util_database
 from datafusion.database.session import get_engine, get_session
 from datafusion.readers.kiut_reader import KIUTReader
@@ -18,12 +18,11 @@ def run_kiut(config_path: Path) -> None:
     _logger.info(f"Running KIUT with config: {config_path}")
 
     session = next(iter(get_session()))
-    config_manager = ConfigManager.from_config_ini(config_path)
-    initialize_kiut_util_database(session)
+    config = Config.from_yml(config_path)
+    initialize_kiut_util_database(session, config.teryt)
     engine = get_engine()
     kiut_reader = KIUTReader(
-        config=config_manager.kiut_config,
-        import_params=config_manager.kiut_import_params,
+        config=config.kiut,
         session=session,
         engine=engine,
     )
@@ -34,7 +33,7 @@ def run_kiut(config_path: Path) -> None:
 @click.option(
     "-c",
     "--config",
-    default=Path("config.ini"),
+    default=Path("config.yml"),
     required=True,
     type=click.Path(exists=True, dir_okay=False),
 )

@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import pandas as pd
 import pytest
 
-from datafusion.configs.config_manager import ConfigManager
+from datafusion.configs.config import Config
 from datafusion.database.db_settings import DBSettings
 from datafusion.database.session import create_schema_if_not_exists
 from datafusion.readers.bdot_reader import BDOTReader
@@ -53,20 +53,19 @@ _EXPECTED_N_ROWS: int = 40009
 
 
 @pytest.fixture
-def ogr(mock_config_manager: ConfigManager) -> OgrCaller:
+def ogr(mock_config: Config) -> OgrCaller:
     table_name = (
-        f"{mock_config_manager.bdot.tmp_table_schema}."
-        f"{mock_config_manager.bdot.tmp_table_name}"
+        f"{mock_config.bdot.tmp_table_schema}." f"{mock_config.bdot.tmp_table_name}"
     )
     return OgrCaller(
         table_name=table_name,
-        layer_name=mock_config_manager.bdot.layer_name,
+        layer_name=mock_config.bdot.layer_name,
         layer_type="PROMOTE_TO_MULTI",
     )
 
 
 def test_ogr_caller(
-    mock_config_manager: ConfigManager,
+    mock_config: Config,
     bdot_reader: BDOTReader,
     ogr: OgrCaller,
     mock_database_settings: DBSettings,
@@ -76,16 +75,14 @@ def test_ogr_caller(
     with TemporaryDirectory() as tmp_dir:
         content = BytesIO(bdot_reader.read(bdot_reader.config.url))
         layer = bdot_reader._fetch_layer(content, Path(tmp_dir))
-        create_schema_if_not_exists(
-            mock_config_manager.bdot.tmp_table_schema, test_engine
-        )
+        create_schema_if_not_exists(mock_config.bdot.tmp_table_schema, test_engine)
         ogr(layer, mock_database_settings)
 
     with test_engine.connect() as conn:
         df = pd.read_sql_table(
-            table_name=mock_config_manager.bdot.tmp_table_name,
+            table_name=mock_config.bdot.tmp_table_name,
             con=conn,
-            schema=mock_config_manager.bdot.tmp_table_schema,
+            schema=mock_config.bdot.tmp_table_schema,
         )
     assert not [col for col in df.columns if col not in _EXPECTED_COLUMNS]
     assert df.shape[0] == _EXPECTED_N_ROWS
