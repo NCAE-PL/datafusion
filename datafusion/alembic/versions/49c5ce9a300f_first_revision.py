@@ -1,8 +1,8 @@
-"""init migration
+"""first revision
 
-Revision ID: 1116b3e8955e
-Revises:
-Create Date: 2024-10-11 11:41:29.722213
+Revision ID: 49c5ce9a300f
+Revises::
+Create Date: 2024-10-23 09:41:19.023600
 
 """
 
@@ -14,7 +14,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = "1116b3e8955e"
+revision: str = "49c5ce9a300f"
 down_revision: Union[str, None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -84,11 +84,11 @@ def upgrade() -> None:
         "bdot",
         sa.Column("id", sa.Integer(), nullable=False),
         sa.Column("import_id", sa.Integer(), nullable=True),
-        sa.Column("general_function", sa.String(), nullable=True),
-        sa.Column("special_function", sa.String(), nullable=True),
-        sa.Column("nfloors", sa.Integer(), nullable=True),
+        sa.Column("funkcja_ogolna", sa.String(), nullable=True),
+        sa.Column("funkcja_szczegolowa", sa.String(), nullable=True),
+        sa.Column("liczba_kondygnacji", sa.Integer(), nullable=True),
         sa.Column("kst", sa.String(), nullable=True),
-        sa.Column("is_monument", sa.Boolean(), nullable=True),
+        sa.Column("czy_zabytek", sa.Boolean(), nullable=True),
         sa.Column("other", postgresql.JSONB(astext_type=sa.Text()), nullable=True),
         sa.Column(
             "geom",

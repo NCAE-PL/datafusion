@@ -1,7 +1,7 @@
 {
-  "funogolnabudynku": "general_function",
-  "funszczegolowabudynku": "special_function",
-  "liczbakondygnacji": "nfloors",
+  "funogolnabudynku": "funkcja_ogolna",
+  "funszczegolowabudynku": "funkcja_szczegolowa",
+  "liczbakondygnacji": "liczba_kondygnacji",
   "kodkst": "kst",
-  "zabytek": "is_monument"
+  "zabytek": "czy_zabytek"
 }

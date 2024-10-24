@@ -12,11 +12,11 @@ class BDOT(Base):
 
     id = Column(Integer, primary_key=True)
     import_id = Column(Integer, ForeignKey("import_metadata.id", ondelete="CASCADE"))
-    general_function = Column(String)
-    special_function = Column(String)
-    nfloors = Column(Integer)
+    funkcja_ogolna = Column(String)
+    funkcja_szczegolowa = Column(String)
+    liczba_kondygnacji = Column(Integer)
     kst = Column(String)
-    is_monument = Column(Boolean)
+    czy_zabytek = Column(Boolean)
     other = Column(mutable_json_type(dbtype=JSONB, nested=True))
     geom = Column(Geometry("Multipolygon", spatial_index=False))
 

@@ -33,11 +33,11 @@ def test_run(
     bdot_reader.run()
 
     expected_common_columns = [
-        "general_function",
-        "special_function",
-        "nfloors",
+        "funkcja_ogolna",
+        "funkcja_szczegolowa",
+        "liczba_kondygnacji",
         "kst",
-        "is_monument",
+        "czy_zabytek",
     ]
 
     with test_engine.connect() as conn:
