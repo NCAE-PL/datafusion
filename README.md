@@ -77,7 +77,7 @@ and fill it by your own parameters following the defined structure:
 bdot:
   nr_powiatu: '1863'
   nr_wojewodztwa: '18'
-  layer_name: OT_BUDB_A
+  layer_name: OT_BUBD_A
   tmp_table_name: bdot
   tmp_table_schema: tmp
   geom_col_name: geometria
