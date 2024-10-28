@@ -38,3 +38,11 @@ kiut:
 ceeb:
   file_path: tests/resources/ceeb/ceeb.csv
   tmp_table_schema: tmp
+
+address:
+  teryt: "02"
+  url: https://opendata.geoportal.gov.pl/prg/adresy/
+  layer_name: PRG_PunktAdresowy
+  tmp_table_name: tmp_address_point_02
+  tmp_table_schema: tmp
+  geometry_column_name: pozycja
