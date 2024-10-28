@@ -78,3 +78,12 @@ CONFIG = {
     "borders": BORDER_CONFIG,
     "teryt": TERYT_CONFIG,
 }
+
+ADDRESS_CONFIG = {
+    "teryt": "02",
+    "url": "https://opendata.geoportal.gov.pl/prg/adresy/",
+    "layer_name": "PRG_PunktAdresowy",
+    "tmp_table_name": "tmp_address_point_02",
+    "tmp_table_schema": "tmp",
+    "geometry_column_name": "pozycja",
+}

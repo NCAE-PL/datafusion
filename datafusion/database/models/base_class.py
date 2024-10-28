@@ -1,3 +1,4 @@
+from importlib.metadata import metadata  # noqa
 from typing import Any
 
 from sqlalchemy import MetaData

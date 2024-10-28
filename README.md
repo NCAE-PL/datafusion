@@ -118,6 +118,31 @@ ceeb:
 ## Database migration
 
 1. Make changes to model class in `datafusion/database/models/` directory
+2. Setup the project ROOT dir as your current working directory
+3. Setup environmental variables in your bash session properly. If you are 
+    using .env file you can type the command bellow to have you env var set.
+    ```bash
+    export $(cat .env | xargs)
+    ```
+4. If you have not set up Alembic in the project, you need to initialize it
+    ```bash
+    alembic init alembic
+   ```
+   Otherwise make sure that you are at the top of the migration tree
+    ```bash
+   alembic upgrade head
+   ```
+5. Create new migration script
+    ```bash
+   alembic revision --autogenerate -m "Brief description of your changes"
+   ```
+   This command add a new migration scirpt to `datafusion/alembic/versions` directory.
+   Please manually revieew the newly created file and make sure you add it to git repository
+6. Run the migration script
+```bash
+alembic upgrade head
+```
+
 
 ## CLI
 

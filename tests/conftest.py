@@ -5,6 +5,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
+from datafusion.configs.address_config import AddressConfig
 from datafusion.configs.bdot_config import BDOTConfig
 from datafusion.configs.borders_config import BordersConfig
 from datafusion.configs.ceeb_config import CEEBConfig
@@ -13,6 +14,7 @@ from datafusion.configs.kiut_config import KIUTConfig
 from datafusion.configs.teryt_config import TerytConfig
 from datafusion.database.db_settings import DBSettings
 from tests.mock_configs import (
+    ADDRESS_CONFIG,
     BDOT_CONFIG,
     BORDER_CONFIG,
     CEEB_CONFIG,
@@ -47,6 +49,7 @@ def mock_config() -> Config:
         borders=BordersConfig(**BORDER_CONFIG),
         kiut=KIUTConfig(**KIUT_CONFIG),
         ceeb=CEEBConfig(**CEEB_CONFIG),
+        address=AddressConfig(**ADDRESS_CONFIG),
     )
 
 

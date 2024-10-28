@@ -5,6 +5,7 @@ from typing import Self
 import yaml
 from pydantic import BaseModel
 
+from datafusion.configs.address_config import AddressConfig
 from datafusion.configs.bdot_config import BDOTConfig
 from datafusion.configs.borders_config import BordersConfig
 from datafusion.configs.ceeb_config import CEEBConfig
@@ -20,6 +21,7 @@ class Config(BaseModel):
     kiut: KIUTConfig
     borders: BordersConfig
     ceeb: CEEBConfig
+    address: AddressConfig
 
     @classmethod
     def from_yml(cls, yml_path: Path) -> Self:

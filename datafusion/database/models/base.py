@@ -1,5 +1,7 @@
+# noqa
 # flake8: noqa
 
+from datafusion.database.models.address_point import AddressPoint
 from datafusion.database.models.administrative_boundary import AdministrativeBoundary
 from datafusion.database.models.base_class import Base
 from datafusion.database.models.bdot import BDOT
