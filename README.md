@@ -1,4 +1,4 @@
-# DataFusion
+# DataFusion (English version)
 
 ## Make setup
 Check if make is already installed
@@ -75,8 +75,8 @@ and fill it by your own parameters following the defined structure:
 ```yml
 ---
 bdot:
-  nr_powiatu: '1863'
-  nr_wojewodztwa: '18'
+  nr_powiatu: '2212'
+  nr_wojewodztwa: '22'
   layer_name: OT_BUBD_A
   tmp_table_name: bdot
   tmp_table_schema: tmp
@@ -113,12 +113,18 @@ kiut:
 ceeb:
   file_path: tests/resources/ceeb/ceeb.csv
   tmp_table_schema: tmp
+
+report:
+  terc: '2212011'
+  building_params_path: datafusion/report/building_parameters.xlsx
+  export_xlsx: false
+  output_path: datafusion/report/
 ```
 
 ## Database migration
 
 1. Make changes to model class in `datafusion/database/models/` directory
-2. Setup the project ROOT dir as your current working directory
+2. Setup up the project ROOT dir as your current working directory
 3. Setup environmental variables in your bash session properly. If you are 
     using .env file you can type the command bellow to have you env var set.
     ```bash
@@ -128,7 +134,7 @@ ceeb:
     ```bash
     alembic init alembic
    ```
-   Otherwise make sure that you are at the top of the migration tree
+   Otherwise, make sure that you are at the top of the migration tree
     ```bash
    alembic upgrade head
    ```
@@ -148,21 +154,208 @@ alembic upgrade head
 
 You can use a CLI to run datafusion
 
-Once you have activated environment, use the following commands to run:
-
+#### To import data to your database, run below commands in defined order:
+Read data from Topographic Objects Database ([source](https://www.geoportal.gov.pl/en/data/topographic-objects-database-bdot10k/)):
 ```bash
 bdot -c config.yml
-````
-This imports BDOT data to your DB
+```
+Read data from Administrative Boundaries - parts of National Register of Boundaries database ([source](https://www.geoportal.gov.pl/en/data/national-register-of-boundaries/))
 ```bash
 borders -c config.yml
-````
-This imports administrative borders to DB
+```
+Read data from Utilities Network ([source](https://www.geoportal.gov.pl/en/data/utilities-network-gesut/))
 ```bash
 kiut -c config.yml
-````
-This imports KIUT data to DB
+```
+Read data from xlsx file, prepared by user, which contains heating data ([source](https://www.gunb.gov.pl/podmenu/1713), available in polish only)
 ```bash
 ceeb -c config.yml
 ```
-This import CEEB data to DB
+Read data from National Register of Boundaries database ([source](https://www.geoportal.gov.pl/en/data/national-register-of-boundaries/))
+```bash
+prg -c config.yml
+```
+> **_NOTE:_**  Running commands in different order may invoke errors. Each script could be depended on the another one.
+
+# DataFusion (wersja polska)
+
+## Instalacja `make`
+
+Sprawdź, czy make jest już zainstalowany
+```bash
+make --version
+```
+Jeśli nie, zainstaluj go
+```bash
+sudo apt install make
+```
+
+## Komendy `make`
+Zainstaluj wirtualne środowisko oraz wszystkie zależności
+```bash
+make install
+```
+Jeśli rozwijasz DataFusion, zaleca się użycie trybu edytowalnego:
+```bash
+make install EDITABLE=yes
+```
+który pozwala na instalację pakietu w sposób umożliwiający natychmiastowe odzwierciedlenie 
+wszelkich zmian w kodzie źródłowym w zainstalowanym pakiecie, bez konieczności ponownej instalacji.
+
+Uruchom sprawdzanie stylu kodu (`black`, `pylama`)
+```bash
+make lint
+```
+
+Usuń pliki tymczasowe, takie jak `.venv`, `.mypy_cache`, `.pytest_cache` itp.
+```bash
+make clean
+```
+
+Zbuduj środowisko airflow w Dockerze. Najpierw usuwa istniejące kontenery, jeśli istnieją, a następnie buduje nowe
+```bash
+make build-airflow
+```
+
+Skonfiguruj bazę danych Postgres w Dockerze i wykonaj migracje
+```bash
+make build-database
+```
+
+## Tworzenie środowiska projektu
+Możesz utworzyć środowisko wirtualne za pomocą `make`:
+```bash
+make install
+```
+lub ręcznie:
+```bash
+# Utwórz i aktywuj wirtualne środowisko
+python -m venv .venv
+source .venv/bin/activate
+
+# Zainstaluj wszystkie wymagania i zależności
+pip install .
+pip install .[dev]
+
+# Zainicjuj hook pre-commit
+pre-commit install
+```
+
+
+## Przygotowanie pliku config.yml
+
+Utwórz plik `config.yml` z szablonu
+```bash
+cp template_config.yml config.yml
+```
+i wypełnij go własnymi parametrami, zgodnie z poniższą strukturą:
+
+```bash
+---
+bdot:
+  nr_powiatu: '2212'
+  nr_wojewodztwa: '22'
+  layer_name: OT_BUBD_A
+  tmp_table_name: bdot
+  tmp_table_schema: tmp
+  geom_col_name: geometria
+
+teryt:
+  terc_urzedowy_xml_path: tests/resources/kiut/TERC_Urzedowy.xml
+
+borders:
+  url: https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WFS/AdministrativeBoundaries
+  layer_name: A05_Granice_jednostek_ewidencyjnych
+  tmp_table_name: tmp_administative_boundaries
+  wfs_version: 1.1.0
+  timeout: 600
+  tmp_table_schema: tmp
+
+kiut:
+  terc: '2212011'
+  layers:
+    - przewod_cieplowniczy
+    - przewod_gazowy
+  polygonization:
+    grid_existence_threshold: 0.005
+    method: ANALYZE_COLORS_ON_MAP
+    background_rgba: 0, 0, 0, 0
+  wms:
+    bbox_size: 500
+    image_size: 1000
+    url: https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaUzbrojeniaTerenu
+    version: 1.3.0
+    srid: 2180
+  number_of_slices_of_image_side: 50
+
+ceeb:
+  file_path: tests/resources/ceeb/ceeb.csv
+  tmp_table_schema: tmp
+
+report:
+  terc: '2212011'
+  building_params_path: datafusion/report/building_parameters.xlsx
+  export_xlsx: false
+  output_path: datafusion/report/
+```
+
+## Migracja bazy danych
+
+1. Jeśli potrzebujesz, wprowadź zmiany do klasy modelu w katalogu `datafusion/database/models/`,
+2. Ustaw katalog główny projektu jako aktualny katalog roboczy,
+3. Ustaw zmienne środowiskowe w swojej sesji bash. Jeśli używasz pliku `.env`, wpisz poniższą komendę, aby ustawić zmienne:
+```bash
+export $(cat .env | xargs)
+```
+4. Jeśli nie skonfigurowano `Alembic` w projekcie, należy go zainicjować:
+```bash
+alembic init alembic
+```
+W przeciwnym razie upewnij się, że jesteś na szczycie drzewa migracji:
+```bash
+alembic upgrade head
+```
+5. Utwórz nowy skrypt migracji:
+```bash
+alembic revision --autogenerate -m "Krótki opis wprowadzonych zmian"
+```
+Ta komenda dodaje nowy skrypt migracji w katalogu datafusion/alembic/versions. 
+Przejrzyj nowo utworzony plik ręcznie i upewnij się, że dodałeś go do repozytorium git.
+6. Uruchom skrypt migracji
+
+```bash
+alembic upgrade head
+```
+
+## CLI
+
+Możesz użyć interfejsu wiersza poleceń (CLI) do uruchomienia `datafusion`
+#### Aby zaimportować dane do swojej bazy danych, uruchom poniższe polecenia w określonej kolejności:
+
+Wczytaj dane z Bazy Danych Obiektów Topograficznych ([źródło](https://www.geoportal.gov.pl/pl/dane/baza-danych-obiektow-topograficznych-bdot10k/)):
+```bash
+bdot -c config.yml
+```
+
+Wczytaj dane z Granic Administracyjnych — część Państwowego Rejestru Granic ([źródło](https://www.geoportal.gov.pl/pl/dane/panstwowy-rejestr-granic-prg/))
+```bash
+borders -c config.yml
+```
+
+Wczytaj dane z Sieci Uzbrojenia Terenu ([źródło](https://www.geoportal.gov.pl/pl/dane/uzbrojenie-terenu-gesut/))
+```bash
+kiut -c config.yml
+```
+
+Wczytaj dane z pliku xlsx, przygotowanego przez użytkownika, który zawiera dane o ogrzewaniu ([źródło](https://www.gunb.gov.pl/podmenu/1713))
+```bash
+ceeb -c config.yml
+
+```
+
+Wczytaj dane z Krajowego Rejestru Granic ([źródło](https://www.geoportal.gov.pl/pl/dane/panstwowy-rejestr-granic-prg/))
+```bash
+prg -c config.yml
+```
+
+> **_UWAGA:_** Uruchamianie komend w innej kolejności może powodować błędy. Każdy skrypt może być zależny od poprzedniego.
