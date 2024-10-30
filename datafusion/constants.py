@@ -1,5 +1,3 @@
-from datafusion.utils.ceeb_validator import CEEBColumns
-
 LOCALHOST = "0.0.0.0"
 TEMP_TABLE_NAME = "tmp"
 CONFIG_KEY = "config"
@@ -7,29 +5,3 @@ BDOT_BASE_URL = "https://opendata.geoportal.gov.pl/bdot10k/"
 POLAND_CS92_SRID = 2180
 BACKGROUND_RGBA = (0, 0, 0, 0)
 BACKGROUND_RGB = (0, 0, 0)
-
-CEEB_BOOLEAN_COLUMNS = [
-    CEEBColumns.HEAT_SOURCE_SINCE_1072021,
-    CEEBColumns.DECLARATION_SUBMITTED_BY_OFFICIAL,
-    CEEBColumns.APPLICABLE_TO_ALL_UNITS,
-    CEEBColumns.HOT_WATER,
-    CEEBColumns.HEATING,
-    CEEBColumns.GARAGE,
-    CEEBColumns.BAKERY_GASTRONOMY,
-    CEEBColumns.COMMERCIAL_SERVICE,
-    CEEBColumns.BOILER_ROOM,
-    CEEBColumns.TECHNOLOGICAL_FUNCTION,
-    CEEBColumns.SCHOOL,
-    CEEBColumns.FARM,
-    CEEBColumns.HOSPITAL,
-    CEEBColumns.INDUSTRIAL,
-    CEEBColumns.MUSEUM_LIBRARY,
-    CEEBColumns.HISTORIC_BUILDING,
-    CEEBColumns.SILO_WAREHOUSE,
-    CEEBColumns.OFFICE,
-    CEEBColumns.STATION_TERMINAL,
-    CEEBColumns.SPORTS_FACILITY,
-    CEEBColumns.OTHER_BUILDINGS,
-    CEEBColumns.RELIGIOUS_OBJECT,
-    CEEBColumns.CULTURAL_OBJECT,
-]

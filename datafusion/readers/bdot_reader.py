@@ -13,7 +13,7 @@ from sqlalchemy.orm.session import Session
 from datafusion.configs.bdot_config import BDOTConfig
 from datafusion.database.db_settings import DBSettings
 from datafusion.database.models.base_class import Base
-from datafusion.database.models.bdot import BDOT
+from datafusion.database.models.bdot import BDOT10k
 from datafusion.readers.base_reader import Reader
 from datafusion.utils.ogr import OgrCaller
 from datafusion.utils.sql import build_insert, build_json_column
@@ -39,7 +39,7 @@ class BDOTReader(Reader):
         _logger.info("Getting meta data")
         meta_obj = self.get_meta_obj(
             session=self.session,
-            table_name=BDOT.__tablename__,
+            table_name=BDOT10k.__tablename__,
             config=self.config,
             engine=self.engine,
         )
@@ -75,14 +75,14 @@ class BDOTReader(Reader):
         ]
 
         geom = column(self.config.geom_col_name)
-        raw_geom = func.ST_AsEWKT(geom).label(BDOT.geom.name)
+        raw_geom = func.ST_AsEWKT(geom).label(BDOT10k.geom.name)
         jsonized_cols.append(raw_geom)
 
         placeholder = "import_id"
         columns = [
-            bindparam(placeholder).label(BDOT.import_id.name),
-            geom.label(BDOT.geom.name),
-            build_json_column(jsonized_cols).label(BDOT.other.name),
+            bindparam(placeholder).label(BDOT10k.import_id.name),
+            geom.label(BDOT10k.geom.name),
+            build_json_column(jsonized_cols).label(BDOT10k.other.name),
         ]
         columns.extend(
             [
@@ -92,7 +92,7 @@ class BDOTReader(Reader):
         )
         _logger.debug("Inserting bdot data")
         ins = build_insert(
-            columns=columns, source=raw_table, destination=BDOT.__table__
+            columns=columns, source=raw_table, destination=BDOT10k.__table__
         )
         session.execute(ins, {placeholder: import_id})
 

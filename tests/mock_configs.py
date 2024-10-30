@@ -2,7 +2,8 @@ from dataclasses import dataclass
 
 from tests.utils import get_resources
 
-CEEB_MOCK_FILE = "ceeb.csv"
+CEEB_DEVICES_MOCK_FILE = "ceeb_devices.csv"
+CEEB_CLASSES_MOCK_FILE = "ceeb_classes.csv"
 BDOT_MOCK_MAPPER = "bdot_mapper.json"
 
 
@@ -66,7 +67,13 @@ KIUT_CONFIG: dict[str, str | int | float] = {
 
 
 CEEB_CONFIG: dict[str, str] = {
-    "file_path": str(get_resources(f"{ResourcesSubDirectory.CEEB}/{CEEB_MOCK_FILE}")),
+    "terc": "2212011",
+    "ceeb_devices_file_path": str(
+        get_resources(f"{ResourcesSubDirectory.CEEB}/{CEEB_DEVICES_MOCK_FILE}")
+    ),
+    "ceeb_class_file_path": str(
+        get_resources(f"{ResourcesSubDirectory.CEEB}/{CEEB_CLASSES_MOCK_FILE}")
+    ),
     "tmp_table_schema": "tmp",
 }
 
@@ -86,4 +93,9 @@ ADDRESS_CONFIG = {
     "tmp_table_name": "tmp_address_point_02",
     "tmp_table_schema": "tmp",
     "geometry_column_name": "pozycja",
+}
+
+REPORT_CONFIG = {
+    "terc": "1863011",
+    "output_path": "datafusion/report/",
 }

@@ -93,7 +93,17 @@ services:
       - "${POSTGRES_PORT}:${POSTGRES_PORT}"
     command: ["postgres", "-p", "${POSTGRES_PORT}"]
     restart: unless-stopped
-
+  test_db:
+    image: postgis/postgis:13-3.5
+    environment:
+      POSTGRES_HOST: localhost
+      POSTGRES_USER: test_user
+      POSTGRES_PASSWORD: test_user
+      POSTGRES_DB: test_db
+    ports:
+      - "5555:5555"
+    command: [ "postgres", "-p", "5555" ]
+    restart: unless-stopped
   postgres:
     image: postgres:12
     environment:

@@ -19,7 +19,7 @@ borders:
   tmp_table_schema: tmp
 
 kiut:
-  terc: '2212011'
+  terc: '1863011'
   layers:
     - przewod_cieplowniczy
     - przewod_gazowy
@@ -36,7 +36,9 @@ kiut:
   number_of_slices_of_image_side: 50
 
 ceeb:
-  file_path: tests/resources/ceeb/ceeb.csv
+  terc: '2212011'
+  ceeb_devices_file_path: tests/resources/ceeb/ceeb_devices.csv
+  ceeb_class_file_path: tests/resources/ceeb/ceeb_classes.csv
   tmp_table_schema: tmp
 
 address:
@@ -48,5 +50,5 @@ address:
   geometry_column_name: pozycja
 
 report:
-  terc: '2212011'
+  terc: '1863011'
   output_path: datafusion/report/

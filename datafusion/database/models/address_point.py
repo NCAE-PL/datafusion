@@ -17,10 +17,8 @@ class AddressPoint(Base):
     kod_pocztowy = Column(String(6))
     ulica = Column(String)
     numer_porzadkowy = Column(String)
-    geom = Column(
-        Geometry("Point", spatial_index=False, srid=db_settings.DB_SRID)
-    )  # type: ignore # noqa
-    other = Column(mutable_json_type(dbtype=JSONB, nested=True))  # type: ignore
+    geom = Column(Geometry("Point", spatial_index=False, srid=db_settings.DB_SRID))
+    other = Column(mutable_json_type(dbtype=JSONB, nested=True))
     latitude = Column(Float)
     longitude = Column(Float)
 

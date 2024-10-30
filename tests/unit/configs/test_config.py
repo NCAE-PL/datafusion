@@ -17,7 +17,7 @@ from tests.mock_configs import (
     BDOT_CONFIG,
     BORDER_CONFIG,
     CEEB_CONFIG,
-    CEEB_MOCK_FILE,
+    CEEB_DEVICES_MOCK_FILE,
     KIUT_CONFIG,
     TERYT_CONFIG,
     ResourcesSubDirectory,
@@ -49,7 +49,9 @@ def test_invalid_config():
             ),
             ceeb=CEEBConfig(
                 file_path=str(
-                    get_resources(f"{ResourcesSubDirectory.CEEB}/{CEEB_MOCK_FILE}")
+                    get_resources(
+                        f"{ResourcesSubDirectory.CEEB}/{CEEB_DEVICES_MOCK_FILE}"
+                    )
                 ),
                 tmp_table_schema="tmp",
             ),

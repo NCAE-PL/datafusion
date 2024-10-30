@@ -1,8 +1,8 @@
-"""first revision
+"""initial version
 
-Revision ID: 49c5ce9a300f
-Revises::
-Create Date: 2024-10-23 09:41:19.023600
+Revision ID: 595fa6eb22e8
+Revises:
+Create Date: 2024-10-29 09:17:57.289828
 
 """
 
@@ -14,7 +14,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = "49c5ce9a300f"
+revision: str = "595fa6eb22e8"
 down_revision: Union[str, None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -46,6 +46,43 @@ def upgrade() -> None:
         sa.Column("nazwa", sa.String(), nullable=True),
         sa.Column("nazwa_dod", sa.String(), nullable=True),
         sa.PrimaryKeyConstraint("kod", name=op.f("pk_terc")),
+    )
+    op.create_table(
+        "address_point",
+        sa.Column("id", sa.Integer(), nullable=False),
+        sa.Column("import_id", sa.Integer(), nullable=True),
+        sa.Column("miejscowosc", sa.String(), nullable=True),
+        sa.Column("kod_pocztowy", sa.String(length=6), nullable=True),
+        sa.Column("ulica", sa.String(), nullable=True),
+        sa.Column("numer_porzadkowy", sa.String(), nullable=True),
+        sa.Column(
+            "geom",
+            geoalchemy2.types.Geometry(
+                geometry_type="POINT",
+                srid=2180,
+                spatial_index=False,
+                from_text="ST_GeomFromEWKT",
+                name="geometry",
+            ),
+            nullable=True,
+        ),
+        sa.Column("other", postgresql.JSONB(astext_type=sa.Text()), nullable=True),
+        sa.Column("latitude", sa.Float(), nullable=True),
+        sa.Column("longitude", sa.Float(), nullable=True),
+        sa.ForeignKeyConstraint(
+            ["import_id"],
+            ["import_metadata.id"],
+            name=op.f("fk_address_point_import_id_import_metadata"),
+            ondelete="CASCADE",
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_address_point")),
+    )
+    op.create_index(
+        "idx_address_point_geom",
+        "address_point",
+        ["geom"],
+        unique=False,
+        postgresql_using="gist",
     )
     op.create_table(
         "administrative_boundary",
@@ -81,11 +118,12 @@ def upgrade() -> None:
         postgresql_using="gist",
     )
     op.create_table(
-        "bdot",
+        "bdot10k",
         sa.Column("id", sa.Integer(), nullable=False),
         sa.Column("import_id", sa.Integer(), nullable=True),
+        sa.Column("identyfikator", sa.String(), nullable=True),
         sa.Column("funkcja_ogolna", sa.String(), nullable=True),
-        sa.Column("funkcja_szczegolowa", sa.String(), nullable=True),
+        sa.Column("funkcja_szczegolowa", postgresql.ARRAY(sa.String()), nullable=True),
         sa.Column("liczba_kondygnacji", sa.Integer(), nullable=True),
         sa.Column("kst", sa.String(), nullable=True),
         sa.Column("czy_zabytek", sa.Boolean(), nullable=True),
@@ -94,6 +132,7 @@ def upgrade() -> None:
             "geom",
             geoalchemy2.types.Geometry(
                 geometry_type="MULTIPOLYGON",
+                srid=2180,
                 spatial_index=False,
                 from_text="ST_GeomFromEWKT",
                 name="geometry",
@@ -103,13 +142,17 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(
             ["import_id"],
             ["import_metadata.id"],
-            name=op.f("fk_bdot_import_id_import_metadata"),
+            name=op.f("fk_bdot10k_import_id_import_metadata"),
             ondelete="CASCADE",
         ),
-        sa.PrimaryKeyConstraint("id", name=op.f("pk_bdot")),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_bdot10k")),
     )
     op.create_index(
-        "idx_bdot_geom", "bdot", ["geom"], unique=False, postgresql_using="gist"
+        "idx_bdot10k_geom",
+        "bdot10k",
+        ["geom"],
+        unique=False,
+        postgresql_using="gist",
     )
     op.create_table(
         "import_to_terc",
@@ -184,12 +227,19 @@ def upgrade() -> None:
             ondelete="CASCADE",
         ),
         sa.ForeignKeyConstraint(
-            ["map_id"], ["map.id"], name=op.f("fk_tile_map_id_map"), ondelete="CASCADE"
+            ["map_id"],
+            ["map.id"],
+            name=op.f("fk_tile_map_id_map"),
+            ondelete="CASCADE",
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_tile")),
     )
     op.create_index(
-        "idx_tile_geom", "tile", ["geom"], unique=False, postgresql_using="gist"
+        "idx_tile_geom",
+        "tile",
+        ["geom"],
+        unique=False,
+        postgresql_using="gist",
     )
     op.create_index(op.f("ix_tile_map_id"), "tile", ["map_id"], unique=False)
     # ### end Alembic commands ###
@@ -203,14 +253,20 @@ def downgrade() -> None:
     op.drop_index("idx_map_geom", table_name="map", postgresql_using="gist")
     op.drop_table("map")
     op.drop_table("import_to_terc")
-    op.drop_index("idx_bdot_geom", table_name="bdot", postgresql_using="gist")
-    op.drop_table("bdot")
+    op.drop_index("idx_bdot10k_geom", table_name="bdot10k", postgresql_using="gist")
+    op.drop_table("bdot10k")
     op.drop_index(
         "idx_administrative_boundary_geom",
         table_name="administrative_boundary",
         postgresql_using="gist",
     )
     op.drop_table("administrative_boundary")
+    op.drop_index(
+        "idx_address_point_geom",
+        table_name="address_point",
+        postgresql_using="gist",
+    )
+    op.drop_table("address_point")
     op.drop_table("terc")
     op.drop_table("kiutlayer")
     op.drop_table("import_metadata")

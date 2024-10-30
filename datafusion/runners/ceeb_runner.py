@@ -14,9 +14,9 @@ setup_logging()
 _logger = logging.getLogger(__name__)
 
 
-def ceeb_runner(config):
+def ceeb_runner(config_path: Path) -> None:
     _logger.info("Starting CEEB runner")
-    config = Config.from_yml(Path(config))
+    config = Config.from_yml((config_path))
     session = next(iter(get_session()))
     engine = get_engine()
     ceeb_reader = CEEBReader(
