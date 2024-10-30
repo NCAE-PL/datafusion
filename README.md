@@ -116,8 +116,6 @@ ceeb:
 
 report:
   terc: '2212011'
-  building_params_path: datafusion/report/building_parameters.xlsx
-  export_xlsx: false
   output_path: datafusion/report/
 ```
 
@@ -294,8 +292,6 @@ ceeb:
 
 report:
   terc: '2212011'
-  building_params_path: datafusion/report/building_parameters.xlsx
-  export_xlsx: false
   output_path: datafusion/report/
 ```
 
