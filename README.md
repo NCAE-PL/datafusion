@@ -114,6 +114,20 @@ ceeb:
   file_path: tests/resources/ceeb/ceeb.csv
   tmp_table_schema: tmp
 
+pvgis:
+#Latitude, in decimal degrees, south is negative.
+  lat: 52.403
+#Longitude, in decimal degrees, west is negative.
+  lon: 20.916
+#Nominal power of the PV system, in kW.
+  peakpower: 1.
+#Sum of system losses, in percent.
+  loss: 14
+# First year of the output of hourly averages.
+  startyear: 2023
+#Final year of the output of hourly averages.
+  endyear: 2023
+
 report:
   terc: '2212011'
   output_path: datafusion/report/
@@ -173,6 +187,17 @@ Read data from National Register of Boundaries database ([source](https://www.ge
 ```bash
 prg -c config.yml
 ```
+
+Read data from PVGIS ([source](https:https://https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/getting-started-pvgis/api-non-interactive-service_en))
+```bash
+pvgis -c config.yml
+```
+
+Download data from a database and save it to excel
+```bash
+raport -c config.yml
+```
+
 > **_NOTE:_**  Running commands in different order may invoke errors. Each script could be depended on the another one.
 
 # DataFusion (wersja polska)
@@ -290,6 +315,14 @@ ceeb:
   file_path: tests/resources/ceeb/ceeb.csv
   tmp_table_schema: tmp
 
+pvgis:
+  lat: 52.403
+  lon: 20.916
+  peakpower: 1.
+  loss: 14
+  startyear: 2023
+  endyear: 2023
+
 report:
   terc: '2212011'
   output_path: datafusion/report/
@@ -352,6 +385,17 @@ ceeb -c config.yml
 Wczytaj dane z Krajowego Rejestru Granic ([źródło](https://www.geoportal.gov.pl/pl/dane/panstwowy-rejestr-granic-prg/))
 ```bash
 prg -c config.yml
+```
+
+
+Pobierz dane z PVGIS ([źródło](https:https://https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/getting-started-pvgis/api-non-interactive-service_en))
+```bash
+pvgis -c config.yml
+```
+
+Pobierz dane z bazy i zapisz je do pliku
+```bash
+raport -c config.yml
 ```
 
 > **_UWAGA:_** Uruchamianie komend w innej kolejności może powodować błędy. Każdy skrypt może być zależny od poprzedniego.

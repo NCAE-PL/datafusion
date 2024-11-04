@@ -11,6 +11,7 @@ from datafusion.configs.borders_config import BordersConfig
 from datafusion.configs.ceeb_config import CEEBConfig
 from datafusion.configs.config import Config
 from datafusion.configs.kiut_config import KIUTConfig
+from datafusion.configs.pvgis_config import PVGISConfig
 from datafusion.configs.report_config import ReportConfig
 from datafusion.configs.teryt_config import TerytConfig
 from datafusion.database.db_settings import DBSettings
@@ -20,6 +21,7 @@ from tests.mock_configs import (
     BORDER_CONFIG,
     CEEB_CONFIG,
     KIUT_CONFIG,
+    PVGIS_CONFIG,
     REPORT_CONFIG,
     TERYT_CONFIG,
 )
@@ -53,6 +55,7 @@ def mock_config() -> Config:
         ceeb=CEEBConfig(**CEEB_CONFIG),
         address=AddressConfig(**ADDRESS_CONFIG),
         report=ReportConfig(**REPORT_CONFIG),
+        pvgis=PVGISConfig(**PVGIS_CONFIG),
     )
 
 

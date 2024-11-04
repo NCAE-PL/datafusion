@@ -12,6 +12,7 @@ from datafusion.configs.kiut_config import (
     KIUTConfig,
     WMSConfig,
 )
+from datafusion.configs.pvgis_config import PVGISConfig
 from datafusion.configs.teryt_config import TerytConfig
 from tests.mock_configs import (
     BDOT_CONFIG,
@@ -19,6 +20,7 @@ from tests.mock_configs import (
     CEEB_CONFIG,
     CEEB_DEVICES_MOCK_FILE,
     KIUT_CONFIG,
+    PVGIS_CONFIG,
     TERYT_CONFIG,
     ResourcesSubDirectory,
 )
@@ -32,6 +34,7 @@ def test_config_manager(mock_config: Config):
     assert mock_config.borders == BordersConfig(**BORDER_CONFIG)
     assert mock_config.kiut == KIUTConfig(**KIUT_CONFIG)
     assert mock_config.ceeb == CEEBConfig(**CEEB_CONFIG)
+    assert mock_config.pvgis == PVGISConfig(**PVGIS_CONFIG)
 
 
 def test_invalid_config():

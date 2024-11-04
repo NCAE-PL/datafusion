@@ -70,6 +70,7 @@ ceeb = "datafusion.runners.ceeb_runner:ceeb_runner_cli"
 borders = "datafusion.runners.borders_runner:import_borders_cli"
 report = "datafusion.report.report:run_report_cli"
 prg = "datafusion.runners.address_runner:address_runner_cli"
+pvgis = "datafusion.runners.pvgis_runner:pvgis_runner_cli"
 
 [tool.setuptools.packages.find]
 include = ["datafusion"]

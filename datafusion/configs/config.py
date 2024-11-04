@@ -10,6 +10,7 @@ from datafusion.configs.bdot_config import BDOTConfig
 from datafusion.configs.borders_config import BordersConfig
 from datafusion.configs.ceeb_config import CEEBConfig
 from datafusion.configs.kiut_config import KIUTConfig
+from datafusion.configs.pvgis_config import PVGISConfig
 from datafusion.configs.report_config import ReportConfig
 from datafusion.configs.teryt_config import TerytConfig
 
@@ -24,6 +25,7 @@ class Config(BaseModel):
     ceeb: CEEBConfig
     address: AddressConfig
     report: ReportConfig
+    pvgis: PVGISConfig
 
     @classmethod
     def from_yml(cls, yml_path: Path) -> Self:

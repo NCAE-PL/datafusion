@@ -23,7 +23,7 @@ class KIUTReader(Reader):
     A class used to read data from KIUT database.
 
     This class handles importing KIUT data to database, which includes
-    importing information form geopartal and performs image processing of
+    importing information from geopartal and performs image processing of
     the desired layer.
     The results are saved to output database.
     """

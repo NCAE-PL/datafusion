@@ -99,3 +99,12 @@ REPORT_CONFIG = {
     "terc": "1863011",
     "output_path": "datafusion/report/",
 }
+
+PVGIS_CONFIG = {
+    "lat": 52.403,
+    "lon": 20.916,
+    "peakpower": 1.0,
+    "loss": 14,
+    "startyear": 2023,
+    "endyear": 2023,
+}
