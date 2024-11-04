@@ -1,63 +1,144 @@
----
 bdot:
+  # 'Numer powiatu, do którego należy dany obszar. Numery powiatów można znaleźć w oficjalnych dokumentach administracyjnych, takich jak ustawy o samorządzie terytorialnym, oraz na stronach internetowych Głównego Urzędu Statystycznego (GUS).'
+  # 'The number of the county to which the area belongs. County numbers can be found in official administrative documents, such as local government acts, and on the websites of the Central Statistical Office (GUS).'
   nr_powiatu: '1863'
+  # 'Numer województwa, do którego należy dany obszar. Numery województw można znaleźć w oficjalnych dokumentach, takich jak ustawy o podziale administracyjnym Polski, oraz na stronach Głównego Urzędu Statystycznego (GUS) lub Ministerstwa Spraw Wewnętrznych i Administracji (MSWiA).'
+  # 'The number of the voivodeship to which the area belongs. Voivodeship numbers can be found in official documents, such as acts on the administrative division of Poland, and on the websites of the Central Statistical Office (GUS) or the Ministry of Interior and Administration (MSWiA).'
   nr_wojewodztwa: '18'
+  # 'Nazwa warstwy, która jest używana w systemie GIS'
+  # 'The name of the layer used in the GIS system'
   layer_name: OT_BUBD_A
+  # 'Tymczasowa nazwa tabeli w bazie danych'
+  # 'Temporary name of the table in the database'
   tmp_table_name: bdot
+  # 'Schemat bazy danych dla tymczasowych tabel'
+  # 'Database schema for temporary tables'
   tmp_table_schema: tmp
+  # 'Nazwa kolumny geometrii w tabeli'
+  # 'The name of the geometry column in the table'
   geom_col_name: geometria
 
 teryt:
+  # 'Ścieżka do pliku XML zawierającego dane TERC. Plik XML z danymi TERC można pobrać z oficjalnej strony Głównego Urzędu Statystycznego (GUS) w sekcji dotyczącej TERYT, a także z portalu Open Data GUS, gdzie dostępne są zbiory danych dotyczące jednostek podziału terytorialnego w Polsce.'
+  # 'Path to the XML file containing TERC data. The TERC XML file can be downloaded from the official website of the Central Statistical Office (GUS) in the TERYT section, as well as from the Open Data GUS portal, where datasets related to territorial units in Poland are available.'
   terc_urzedowy_xml_path: tests/resources/kiut/TERC_Urzedowy.xml
 
 borders:
+  # 'URL usługi WFS dla granic administracyjnych'
+  # 'WFS service URL for administrative boundaries'
   url: https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WFS/AdministrativeBoundaries
+  # 'Nazwa warstwy granic administracyjnych'
+  # 'Name of the administrative boundaries layer'
   layer_name: A05_Granice_jednostek_ewidencyjnych
+  # 'Tymczasowa nazwa tabeli dla granic administracyjnych'
+  # 'Temporary table name for administrative boundaries'
   tmp_table_name: tmp_administative_boundaries
+  # 'Wersja protokołu WFS używanego do pobierania danych'
+  # 'WFS protocol version used for data retrieval'
   wfs_version: 1.1.0
+  # 'Czas oczekiwania na odpowiedź z serwera (w sekundach)'
+  # 'Timeout for server response (in seconds)'
   timeout: 600
+  # 'Schemat bazy danych dla tymczasowych tabel granic'
+  # 'Database schema for temporary tables of boundaries'
   tmp_table_schema: tmp
 
 kiut:
-  terc: '1863011'
+  # 'Numer TERC obszaru, dla którego są zbierane dane'
+  # 'TERC number of the area for which data is collected'
+  terc: '2212011'
+  # 'Warstwy przewodów sieci pobieranych z usługi KIUT.'
+  # 'Layers of network conduits retrieved from the KIUT service.'
   layers:
-    - przewod_cieplowniczy
-    - przewod_gazowy
+    - 'Nazwa warstwy sieci cieplowniczych dostępnych w bazie KIUT.'
+    # 'Name of the district heating network layer available in the KIUT database.'
+    - 'Nazwa warstwy sieci gazowych dostępnych w bazie KIUT'
+    # 'Name of the gas network layer available in the KIUT database.'
   polygonization:
+    # 'Próg istnienia siatki do analizy kolorów na mapie'
+    # 'Grid existence threshold for color analysis on the map'
     grid_existence_threshold: 0.005
+    # 'Metoda używana do polygonizacji (np. ANALYZE_COLORS_ON_MAP)'
+    # 'Method used for polygonization (e.g., ANALYZE_COLORS_ON_MAP)'
     method: ANALYZE_COLORS_ON_MAP
+    # 'Kolor tła w formacie RGBA (czerwony, zielony, niebieski, alfa)'
+    # 'Background color in RGBA format (red, green, blue, alpha)'
     background_rgba: 0, 0, 0, 0
   wms:
+    # 'Rozmiar granicy (bounding box) w pikselach'
+    # 'Bounding box size in pixels'
     bbox_size: 500
+    # 'Rozmiar obrazu w pikselach'
+    # 'Image size in pixels'
     image_size: 1000
+    # 'URL do usługi WMS dla pobierania danych'
+    # 'URL to the WMS service for data retrieval'
     url: https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaUzbrojeniaTerenu
+    # 'Wersja protokołu WMS używanego do pobierania danych'
+    # 'WMS protocol version used for data retrieval'
     version: 1.3.0
+    # 'System odniesienia przestrzennego dla danych'
+    # 'Spatial reference system for the data'
     srid: 2180
+  # 'Liczba fragmentów na które obraz jest dzielony w celu identyfikacji'
+  # 'Number of slices the image is divided into for identification'
   number_of_slices_of_image_side: 50
 
 ceeb:
-  terc: '2212011'
-  ceeb_devices_file_path: tests/resources/ceeb/ceeb_devices.csv
-  ceeb_class_file_path: tests/resources/ceeb/ceeb_classes.csv
+  # 'Numer TERC w celu utworzenia klucza dla danych CEEB'
+  # 'TERC number for key creation for CEEB data'
+  terc: "2212011"
+  # 'Ścieżka do pliku CSV z danymi urządzeń CEEB'
+  # 'Path to the CSV file with CEEB device data'
+  file_path: /home/kruksik/work_projects/datafusion/temp_files/ceeb_dev.csv
+  # 'Schemat bazy danych dla tymczasowych tabel CEEB'
+  # 'Database schema for temporary CEEB tables'
   tmp_table_schema: tmp
 
 address:
+  # 'Kod TERYT dla adresów'
+  # 'TERYT code for addresses'
   teryt: "02"
+  # 'URL do zbioru danych adresowych'
+  # 'URL to the address data set'
   url: https://opendata.geoportal.gov.pl/prg/adresy/
+  # 'Nazwa warstwy dla punktów adresowych'
+  # 'Layer name for address points'
   layer_name: PRG_PunktAdresowy
+  # 'Tymczasowa nazwa tabeli dla punktów adresowych'
+  # 'Temporary table name for address points'
   tmp_table_name: tmp_address_point_02
+  # 'Schemat bazy danych dla tymczasowych tabel punktów adresowych'
+  # 'Database schema for temporary address points tables'
   tmp_table_schema: tmp
+  # 'Nazwa kolumny geometrii dla punktów adresowych'
+  # 'Name of the geometry column for address points'
   geometry_column_name: pozycja
 
-pvgis:
-  lat: 52.403
-  lon: 20.916
-  peakpower: 1.
-  loss: 14
-  startyear: 2023
-  endyear: 2023
-
-
 report:
+  # 'Numer TERC dla raportu'
+  # 'TERC number for the report'
   terc: '1863011'
-  output_path: datafusion/report/
+  # 'Ścieżka do miejsca, gdzie raport zostanie zapisany'
+  # 'Path to the location where the report will be saved'
+  output_path: path_to_dump_report_file
+
+pvgis:
+  # Szerokość geograficzna, w stopniach dziesiętnych, południe jest ujemne.
+  # Latitude, in decimal degrees, south is negative.
+  lat: 52.403
+  # Długość geograficzna, w stopniach dziesiętnych, zachód jest ujemny.
+  # Longitude, in decimal degrees, west is negative.
+  lon: 20.916
+  # Nominalna moc systemu PV, w kW.
+  # Nominal power of the PV system, in kW.
+  peakpower: 1.
+  # Suma strat systemowych, w procentach. Szacowane straty systemowe to wszystkie straty w systemie, które powodują, że moc faktycznie dostarczana do sieci elektrycznej jest mniejsza niż moc produkowana przez moduły PV.
+  # Sum of system losses, in percent. The estimated system losses are all the losses in the system, which cause the power actually delivered to the electricity grid to be lower than the power produced by the PV modules.
+  loss: 14
+  # Pierwszy rok wyjścia średnich godzinowych.
+  # First year of the output of hourly averages.
+  startyear: 2023
+  # Ostatni rok wyjścia średnich godzinowych.
+  # Final year of the output of hourly averages.
+  endyear: 2023

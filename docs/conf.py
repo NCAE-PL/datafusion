@@ -30,3 +30,10 @@ autoapi_ignore = ["*/alembic/*", "**/alembic/**"]
 
 html_theme = "sphinx_book_theme"
 html_static_path = ["_static"]
+
+autoapi_options = [
+    "exclude-private",
+    "undoc-members",
+    "special-members",
+    "members",
+]
