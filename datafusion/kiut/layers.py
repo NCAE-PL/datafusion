@@ -2,6 +2,10 @@ from enum import Enum, StrEnum
 
 
 class AllowedLayerNames(StrEnum):
+    """
+    Enumeration of allowed layer names.
+    """
+
     przewod_wodociagowy = "przewod_wodociagowy"
     przewod_kanalizacyjny = "przewod_kanalizacyjny"
     przewod_cieplowniczy = "przewod_cieplowniczy"
@@ -13,6 +17,10 @@ class AllowedLayerNames(StrEnum):
 
 
 class LayerNames(Enum):
+    """
+    Enumeration of layer names.
+    """
+
     przewod_wodociagowy = 1
     przewod_kanalizacyjny = 2
     przewod_cieplowniczy = 3

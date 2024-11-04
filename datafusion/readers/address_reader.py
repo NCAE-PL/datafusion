@@ -34,6 +34,13 @@ _logger = logging.getLogger(__name__)
 
 
 class AddressReader(Reader):
+    """
+    Class for reading addressed from geopportal
+
+    The aim of this class is to parse the open data from geoportal and to
+    import data to database.
+    """
+
     def __init__(
         self, config: AddressConfig, db_engine: Engine, db_settings: DBSettings
     ):
@@ -43,10 +50,16 @@ class AddressReader(Reader):
         self.db_settings = db_settings
 
     def run(self) -> None:
+        """
+        This function reads the data from geoportal and writes it to database.
+        """
         _logger.info("Reading addresses...")
         self._import_address_points()
 
     def _import_address_points(self):
+        """
+        Private implementation of function to import address points to database.
+        """
         _logger.info(
             "Start processing address points from url %s using layer %s",
             self.url,
@@ -77,6 +90,17 @@ class AddressReader(Reader):
     def _append_address_table(
         self, db: Session, import_id: int, raw_table: Table, geometry_column_name: str
     ):
+        """
+        Functino that adds address points to database.
+
+        This functino is responsible for adding address points to database.
+        Args:
+            db (Session): Database session
+            import_id (int): Import ID
+            raw_table (Table): Raw table
+            geometry_column_name (str): Column name of geometry column
+
+        """
         jsonized_cols = [
             column(col.name)
             for col in raw_table.columns
@@ -102,6 +126,11 @@ class AddressReader(Reader):
         db.execute(ins, {placeholder: import_id})
 
     def _import_address_data_to_db(self, remove_staging_table: bool):
+        """
+        Function that imports address points to database.
+        Args:
+            remove_staging_table: if True, will remove staging table from database
+        """
         with SessionContext(self.db_engine) as db:
             try:
                 meta_obj = self.get_meta_obj(
@@ -133,6 +162,9 @@ class AddressReader(Reader):
                 raise e
 
     def _import_raw_data_to_staging_schema(self):
+        """
+        This functino imports raw data to staging table.
+        """
         full_tablename = f"{self.config.tmp_table_schema}.{self.config.tmp_table_name}"
         _logger.info("Calling OGR call on %s", full_tablename)
         ogr2ogr = OgrCaller(
@@ -153,6 +185,13 @@ class AddressReader(Reader):
         _logger.debug("Import raw data to staging schema has been staging schema")
 
     def _import_data_from_zip(self, source: IO[bytes], ogr: OgrCaller, tmpdir: str):
+        """
+        Import data from zip file.
+        Args:
+            source (IO[bytes]): Zip file IO beats object
+            ogr (OgrCaller): OGR caller object
+           tmpdir (str): Temporary directory
+        """
         with ZipFile(source) as zip:
             files = zip.namelist()
             if len(files) != 1:

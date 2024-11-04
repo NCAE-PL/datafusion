@@ -22,6 +22,10 @@ _logger = logging.getLogger(__name__)
 
 
 class BDOTReader(Reader):
+    """
+    Class for handling importing data from BDOT to the database.
+    """
+
     def __init__(
         self,
         config: BDOTConfig,
@@ -29,12 +33,23 @@ class BDOTReader(Reader):
         engine: Engine,
         db_settings: DBSettings,
     ) -> None:
+        """
+        Constructor of BDOTReader.
+        Args:
+            config (BDOTConfig): BDOTConfig object
+            session (Session): Session object
+            engine (engine): Engine object:
+            db_settings (DBSettings): DBSettings object:
+        """
         self.config = config
         self.db_settings = db_settings
         self.session = session
         self.engine = engine
 
     def run(self) -> None:
+        """
+        Function for importing data from BDOT to the database.
+        """
         _logger.info("Running BDOT reader")
         _logger.info("Getting meta data")
         meta_obj = self.get_meta_obj(

@@ -19,17 +19,37 @@ DEFAULT_LAYERS = ("przewod_cieplowniczy", "przewod_gazowy")
 
 
 class KIUTReader(Reader):
+    """
+    A class used to read data from KIUT database.
+
+    This class handles importing KIUT data to database, which includes
+    importing information form geopartal and performs image processing of
+    the desired layer.
+    The results are saved to output database.
+    """
+
     def __init__(
         self,
         config: KIUTConfig,
         session: Session,
         engine: Engine,
     ) -> None:
+        """
+        Constructor for KIUTReader class.
+
+        Args:
+            config: KIUTConfig instance
+            session: Sqlalchemy session instance
+            engine: SQLAlchemy engine instance
+        """
         self.config = config
         self.session = session
         self.engine = engine
 
     def run(self) -> None:
+        """
+        Executed the KIUT reader import process
+        """
         try:
             for layer in self.config.layers:
                 layer_name = layer
@@ -45,6 +65,14 @@ class KIUTReader(Reader):
             logger.error(f"Wrong terc parameter: {e}")
 
     def _run(self, layer_name: str) -> None:
+        """
+        This function runs the KIUT reader process.
+        Args:
+            layer_name (str): layer name to import
+
+        Returns:
+
+        """
         logger.info(
             "(%s) Import: maps table (layer '%s')",
             self.config.terc,

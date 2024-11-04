@@ -74,6 +74,16 @@ def _process_map(
 def import_tiles(
     db: Session, import_id: int, checker: LayerChecker, slicer: ArraySlicer, srid: int
 ) -> None:
+    """
+    Function for importing and analyzing KiUT tiles into the database
+    Args:
+        db (Session): Sqlalchemy database session instance
+        import_id (int): Import ID based on metadata
+        checker (LayerChecker): Instance of LayerChecker
+        slicer(ArraySlicer): Instance of ArraySlicer:
+        srid (int): srid used in POSTGIS geometry:
+
+    """
     stm = f"""
         SELECT map.*,
                ST_XMin(geom) as xmin,

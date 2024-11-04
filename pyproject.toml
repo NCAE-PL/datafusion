@@ -43,7 +43,24 @@ dev = [
     "types-requests",
     "pytest==8.3.3",
     "docker==7.1.0",
-    "pytest-cov~=5.0.0",
+    "pytest-cov~=5.0.0"
+]
+
+docs = [
+    "sphinx",
+#    "sphinx-intl",
+    "sphinx_rtd_theme",
+    "sphinxcontrib-napoleon",
+    "sphinx-autoapi",
+    "sphinxcontrib-httpdomain",
+    "sphinxcontrib-openapi",
+    "sphinxcontrib-redoc",
+#    #"sphinxcontrib-sqlalchemy",
+    "sphinxcontrib-sadisplay",
+    "sphinxcontrib-images",
+    "sphinxcontrib-plantuml",
+    "myst-parser",
+    "sphinx_book_theme"
 ]
 
 [project.scripts]

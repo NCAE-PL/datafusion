@@ -2,7 +2,9 @@ EDITABLE ?= yes
 
 ifeq ($(EDITABLE), yes)
 	PIP_INSTALL := pip install -U -e ".[dev]"
+	DOCS_INSTALL := pip install -U -e ".[docs]"
 else
+	DOCS_INSTALL := pip install -U ".[docs]"
 	PIP_INSTALL := pip install -U ".[dev]"
 endif
 
@@ -13,7 +15,7 @@ else
     VENV_ACTIVATE := .venv/bin/activate
 endif
 
-.PHONY: install clean build-airflow  build-database
+.PHONY: install clean build-airflow  build-database docs
 
 $(VENV_ACTIVATE): pyproject.toml .pre-commit-config.yaml
 	python3.12 -m venv .venv
@@ -40,4 +42,11 @@ build-database: install
 	docker compose down db -v && docker compose up db -d
 	sleep 4
 	. $(VENV_ACTIVATE) && alembic upgrade head
+
+
+docs:
+	. $(VENV_ACTIVATE) && $(DOCS_INSTALL)
+	sphinx-apidoc -o docs/source .
+	spinx-build -b html docs/source docs/build
+
 

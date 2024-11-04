@@ -37,6 +37,16 @@ def import_maps(
     terc: str,
     wms_params: WMSConfig,
 ) -> None:
+    """
+    Function for importing maps from WMS service
+
+    Args:
+        db: (Session) SQLAlchemy session
+        layer_name (str): Layer name
+        import_id (int): import id
+        terc (str):
+        wms_params (WMSConfig): WMSCofnig instance
+    """
     layer = get_kiut_layer_by_name(db, layer_name)
 
     df = gpd.GeoDataFrame.from_postgis(

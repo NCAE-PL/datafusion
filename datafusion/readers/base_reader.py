@@ -15,9 +15,15 @@ _ALLOWED_CONFIGS_T = BDOTConfig | CEEBConfig | KIUTConfig
 
 
 class Reader(ABC):
+    """
+    Abstract class for data reader class.
+    """
 
     @abstractmethod
     def run(self) -> None:
+        """
+        Abstract method for running reader.
+        """
         pass
 
     @staticmethod
@@ -28,6 +34,18 @@ class Reader(ABC):
         engine: Engine,
         use_tmp_schema: bool = True,
     ) -> ImportMetadata:
+        """
+        Function creates entry in meta data table.
+        Args:
+            session (sqlalchemy.orm.Session): Session object.
+            table_name (str): Table name.
+            config: Config object
+            engine (sqlalchemy.engine.Engine): Engine object.
+            use_tmp_schema (bool): Use tmp schema when reading from database.
+
+        Returns:
+
+        """
         meta_obj = create_import_metadata(
             session=session,
             table_name=table_name,

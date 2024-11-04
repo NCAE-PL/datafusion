@@ -14,13 +14,32 @@ ExistingLayers = list[LayerNames]
 
 
 class ArraySlicer:
+    """
+    ArraySlicer slice bigger arrays of geo data to smaller pieces.
+
+    The aim of this class is to allow you to slice the biggest arrays.
+    """
+
     def __init__(self, number_of_slices_of_image_side: int = 100) -> None:
+        """
+
+        Args:
+            number_of_slices_of_image_side (int, optional): This will slice the array into n pieces Defaults to 100.
+        """
         self.number_of_slices_of_image_side = number_of_slices_of_image_side
 
     def to_tiles(
         self,
         obj: GeomapRGBAArray,
     ) -> list[tuple[GeomapRGBAArray, dict[str, Any]]]:
+        """
+        This functino performs slicing the geodata Array to smaller pieces, preserving the RGBA data.
+        Args:
+            obj (GeomapRGBAArray): GeomapRGBAArray object instance
+
+        Returns:
+
+        """
         x_idx = np.linspace(
             0, obj.array.shape[1], self.number_of_slices_of_image_side + 1, dtype="int"
         )

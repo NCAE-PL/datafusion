@@ -21,6 +21,10 @@ _logger = logging.getLogger(__name__)
 
 
 class BordersReader(Reader):
+    """
+    Class for reading data from Państwowy Rejestr Granic to database.
+    """
+
     def __init__(
         self,
         config: BordersConfig,
@@ -30,17 +34,33 @@ class BordersReader(Reader):
         # there is no need to pass it in constructor
         engine: Engine,
     ):
+        """
+        Constructor for BordersReader class.
+        Args:
+            config (BordersConfig): Borders configuration object.
+            db_settings (DBSettings): Database settings object.
+            session (Session): Database session object.
+            engine (Engine): Database engine object.
+        """
         self.config = config
         self.db_settings = db_settings
         self.session = session
         self.engine = engine
 
     def run(self) -> None:
+        """
+        Function to run reading data from database.
+        """
         _logger.info("Reading borders")
         self._import_gmina_borders()
         _logger.info("Finished reading borders")
 
     def _import_gmina_borders(self, remove_staging_table: bool = False) -> None:
+        """
+        This function is responsible for importing borders from Państwowy Rejestr Granic on the gmina level.
+        Args:
+            remove_staging_table (bool, optional): Flag to remove staging table from database. Defaults to False.
+        """
         _logger.info("START")
 
         try:
@@ -94,6 +114,18 @@ class BordersReader(Reader):
         wfs_version: str,
         timeout: int,
     ) -> None:
+        """
+        This functino import raw data from Państwowy Rejestr Granic.
+        Args:
+            url (str): URL for the open data source
+            table_name (str): Name of the table to which the data will be imported.
+            table_schema (str): Name of the table to which the data will be imported.
+            tmp_dir_root (str): Path to the temporary directory.
+            layer_name (str): Name of the layer frow which the data will be imported.
+            wfs_version (str): WFS version of the WFS service
+            timeout (int): Timeout in seconds.
+
+        """
         # not working with default version (2.0.0), thus version 1.1 is hardcoded
         _logger.info("Starting importing gmina boundaries")
         _logger.debug("WFS_version %s", wfs_version)
@@ -128,6 +160,13 @@ class BordersReader(Reader):
     def _process_boundaries_normalization(
         db: Session, raw_table: Table, import_id: int
     ) -> None:
+        """
+        This function performs boundaries normalization
+        Args:
+            db (Session): Database session object.
+            raw_table (Table): Raw table to process.
+            import_id (int): Id of the imported boundaries.
+        """
         # fmt: off
         stm = select(
             text(

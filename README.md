@@ -355,3 +355,50 @@ prg -c config.yml
 ```
 
 > **_UWAGA:_** Uruchamianie komend w innej kolejności może powodować błędy. Każdy skrypt może być zależny od poprzedniego.
+
+## Tworzenie dokumentacji
+Do tworzenia dokumentacji korzystamy ze sphinxa i rozszerzenia sphinx-intl
+Makefile w katalogu `docs` jest stworzony automatycznie przez narzędzie sphinx
+i dlatego jest w oddzielnym katalogu, aby nie powodować konfliktów z głównym Makefilem.
+
+Przykłady
+   * https://www.sphinx-doc.org/en/master/usage/advanced/intl.html
+   * https://www.codingwiththomas.com/blog/my-sphinx-best-practice-for-a-multiversion-documentation-in-different-languages
+
+Zainstaluj wymagania opcjonalne docs:
+```bash
+pip install -e ".[docs]"
+```
+
+Przejdź do katalogu docs
+```bash
+cd docs
+```
+
+Uruchom tworzenie tekstu do tłumaczeń:
+```bash
+make gettext
+```
+
+Uruchom aktualizacje plików po z tłumaczeniami:
+```bash
+sphinx-intl update -p _build/gettext -l pl
+```
+
+W katalogu `docs/locales/pl/LC_MESSAGES` znajdziesz pliki po które trzeba przetłumaczyć, zaktualizować.
+
+Po ich zapisaniu uruchom:
+aby mieć dokumentacje po polsku
+```bash
+make -e SPHINXOPTS="-D language='pl'" html
+```
+lub aby mieć dokumentacje po angielsku
+```bash
+make -e SPHINXOPTS="-D language='en'" html
+```
+Dokumentajca utworzy się w katalogu `docs/_build`
+
+Czasem sphinx się zacina i trzeba wyczyścić build
+```bash
+make clean
+```

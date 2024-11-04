@@ -123,3 +123,7 @@ datafusion/airflow/logs
 
 config.ini
 config.yml
+
+docs/build
+
+*.mo
