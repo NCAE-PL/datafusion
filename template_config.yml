@@ -90,7 +90,10 @@ ceeb:
   terc: "2212011"
   # 'Ścieżka do pliku CSV z danymi urządzeń CEEB'
   # 'Path to the CSV file with CEEB device data'
-  file_path: /home/kruksik/work_projects/datafusion/temp_files/ceeb_dev.csv
+  ceeb_devices_file_path: Path
+  # 'Ścieżka do pliku CSV z danymi klasy CEEB'
+  # 'Path to the CSV file with CEEB class data'
+  ceeb_class_file_path: Path
   # 'Schemat bazy danych dla tymczasowych tabel CEEB'
   # 'Database schema for temporary CEEB tables'
   tmp_table_schema: tmp
