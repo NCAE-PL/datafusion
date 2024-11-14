@@ -1,6 +1,6 @@
-from pathlib import Path
+import tempfile
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class BordersConfig(BaseModel):
@@ -10,4 +10,4 @@ class BordersConfig(BaseModel):
     wfs_version: str
     timeout: int
     tmp_table_schema: str
-    tmp_dir_root: str = str(Path.cwd())
+    tmp_dir_root: str = Field(default_factory=tempfile.gettempdir)

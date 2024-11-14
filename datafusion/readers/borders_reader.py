@@ -8,13 +8,10 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from datafusion.configs.borders_config import BordersConfig
-from datafusion.constants import CONFIG_KEY
 from datafusion.database.db_settings import DBSettings
 from datafusion.database.models.administrative_boundary import AdministrativeBoundary
 from datafusion.database.models.base_class import Base
-from datafusion.database.session import create_schema_if_not_exists, get_engine
 from datafusion.readers.base_reader import Reader
-from datafusion.utils.crud import create_import_metadata
 from datafusion.utils.ogr import OgrCaller
 
 _logger = logging.getLogger(__name__)
@@ -66,15 +63,11 @@ class BordersReader(Reader):
         try:
             _logger.info("Process administrative boundaries.")
             _logger.debug("Creating metadata")
-            engine = get_engine()
-            # todo: replace it by Reader.create_import_metadata available in ceeb_implementation branch
-            meta_obj = create_import_metadata(
-                self.session,
+            meta_obj = self.get_meta_obj(
+                session=self.session,
                 table_name=AdministrativeBoundary.__tablename__,
-                metadata={CONFIG_KEY: self.config.dict()},
-            )
-            create_schema_if_not_exists(
-                schema=self.config.tmp_table_schema, engine=engine
+                config=self.config,
+                engine=self.engine,
             )
             _logger.debug("Starting importing data for boundaries")
             self._import_raw_gminy_boundaries(
@@ -99,6 +92,10 @@ class BordersReader(Reader):
             self.session.commit()
             _logger.info("Administrative boundaries inserted to db")
 
+        except Exception as e:
+            _logger.error("Failed %s. Changes are rolled back", self.config.url)
+            self.session.rollback()
+            raise e
         except Exception as e:
             _logger.error("Failed %s. Changes are rolled back", self.config.url)
             self.session.rollback()

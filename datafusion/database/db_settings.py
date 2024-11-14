@@ -1,8 +1,6 @@
 from dotenv import load_dotenv
 from pydantic_settings import BaseSettings
 
-from datafusion.constants import TEMP_TABLE_NAME
-
 load_dotenv()
 
 
@@ -13,7 +11,6 @@ class DBSettings(BaseSettings):
     POSTGRES_PASSWORD: str
     POSTGRES_PORT: str
 
-    DB_STAGING_SCHEMA: str = TEMP_TABLE_NAME
     DB_SRID: int = 2180  # Poland CS92
     """
     SRID - Spatial Reference System Identifier

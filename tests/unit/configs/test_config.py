@@ -6,14 +6,13 @@ import pytest
 from datafusion.configs.bdot_config import BDOTConfig
 from datafusion.configs.borders_config import BordersConfig
 from datafusion.configs.ceeb_config import CEEBConfig
-from datafusion.configs.config import Config
+from datafusion.configs.config import Config, ConfigException
 from datafusion.configs.kiut_config import (
     AnalyzeColorsOnMapConfig,
     KIUTConfig,
     WMSConfig,
 )
 from datafusion.configs.pvgis_config import PVGISConfig
-from datafusion.configs.teryt_config import TerytConfig
 from tests.mock_configs import (
     BDOT_CONFIG,
     BORDER_CONFIG,
@@ -21,7 +20,6 @@ from tests.mock_configs import (
     CEEB_DEVICES_MOCK_FILE,
     KIUT_CONFIG,
     PVGIS_CONFIG,
-    TERYT_CONFIG,
     ResourcesSubDirectory,
 )
 from tests.utils import get_resources
@@ -30,7 +28,6 @@ from tests.utils import get_resources
 def test_config_manager(mock_config: Config):
     assert isinstance(mock_config, Config)
     assert mock_config.bdot == BDOTConfig(**BDOT_CONFIG)
-    assert mock_config.teryt == TerytConfig(**TERYT_CONFIG)
     assert mock_config.borders == BordersConfig(**BORDER_CONFIG)
     assert mock_config.kiut == KIUTConfig(**KIUT_CONFIG)
     assert mock_config.ceeb == CEEBConfig(**CEEB_CONFIG)
@@ -58,9 +55,6 @@ def test_invalid_config():
                 ),
                 tmp_table_schema="tmp",
             ),
-            teryt=TerytConfig(
-                terc_urzedowy_xml_path=get_resources("kiut/TERC_Urzedowy")
-            ),
             borders=BordersConfig(
                 url="https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WFS/AdministrativeBoundaries",
                 layer_name="A05_Granice_jednostek_ewidencyjnych",
@@ -70,6 +64,7 @@ def test_invalid_config():
                 tmp_table_schema="tmp",
             ),
             kiut=KIUTConfig(
+                terc_urzedowy_xml_path=get_resources("kiut/TERC_Urzedowy"),
                 terc="2212011",
                 layers=["przewod_cieplowniczy", "przewod_gazowy"],
                 polygonization=AnalyzeColorsOnMapConfig(
@@ -91,15 +86,9 @@ def test_invalid_config():
     "path, expected_exception, expected_exception_msg,",
     [
         pytest.param(
-            Path("dummy_path"),
-            FileNotFoundError,
-            "Error: dummy_path does not exist",
-            id="invalid path",
-        ),
-        pytest.param(
             Path(__file__),
-            ValueError,
-            f"Path {Path(__file__)} is not a yml file",
+            ConfigException,
+            f"File: {Path(__file__)} does not exist or it is not in expected extensions: ['.json', '.yml', '.yaml']",
             id="invalid extension",
         ),
     ],
@@ -108,5 +97,5 @@ def test_from_config_yml_path(
     path: Path, expected_exception, expected_exception_msg: str
 ) -> None:
     with pytest.raises(expected_exception) as e_info:
-        Config.from_yml(path)
+        Config.from_file(path)
     assert str(e_info.value) == expected_exception_msg

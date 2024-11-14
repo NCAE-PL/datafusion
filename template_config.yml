@@ -10,18 +10,13 @@ bdot:
   layer_name: OT_BUBD_A
   # 'Tymczasowa nazwa tabeli w bazie danych'
   # 'Temporary name of the table in the database'
-  tmp_table_name: bdot
+  tmp_table_name: bdot10k
   # 'Schemat bazy danych dla tymczasowych tabel'
   # 'Database schema for temporary tables'
   tmp_table_schema: tmp
   # 'Nazwa kolumny geometrii w tabeli'
   # 'The name of the geometry column in the table'
   geom_col_name: geometria
-
-teryt:
-  # 'Ścieżka do pliku XML zawierającego dane TERC. Plik XML z danymi TERC można pobrać z oficjalnej strony Głównego Urzędu Statystycznego (GUS) w sekcji dotyczącej TERYT, a także z portalu Open Data GUS, gdzie dostępne są zbiory danych dotyczące jednostek podziału terytorialnego w Polsce.'
-  # 'Path to the XML file containing TERC data. The TERC XML file can be downloaded from the official website of the Central Statistical Office (GUS) in the TERYT section, as well as from the Open Data GUS portal, where datasets related to territorial units in Poland are available.'
-  terc_urzedowy_xml_path: tests/resources/kiut/TERC_Urzedowy.xml
 
 borders:
   # 'URL usługi WFS dla granic administracyjnych'
@@ -44,6 +39,9 @@ borders:
   tmp_table_schema: tmp
 
 kiut:
+  # 'Ścieżka do pliku XML zawierającego dane TERC. Plik XML z danymi TERC można pobrać z oficjalnej strony Głównego Urzędu Statystycznego (GUS) w sekcji dotyczącej TERYT, a także z portalu Open Data GUS, gdzie dostępne są zbiory danych dotyczące jednostek podziału terytorialnego w Polsce.'
+  # 'Path to the XML file containing TERC data. The TERC XML file can be downloaded from the official website of the Central Statistical Office (GUS) in the TERYT section, as well as from the Open Data GUS portal, where datasets related to territorial units in Poland are available.'
+  terc_urzedowy_xml_path: Path
   # 'Numer TERC obszaru, dla którego są zbierane dane'
   # 'TERC number of the area for which data is collected'
   terc: '2212011'
@@ -124,7 +122,7 @@ report:
   terc: '1863011'
   # 'Ścieżka do miejsca, gdzie raport zostanie zapisany'
   # 'Path to the location where the report will be saved'
-  output_path: path_to_dump_report_file
+  output_path: Path
 
 pvgis:
   # Szerokość geograficzna, w stopniach dziesiętnych, południe jest ujemne.

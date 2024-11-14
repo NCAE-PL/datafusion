@@ -34,8 +34,8 @@ clean:
 	find . | grep -E "(/__pycache__$$|\.pyc$|\.pyo$$)" | xargs rm -rf
 
 build-airflow:
-	docker compose up --build -d --force-recreate postgres redis airflow-webserver \
-	 airflow-scheduler airflow-worker airflow-triggerer airflow-init airflow-cli flower
+	docker compose up --build -d postgres airflow-webserver \
+	airflow-scheduler airflow-triggerer airflow-init airflow-cli
 
 
 build-database: install

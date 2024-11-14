@@ -1,16 +1,15 @@
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 from sqlalchemy.orm.session import Session
 
-from datafusion.configs.teryt_config import TerytConfig
 from datafusion.database.models.terc import Terc
 
 
-def import_terc_codes(db: Session, teryt_config: TerytConfig) -> None:
+def import_terc_codes(db: Session, teryt_urzedowy_path: Path) -> None:
     """
     https://eteryt.stat.gov.pl/eTeryt/rejestr_teryt/udostepnianie_danych/baza_teryt/uzytkownicy_indywidualni/pobieranie/pliki_pelne.aspx?contrast=default
     """
-    teryt_urzedowy_path = teryt_config.terc_urzedowy_xml_path
     tree = ET.parse(teryt_urzedowy_path)
     root = tree.getroot()
     mappings = []

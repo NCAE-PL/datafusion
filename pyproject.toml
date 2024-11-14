@@ -73,7 +73,7 @@ prg = "datafusion.runners.address_runner:address_runner_cli"
 pvgis = "datafusion.runners.pvgis_runner:pvgis_runner_cli"
 
 [tool.setuptools.packages.find]
-include = ["datafusion"]
+include = ["datafusion*"]
 exclude = ["airflow"]
 
 [tool.mypy]

@@ -7,6 +7,7 @@ from datafusion.configs.config import Config
 from datafusion.database.initialize import initialize_kiut_util_database
 from datafusion.database.session import get_engine, get_session
 from datafusion.readers.kiut_reader import KIUTReader
+from datafusion.runners.runner import Runner
 from datafusion.utils.setup_logging import setup_logging
 
 setup_logging()
@@ -14,19 +15,27 @@ setup_logging()
 _logger = logging.getLogger(__name__)
 
 
+class KIUTRunner(Runner):
+    def run(self) -> None:
+        KIUTReader(
+            config=self.config,
+            session=self.session,
+            engine=self.engine,
+        ).run()
+
+
 def run_kiut(config_path: Path) -> None:
     _logger.info(f"Running KIUT with config: {config_path}")
 
     session = next(iter(get_session()))
-    config = Config.from_yml(config_path)
-    initialize_kiut_util_database(session, config.teryt)
+    config = Config.from_file(config_path)
+    initialize_kiut_util_database(session, config.kiut)
     engine = get_engine()
-    kiut_reader = KIUTReader(
+    KIUTRunner(
         config=config.kiut,
         session=session,
         engine=engine,
-    )
-    kiut_reader.run()
+    ).run()
 
 
 @click.command()

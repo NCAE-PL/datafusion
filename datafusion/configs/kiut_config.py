@@ -52,6 +52,7 @@ class WMSConfig(BaseModel):
 
 
 class KIUTConfig(BaseModel):
+    terc_urzedowy_xml_path: str
     terc: str
     layers: list[str]
     polygonization: PolygonizationMethodsConfig_T

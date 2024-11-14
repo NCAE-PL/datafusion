@@ -13,7 +13,6 @@ from datafusion.configs.config import Config
 from datafusion.configs.kiut_config import KIUTConfig
 from datafusion.configs.pvgis_config import PVGISConfig
 from datafusion.configs.report_config import ReportConfig
-from datafusion.configs.teryt_config import TerytConfig
 from datafusion.database.db_settings import DBSettings
 from tests.mock_configs import (
     ADDRESS_CONFIG,
@@ -23,7 +22,6 @@ from tests.mock_configs import (
     KIUT_CONFIG,
     PVGIS_CONFIG,
     REPORT_CONFIG,
-    TERYT_CONFIG,
 )
 
 logger = logging.getLogger(__name__)
@@ -49,7 +47,6 @@ def test_session(mock_database_settings) -> Session:
 def mock_config() -> Config:
     return Config(
         bdot=BDOTConfig(**BDOT_CONFIG),
-        teryt=TerytConfig(**TERYT_CONFIG),
         borders=BordersConfig(**BORDER_CONFIG),
         kiut=KIUTConfig(**KIUT_CONFIG),
         ceeb=CEEBConfig(**CEEB_CONFIG),

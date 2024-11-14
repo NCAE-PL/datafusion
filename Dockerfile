@@ -1,40 +1,41 @@
-FROM docker.nexus.services.idea.edu.pl/python:3.12-slim as builder
+FROM apache/airflow:2.10.1 as builder
 USER root
 RUN apt-get update
 RUN apt-get install -y --no-install-recommends \
-    gdal-bin g++ libgdal-dev \
+    libgdal-dev g++\
     && apt-get autoremove -yqq --purge \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --chown=airflow ./datafusion /tmp/datafusion_src/
-COPY --chown=airflow pyproject.toml README.md /tmp/datafusion_src/
+USER airflow
 
+COPY --chown=airflow ./datafusion /tmp/datafusion/datafusion
+COPY --chown=airflow pyproject.toml README.md alembic.ini logging.yml /tmp/datafusion/
+COPY --chown=airflow ./airflow_input /tmp/datafusion
 
 RUN pip install build \
-    && cd /tmp/datafusion_src \
-    && python -m build .
+    && cd /tmp/datafusion \
+    && python -m build
 
-FROM docker.nexus.services.idea.edu.pl/python:3.12-slim
 
-COPY --from=builder /tmp/datafusion_src/dist/*.whl /opt/datafusion/
+FROM apache/airflow:2.10.1
+
+COPY --from=builder /tmp/datafusion/dist/*.whl /opt/datafusion/
+COPY --from=builder /tmp/datafusion/datafusion/airflow/dags/* /opt/airflow/dags/
+
+COPY --from=builder /tmp/datafusion/alembic.ini /opt/datafusion
+COPY --from=builder /tmp/datafusion/datafusion/alembic /opt/datafusion/datafusion/alembic
+
+COPY --from=builder /tmp/datafusion/datafusion/sql_queries /opt/datafusion/datafusion/sql_queries
+
+WORKDIR /opt/datafusion
 
 USER root
 RUN apt-get update
 RUN apt-get install -y --no-install-recommends \
-    gdal-bin g++ libgdal-dev \
+    libgdal-dev g++ \
     && apt-get autoremove -yqq --purge \
     && apt-get clean  \
     && rm -rf /var/lib/apt/lists/*
-
-ARG USER=default
-ENV HOME /home/$USER
-RUN adduser --disabled-password --gecos "" $USER \
-        && mkdir /etc/sudoers.d \
-        && echo "$USER ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/$USER \
-        && chmod 0440 /etc/sudoers.d/$USER
-
-USER $USER
-
+USER airflow
 RUN pip install /opt/datafusion/*.whl
-#COPY --chown=airflow:root airflow/dags/hello.py /opt/airflow/dags

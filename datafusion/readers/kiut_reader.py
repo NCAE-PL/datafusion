@@ -104,6 +104,10 @@ class KIUTReader(Reader):
         polygonizer = get_grid_checker(layer_name, self.config.polygonization)
         slicer = ArraySlicer(self.config.number_of_slices_of_image_side)
         import_tiles(
-            self.session, meta_obj.id, polygonizer, slicer, self.config.wms.srid
+            self.session,
+            meta_obj.id,
+            polygonizer,
+            slicer,
+            self.config.wms.srid,
         )
         logger.info("(%s)(%s) Finished.", meta_obj.id, self.config.terc)

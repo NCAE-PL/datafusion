@@ -5,6 +5,13 @@ from tests.utils import get_resources
 CEEB_DEVICES_MOCK_FILE = "ceeb_devices.csv"
 CEEB_CLASSES_MOCK_FILE = "ceeb_classes.csv"
 BDOT_MOCK_MAPPER = "bdot_mapper.json"
+# BDOT_MOCK_MAPPER = {
+#     "funogolnabudynku": "funkcja_ogolna",
+#     "funszczegolowabudynku": "funkcja_szczegolowa",
+#     "liczbakondygnacji": "liczba_kondygnacji",
+#     "kodkst": "kst",
+#     "zabytek": "czy_zabytek",
+# }
 
 
 @dataclass(frozen=True)
@@ -14,11 +21,11 @@ class ResourcesSubDirectory:
 
 
 TEST_DATABASE_CONFIG: dict[str, str] = {
-    "POSTGRES_HOST": "localhost",
-    "POSTGRES_DB": "test_postgres",
-    "POSTGRES_USER": "test_postgres",
-    "POSTGRES_PASSWORD": "test_postgres",
-    "POSTGRES_PORT": "7777",
+    "POSTGIS_HOST": "localhost",
+    "POSTGIS_DB": "test_postgis",
+    "POSTGIS_USER": "test_postgis",
+    "POSTGIS_PASSWORD": "test_postgis",
+    "POSTGIS_PORT": "7777",
 }
 
 
@@ -48,6 +55,7 @@ BORDER_CONFIG: dict[str, str | int | float] = {
 
 
 KIUT_CONFIG: dict[str, str | int | float] = {
+    "terc_urzedowy_xml_path": str(get_resources("kiut/TERC_Urzedowy")),
     "terc": "2212011",
     "layers": ["przewod_cieplowniczy", "przewod_gazowy"],
     "polygonization": {

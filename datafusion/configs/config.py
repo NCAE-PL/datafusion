@@ -1,3 +1,4 @@
+import json
 import logging
 from pathlib import Path
 from typing import Self
@@ -12,14 +13,19 @@ from datafusion.configs.ceeb_config import CEEBConfig
 from datafusion.configs.kiut_config import KIUTConfig
 from datafusion.configs.pvgis_config import PVGISConfig
 from datafusion.configs.report_config import ReportConfig
-from datafusion.configs.teryt_config import TerytConfig
 
 _logger = logging.getLogger(__name__)
 
 
+class ConfigException(Exception):
+    pass
+
+
+_ALLOWED_EXTENSION = [".json", ".yml", ".yaml"]
+
+
 class Config(BaseModel):
     bdot: BDOTConfig
-    teryt: TerytConfig
     kiut: KIUTConfig
     borders: BordersConfig
     ceeb: CEEBConfig
@@ -28,14 +34,32 @@ class Config(BaseModel):
     pvgis: PVGISConfig
 
     @classmethod
+    def from_file(cls, path: Path) -> Self:
+        if not path.exists or path.suffix not in _ALLOWED_EXTENSION:
+            raise ConfigException(
+                f"File: {path} does not exist or it is not "
+                f"in expected extensions: {_ALLOWED_EXTENSION}"
+            )
+        if path.suffix == ".json":
+            config = cls.from_json(path)
+        elif path.suffix in [".yml", ".yaml"]:
+            config = cls.from_yml(path)
+        return config
+
+    @classmethod
     def from_yml(cls, yml_path: Path) -> Self:
-        if not yml_path.exists():
-            raise FileNotFoundError(f"Error: {yml_path} does not exist")
-        if yml_path.suffix != ".yml":
-            raise ValueError(f"Path {yml_path} is not a yml file")
         try:
             with open(yml_path, "r") as f:
                 config = yaml.safe_load(f)
                 return Config(**config)
         except yaml.YAMLError as e:
             _logger.error("Error parsing YML file: %s %s", yml_path, e)
+
+    @classmethod
+    def from_json(cls, json_path: Path) -> Self:
+        try:
+            with open(json_path, "r") as f:
+                config = json.load(f)
+                return Config(**config)
+        except json.JSONDecodeError as e:
+            _logger.error("Error parsing JSON file: %s %s", json_path, e)

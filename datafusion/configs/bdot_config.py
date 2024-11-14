@@ -3,8 +3,8 @@ from urllib.parse import urljoin
 
 from pydantic import BaseModel
 
-from datafusion.configs.default_paths import get_jsons_path
 from datafusion.constants import BDOT_BASE_URL
+from datafusion.jsons.bdot_mapper import BDOT_MAPPER
 from datafusion.utils.utils import read_json
 
 
@@ -22,9 +22,7 @@ class BDOTConfig(BaseModel):
         if not self.url:
             self.url = self._set_url()
         if not self.source_column_map:
-            self.source_column_map = self._get_map_from_json(
-                get_jsons_path() / "bdot_mapper.json"
-            )
+            self.source_column_map = BDOT_MAPPER
 
     def _set_url(self) -> str:
         return urljoin(
