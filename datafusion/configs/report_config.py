@@ -1,6 +1,7 @@
 from pathlib import Path
+from typing import Self
 
-from pydantic import BaseModel, ValidationError, model_validator
+from pydantic import BaseModel, model_validator
 
 
 class ReportConfig(BaseModel):
@@ -8,6 +9,7 @@ class ReportConfig(BaseModel):
     output_path: Path | None = None
 
     @model_validator(mode="after")
-    def validate_path(cls, v):
-        if v.output_path and not v.output_path.exists():
-            raise ValidationError(f"Output path {v.output_path} does not exist")
+    def validate_path(self) -> Self:
+        if self.output_path and not self.output_path.exists():
+            self.output_path.mkdir(parents=True, exist_ok=True)
+        return self

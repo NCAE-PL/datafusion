@@ -6,8 +6,9 @@ from datafusion.configs.bdot_config import BDOTConfig
 from datafusion.configs.borders_config import BordersConfig
 from datafusion.configs.ceeb_config import CEEBConfig
 from datafusion.configs.kiut_config import KIUTConfig
+from datafusion.configs.pvgis_config import PVGISConfig
 
-CONFIG = BDOTConfig | CEEBConfig | KIUTConfig | BordersConfig
+CONFIG = BDOTConfig | CEEBConfig | KIUTConfig | BordersConfig | PVGISConfig
 
 
 class Runner(ABC):

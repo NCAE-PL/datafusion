@@ -6,7 +6,6 @@ from sqlalchemy.engine import Engine
 
 from datafusion.configs.config import Config
 from datafusion.configs.pvgis_config import PVGISConfig
-from datafusion.database.db_settings import DBSettings
 from datafusion.database.session import get_engine
 from datafusion.readers.pvgis_reader import PVGISReader
 from datafusion.runners.runner import Runner
@@ -22,28 +21,24 @@ class PVGISRunner(Runner):
         self,
         config: PVGISConfig,
         engine: Engine,
-        db_settings: DBSettings,
     ) -> None:
         super().__init__(config=config, engine=engine)
-        self.db_settings = db_settings
 
     def run(self) -> None:
         PVGISReader(
             config=self.config,
             engine=self.engine,
-            db_settings=self.db_settings,
         ).run()
 
 
 def run_pvgis(config_path: Path) -> None:
     _logger.info("Starting PVGIS runner")
 
-    config = Config.from_yml(config_path)
+    config = Config.from_yml(Path(config_path)).pvgis
+
     _logger.info(f"Running PVGIS with parameters: {config.short_rep()}")
     engine = get_engine()
-    db_settings = DBSettings()
-
-    PVGISRunner(config=config.pvgis, engine=engine, db_settings=db_settings).run()
+    PVGISRunner(config=config, engine=engine).run()
 
 
 @click.command()
@@ -54,7 +49,7 @@ def run_pvgis(config_path: Path) -> None:
     required=True,
     type=click.Path(exists=True, dir_okay=False),
 )
-def pvgis_runner_cli(config: Path):
+def pvgis_runner_cli(config: Path) -> None:
     run_pvgis(config)
 
 

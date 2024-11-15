@@ -114,6 +114,7 @@ PVGIS_CONFIG = {
     "loss": 14,
     "startyear": 2023,
     "endyear": 2023,
+    "radius": 500.0,
 }
 
 

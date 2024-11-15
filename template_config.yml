@@ -127,10 +127,10 @@ report:
 pvgis:
   # Szerokość geograficzna, w stopniach dziesiętnych, południe jest ujemne.
   # Latitude, in decimal degrees, south is negative.
-  lat: 52.403
+  lat: 52.404
   # Długość geograficzna, w stopniach dziesiętnych, zachód jest ujemny.
   # Longitude, in decimal degrees, west is negative.
-  lon: 20.916
+  lon: 20.8
   # Nominalna moc systemu PV, w kW.
   # Nominal power of the PV system, in kW.
   peakpower: 1.
@@ -143,6 +143,12 @@ pvgis:
   # Ostatni rok wyjścia średnich godzinowych.
   # Final year of the output of hourly averages.
   endyear: 2023
+  #promień w którego zasięgu będą szukane dane
+  # Radius within which data will be searched.
+  radius: 500.
+  # 'Ścieżka do miejsca, gdzie raport zostanie zapisany'
+  # 'Path to the location where the report will be saved'
+  output_path: Path
 
 data_analyzer:
   # 'Numer TERC dla raportu'

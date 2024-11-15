@@ -7,7 +7,6 @@ import requests
 from sqlalchemy.engine import Engine
 
 from datafusion.configs.pvgis_config import PVGISConfig
-from datafusion.database.db_settings import DBSettings
 from datafusion.readers.base_reader import Reader
 
 _logger = logging.getLogger(__name__)
@@ -28,7 +27,6 @@ class PVGISReader(Reader):
         self,
         config: PVGISConfig,
         engine: Engine,
-        db_settings: DBSettings,
     ) -> None:
         """
         Constructor for KIUTReader class.
@@ -40,10 +38,7 @@ class PVGISReader(Reader):
         """
 
         self.config = config
-        self.db_settings = db_settings
         self.engine = engine
-
-        self.data = None
 
     def run(self) -> None:
         """
@@ -53,9 +48,9 @@ class PVGISReader(Reader):
         data = self._read_data()
         data = self._transform_data(data)
         data = self._add_aditional_columns(data)
-        self.data = self._set_mapping(data)
+        prepared_data = self._set_mapping(data)
         _logger.info("Saving data to database")
-        self.data.to_sql(
+        prepared_data.to_sql(
             name="pvgis",
             con=self.engine,
             if_exists="replace",
@@ -69,8 +64,8 @@ class PVGISReader(Reader):
         return data
 
     def _add_aditional_columns(self, data: pd.DataFrame) -> pd.DataFrame:
-        data["lat"] = self.config.lat
-        data["lon"] = self.config.lon
+        data["latitude"] = self.config.lat
+        data["longitude"] = self.config.lon
         data["peakpower"] = self.config.peakpower
         data["loss"] = self.config.loss
         return data
@@ -80,11 +75,16 @@ class PVGISReader(Reader):
         for dict_ in data:
             for item, value in dict_.items():
                 tmp_data[item].append(value)
-        data = pd.DataFrame(tmp_data)
-        data["time"] = pd.to_datetime(data["time"], format="%Y%m%d:%H%M")
-        return data
+        df = pd.DataFrame(tmp_data)
+        _logger.info(df["time"])
+        if "time" in df.columns:
+            df["time"] = pd.to_datetime(
+                df["time"], format="%Y%m%d:%H%M", errors="coerce"
+            )
+        return df
 
     def _read_data(self) -> list:
-
-        response = requests.get(self.config.base_url, params=self.config.url_params)
+        response = requests.get(
+            str(self.config.base_url), params=self.config.url_params
+        )
         return json.loads(response.text)["outputs"]["hourly"]

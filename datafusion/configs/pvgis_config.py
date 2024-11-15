@@ -1,6 +1,7 @@
-from typing import Literal
+from pathlib import Path
+from typing import Literal, Self
 
-from pydantic import BaseModel, HttpUrl
+from pydantic import BaseModel, HttpUrl, model_validator
 
 
 class PVGISConfig(BaseModel):
@@ -42,14 +43,22 @@ class PVGISConfig(BaseModel):
     loss: float
     startyear: int = 2023
     endyear: int = 2023
+    radius: float = 500.0
     trackingtype: Literal[0, 1, 2, 3, 4, 5] = 0
     optimalangles: Literal[0, 1] = 1
     pvtechchoice: Literal["crystSi", "CIS", "CdTe", "Unknown"] = "crystSi"
     mountingplace: Literal["free", "building"] = "building"
     pvcalculation: Literal[0, 1] = 1
     outputformat: str = "json"
+    output_path: Path | None = None
 
-    base_url: HttpUrl = r"https://re.jrc.ec.europa.eu/api/seriescalc?"
+    base_url: HttpUrl = HttpUrl("https://re.jrc.ec.europa.eu/api/seriescalc")
+
+    @model_validator(mode="after")
+    def validate_path(self) -> Self:
+        if self.output_path and not self.output_path.exists():
+            self.output_path.mkdir(parents=True, exist_ok=True)
+        return self
 
     @property
     def url_params(self) -> dict:

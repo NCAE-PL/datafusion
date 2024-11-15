@@ -127,6 +127,7 @@ pvgis:
   startyear: 2023
 #Final year of the output of hourly averages.
   endyear: 2023
+  radius: 500
 
 report:
   terc: '2212011'
@@ -322,6 +323,7 @@ pvgis:
   loss: 14
   startyear: 2023
   endyear: 2023
+  radius: 500
 
 report:
   terc: '2212011'

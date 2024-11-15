@@ -16,11 +16,11 @@ class PVGis(Base):
     __tablename__: str = "pvgis"
 
     id = Column(Integer, primary_key=True)
-    lat = Column(Float)
-    lon = Column(Float)
+    latitude = Column(Float)
+    longitude = Column(Float)
     peakpower = Column(Float)
     loss = Column(Float)
-    datetime = Column(DateTime)
+    time = Column(DateTime)
     P = Column(Float)
     Gi = Column(Float)
     H_sun = Column(Float)
