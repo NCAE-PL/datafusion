@@ -10,6 +10,7 @@ from datafusion.configs.bdot_config import BDOTConfig
 from datafusion.configs.borders_config import BordersConfig
 from datafusion.configs.ceeb_config import CEEBConfig
 from datafusion.configs.config import Config
+from datafusion.configs.data_analyzer_config import DataAnalyzerConfig
 from datafusion.configs.kiut_config import KIUTConfig
 from datafusion.configs.pvgis_config import PVGISConfig
 from datafusion.configs.report_config import ReportConfig
@@ -19,6 +20,7 @@ from tests.mock_configs import (
     BDOT_CONFIG,
     BORDER_CONFIG,
     CEEB_CONFIG,
+    DATA_ANALYZER_CONFIG,
     KIUT_CONFIG,
     PVGIS_CONFIG,
     REPORT_CONFIG,
@@ -53,6 +55,7 @@ def mock_config() -> Config:
         address=AddressConfig(**ADDRESS_CONFIG),
         report=ReportConfig(**REPORT_CONFIG),
         pvgis=PVGISConfig(**PVGIS_CONFIG),
+        data_analyzer=DataAnalyzerConfig(**DATA_ANALYZER_CONFIG),
     )
 
 

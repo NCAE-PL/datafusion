@@ -105,7 +105,6 @@ ADDRESS_CONFIG = {
 
 REPORT_CONFIG = {
     "terc": "1863011",
-    "output_path": "datafusion/report/",
 }
 
 PVGIS_CONFIG = {
@@ -115,4 +114,9 @@ PVGIS_CONFIG = {
     "loss": 14,
     "startyear": 2023,
     "endyear": 2023,
+}
+
+
+DATA_ANALYZER_CONFIG = {
+    "terc": "2212011",
 }

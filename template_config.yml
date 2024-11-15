@@ -143,3 +143,9 @@ pvgis:
   # Ostatni rok wyjścia średnich godzinowych.
   # Final year of the output of hourly averages.
   endyear: 2023
+
+data_analyzer:
+  # 'Numer TERC dla raportu'
+  # 'TERC number for the report'
+  terc: '2212011'
+  output_path: path_to_dump_report_file

@@ -15,5 +15,5 @@ and their use for model analyses
    :caption: Contents:
 
    usage
+   R_script_description
    data_analyzer
-   data_analyzer_cli

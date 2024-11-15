@@ -10,6 +10,7 @@ from datafusion.configs.address_config import AddressConfig
 from datafusion.configs.bdot_config import BDOTConfig
 from datafusion.configs.borders_config import BordersConfig
 from datafusion.configs.ceeb_config import CEEBConfig
+from datafusion.configs.data_analyzer_config import DataAnalyzerConfig
 from datafusion.configs.kiut_config import KIUTConfig
 from datafusion.configs.pvgis_config import PVGISConfig
 from datafusion.configs.report_config import ReportConfig
@@ -32,6 +33,7 @@ class Config(BaseModel):
     address: AddressConfig
     report: ReportConfig
     pvgis: PVGISConfig
+    data_analyzer: DataAnalyzerConfig
 
     @classmethod
     def from_file(cls, path: Path) -> Self:
