@@ -1,3 +1,4 @@
 FROM postgis/postgis:12-3.5
 ENV POSTGRES_DB_AIRFLOW=${POSTGRES_DB_AIRFLOW}
 COPY docker_scripts/postgis/20_create_airflow_db.sh /docker-entrypoint-initdb.d/20_create_airflow_db.sh
+
