@@ -1,41 +1,29 @@
-FROM apache/airflow:2.10.1 as builder
-USER root
-RUN apt-get update
-RUN apt-get install -y --no-install-recommends \
-    libgdal-dev g++\
-    && apt-get autoremove -yqq --purge \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
+FROM docker.nexus.services.idea.edu.pl/datafusion/airflow:latest AS builder
+
+ENV PROJECT_DIR=${AIRFLOW_USER_HOME_DIR}/datafusion/
+
+RUN mkdir -p ${PROJECT_DIR} && chown -R airflow:root ${PROJECT_DIR}
+COPY --chown=airflow:root pyproject.toml README.md alembic.ini logging.yml ${PROJECT_DIR}
+COPY --chown=airflow:root ./datafusion/  ${PROJECT_DIR}/datafusion/
+WORKDIR ${PROJECT_DIR}
 
 USER airflow
+RUN \
+    pip install build && \
+    python -m build
 
-COPY --chown=airflow ./datafusion /tmp/datafusion/datafusion
-COPY --chown=airflow pyproject.toml README.md alembic.ini logging.yml /tmp/datafusion/
-COPY --chown=airflow ./airflow_input /tmp/datafusion
+FROM docker.nexus.services.idea.edu.pl/datafusion/base:airflow
 
-RUN pip install build \
-    && cd /tmp/datafusion \
-    && python -m build
+ENV PROJECT_DIR=${AIRFLOW_USER_HOME_DIR}/datafusion/
+COPY --from=builder --chown=airflow:root ${PROJECT_DIR}/dist/*.whl ${PROJECT_DIR}
+COPY --from=builder --chown=airflow:root ${PROJECT_DIR}/alembic.ini  ${PROJECT_DIR}
+COPY --from=builder --chown=airflow:root ${PROJECT_DIR}/datafusion/alembic/ ${PROJECT_DIR}/datafusion/alembic/
+COPY --from=builder --chown=airflow:root ${PROJECT_DIR}/datafusion/airflow ${PROJECT_DIR}datafusion/airflow
+COPY --from=builder --chown=airflow:root ${PROJECT_DIR}/datafusion/sql_queries/ ${PROJECT_DIR}datafusion/sql_queries/
+COPY --from=builder --chown=airflow:root ${PROJECT_DIR}/datafusion/airflow/dags/ ${AIRFLOW_HOME}/dags/
 
+WORKDIR $AIRFLOW_USER_HOME_DIR
 
-FROM apache/airflow:2.10.1
-
-COPY --from=builder /tmp/datafusion/dist/*.whl /opt/datafusion/
-COPY --from=builder /tmp/datafusion/datafusion/airflow/dags/* /opt/airflow/dags/
-
-COPY --from=builder /tmp/datafusion/alembic.ini /opt/datafusion
-COPY --from=builder /tmp/datafusion/datafusion/alembic /opt/datafusion/datafusion/alembic
-
-COPY --from=builder /tmp/datafusion/datafusion/sql_queries /opt/datafusion/datafusion/sql_queries
-
-WORKDIR /opt/datafusion
-
-USER root
-RUN apt-get update
-RUN apt-get install -y --no-install-recommends \
-    libgdal-dev g++ \
-    && apt-get autoremove -yqq --purge \
-    && apt-get clean  \
-    && rm -rf /var/lib/apt/lists/*
 USER airflow
-RUN pip install /opt/datafusion/*.whl
+RUN pip install --no-cache-dir ${PROJECT_DIR}/*.whl \
+    && rm ${PROJECT_DIR}/*.whl

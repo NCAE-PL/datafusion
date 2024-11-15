@@ -3,7 +3,6 @@ from pathlib import Path
 
 import pandas as pd
 from sqlalchemy.engine import Engine
-from sqlalchemy.orm import Session
 
 from datafusion.configs.ceeb_config import CEEBConfig
 from datafusion.database.db_settings import DBSettings
@@ -29,7 +28,6 @@ class CEEBReader(Reader):
     def __init__(
         self,
         config: CEEBConfig,
-        session: Session,
         engine: Engine,
         db_settings: DBSettings,
     ) -> None:
@@ -38,13 +36,11 @@ class CEEBReader(Reader):
 
         Args:
             config (CEEBConfig): Configuration for CEEB data processing.
-            session (Session): SQLAlchemy session for executing database commands.
             engine (Engine): SQLAlchemy engine for connecting to the database.
             db_settings (DBSettings): Database settings for the connection.
         """
         self.config = config
         self.db_settings = db_settings
-        self.session = session
         self.engine = engine
 
     def run(self) -> None:
@@ -69,7 +65,6 @@ class CEEBReader(Reader):
         """
         _logger.info("Getting meta obj")
         meta_obj = self.get_meta_obj(
-            session=self.session,
             table_name="Ceeb_import_data",
             config=self.config,
             engine=self.engine,
@@ -117,8 +112,6 @@ class CEEBReader(Reader):
             index=True,
             index_label="id",
         )
-        _logger.info("Commiting changes to database")
-        self.session.commit()
 
     @staticmethod
     def read_from_file(file_path: Path) -> pd.DataFrame:

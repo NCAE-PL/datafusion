@@ -5,7 +5,7 @@ from datafusion.airflow.dags.utils import create_config_from_path
 from datafusion.configs.address_config import AddressConfig
 from datafusion.configs.default_paths import get_airflow_config_absolute_path
 from datafusion.database.db_settings import DBSettings
-from datafusion.database.session import get_engine, get_session
+from datafusion.database.session import get_engine
 from datafusion.runners.address_runner import AddressRunner
 
 
@@ -19,7 +19,6 @@ def address_runner_task(**kwargs) -> None:
         address_config = create_config_from_path(AddressConfig, default_config_path)
     AddressRunner(
         config=address_config,
-        session=next(iter(get_session())),
         engine=get_engine(),
         db_settings=DBSettings(),
     ).run()

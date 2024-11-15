@@ -5,7 +5,7 @@ from datafusion.airflow.dags.utils import create_config_from_path
 from datafusion.configs.ceeb_config import CEEBConfig
 from datafusion.configs.default_paths import get_airflow_config_absolute_path
 from datafusion.database.db_settings import DBSettings
-from datafusion.database.session import get_engine, get_session
+from datafusion.database.session import get_engine
 from datafusion.runners.ceeb_runner import CEEBRunner
 
 
@@ -19,7 +19,6 @@ def ceeb_runner_task(**kwargs) -> None:
         ceeb_config = create_config_from_path(CEEBConfig, default_config_path)
     CEEBRunner(
         config=ceeb_config,
-        session=next(iter(get_session())),
         engine=get_engine(),
         db_settings=DBSettings(),
     ).run()

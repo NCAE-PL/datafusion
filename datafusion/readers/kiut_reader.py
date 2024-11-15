@@ -1,7 +1,6 @@
 import logging
 
 from sqlalchemy.engine import Engine
-from sqlalchemy.orm import Session
 
 from datafusion.configs.kiut_config import KIUTConfig
 from datafusion.constants import CONFIG_KEY
@@ -31,7 +30,6 @@ class KIUTReader(Reader):
     def __init__(
         self,
         config: KIUTConfig,
-        session: Session,
         engine: Engine,
     ) -> None:
         """
@@ -43,7 +41,6 @@ class KIUTReader(Reader):
             engine: SQLAlchemy engine instance
         """
         self.config = config
-        self.session = session
         self.engine = engine
 
     def run(self) -> None:
@@ -84,14 +81,14 @@ class KIUTReader(Reader):
             CONFIG_KEY: self.config.model_dump(),
         }
         meta_obj = create_import_metadata(
-            self.session, Map.__tablename__, metadata=metadata
+            db_engine=self.engine, table_name=Map.__tablename__, metadata=metadata
         )
         create_import_to_terc_mapping(
-            self.session, import_id=meta_obj.id, terc=self.config.terc
+            db_engine=self.engine, import_id=meta_obj.id, terc=self.config.terc
         )
         import_maps(
-            self.session,
-            layer_name,
+            db_engine=self.engine,
+            layer_name=layer_name,
             terc=self.config.terc,
             import_id=meta_obj.id,
             wms_params=self.config.wms,
@@ -104,10 +101,10 @@ class KIUTReader(Reader):
         polygonizer = get_grid_checker(layer_name, self.config.polygonization)
         slicer = ArraySlicer(self.config.number_of_slices_of_image_side)
         import_tiles(
-            self.session,
-            meta_obj.id,
-            polygonizer,
-            slicer,
-            self.config.wms.srid,
+            db_engine=self.engine,
+            import_id=meta_obj.id,
+            checker=polygonizer,
+            slicer=slicer,
+            srid=self.config.wms.srid,
         )
         logger.info("(%s)(%s) Finished.", meta_obj.id, self.config.terc)

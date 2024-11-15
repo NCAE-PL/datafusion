@@ -21,11 +21,11 @@ class ResourcesSubDirectory:
 
 
 TEST_DATABASE_CONFIG: dict[str, str] = {
-    "POSTGIS_HOST": "localhost",
-    "POSTGIS_DB": "test_postgis",
-    "POSTGIS_USER": "test_postgis",
-    "POSTGIS_PASSWORD": "test_postgis",
-    "POSTGIS_PORT": "7777",
+    "POSTGRES_HOST": "localhost",
+    "POSTGRES_DB": "test_postgres",
+    "POSTGRES_USER": "test_postgres",
+    "POSTGRES_PASSWORD": "test_postgres",
+    "POSTGRES_PORT": "7777",
 }
 
 

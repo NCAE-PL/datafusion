@@ -110,8 +110,6 @@ class AddressReader(Reader):
         transformed_geom = func.ST_Transform(geom, 4326)
         lat = func.ST_Y(transformed_geom).label("latitude")
         lon = func.ST_X(transformed_geom).label("longitude")
-        # geom = func.ST_Transform(geom, Egib.geom.type.srid)
-        # geom = func.ST_CurveToLine(geom)
 
         placeholder = "import_id"
         columns = [
@@ -134,7 +132,6 @@ class AddressReader(Reader):
         with SessionContext(self.db_engine) as db:
             try:
                 meta_obj = self.get_meta_obj(
-                    session=db,
                     table_name=AddressPoint.__tablename__,
                     config=self.config,
                     engine=self.db_engine,

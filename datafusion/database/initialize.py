@@ -1,11 +1,13 @@
 import logging
 from pathlib import Path
 
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from datafusion.configs.kiut_config import KIUTConfig
 from datafusion.database.models.kiut_layer import KIUTLayer
 from datafusion.database.models.terc import Terc
+from datafusion.database.session import SessionContext
 from datafusion.kiut.layers import AllowedLayerNames
 from datafusion.teryt_codes.teryt_codes import import_terc_codes
 from datafusion.utils.crud import get_kiut_layername_to_id_dict
@@ -28,7 +30,8 @@ def _add_terc_codes(db: Session, kiut_config: KIUTConfig) -> None:
         import_terc_codes(db, Path(kiut_config.terc_urzedowy_xml_path))
 
 
-def initialize_kiut_util_database(db: Session, kiut_config: KIUTConfig) -> None:
+def initialize_kiut_util_database(db_engine: Engine, kiut_config: KIUTConfig) -> None:
     logger.info("Initializing KIUT util database")
-    _add_kiut_layers(db)
-    _add_terc_codes(db, kiut_config)
+    with SessionContext(db_engine) as db:
+        _add_kiut_layers(db)
+        _add_terc_codes(db, kiut_config)

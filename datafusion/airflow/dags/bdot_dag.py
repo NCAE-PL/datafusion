@@ -5,7 +5,7 @@ from datafusion.airflow.dags.utils import create_config_from_path
 from datafusion.configs.bdot_config import BDOTConfig
 from datafusion.configs.default_paths import get_airflow_config_absolute_path
 from datafusion.database.db_settings import DBSettings
-from datafusion.database.session import get_engine, get_session
+from datafusion.database.session import get_engine
 from datafusion.runners.bdot_runner import BDOTRunner
 
 
@@ -21,7 +21,6 @@ def bdot_runner_task(**kwargs) -> None:
         bdot_config = create_config_from_path(BDOTConfig, default_config_path)
     BDOTRunner(
         config=bdot_config,
-        session=next(iter(get_session())),
         engine=get_engine(),
         db_settings=DBSettings(),
     ).run()

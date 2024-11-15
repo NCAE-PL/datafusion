@@ -3,12 +3,11 @@ from pathlib import Path
 
 import click
 from sqlalchemy.engine import Engine
-from sqlalchemy.orm import Session
 
 from datafusion.configs.ceeb_config import CEEBConfig
 from datafusion.configs.config import Config
 from datafusion.database.db_settings import DBSettings
-from datafusion.database.session import get_engine, get_session
+from datafusion.database.session import get_engine
 from datafusion.readers.ceeb_reader import CEEBReader
 from datafusion.runners.runner import Runner
 from datafusion.utils.setup_logging import setup_logging
@@ -22,32 +21,29 @@ class CEEBRunner(Runner):
     def __init__(
         self,
         config: CEEBConfig,
-        session: Session,
         engine: Engine,
         db_settings: DBSettings,
     ):
-        super().__init__(config, session, engine)
+        super().__init__(config, engine)
         self.db_settings = db_settings
 
     def run(self) -> None:
         CEEBReader(
             config=self.config,
-            session=self.session,
             engine=self.engine,
             db_settings=self.db_settings,
         ).run()
 
 
-def ceeb_runner(config):
+def ceeb_runner(config_path: Path) -> None:
     _logger.info("Starting CEEB runner")
-    config = Config.from_file(Path(config))
-    session = next(iter(get_session()))
+    config = Config.from_yml((config_path))
     engine = get_engine()
+
     db_settings = DBSettings()
 
     ceeb_reader = CEEBReader(
         config=config.ceeb,
-        session=session,
         engine=engine,
         db_settings=db_settings,
     )

@@ -60,7 +60,12 @@ class OgrCaller:
         #     cmd += ["-a_srs", source_crs]
 
         try:
-            output = subprocess.run(cmd, capture_output=True, text=True, check=True)
+            output = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
         except subprocess.CalledProcessError as e:
             _logger.exception(
                 "An error occured during ogr2ogr call with"

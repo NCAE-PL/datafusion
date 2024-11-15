@@ -15,11 +15,10 @@ def ceeb_reader() -> CEEBReader:
     config = MagicMock()
     config.__dict__ = CEEB_CONFIG
 
-    session = MagicMock()
     engine = MagicMock()
     db_settings = MagicMock(spec=DBSettings)
 
-    reader = CEEBReader(config, session, engine, db_settings)
+    reader = CEEBReader(config=config, engine=engine, db_settings=db_settings)
     return reader
 
 
@@ -66,8 +65,9 @@ def test_run_method(ceeb_reader: CEEBReader) -> None:
 
 def test_save_dataframe_to_db(ceeb_reader: CEEBReader) -> None:
     df = pd.DataFrame()
-    ceeb_reader._save_dataframe_to_db(df, "ceeb_classes")
-    ceeb_reader.session.commit.assert_called_once()
+    with patch.object(pd.DataFrame, "to_sql") as mock_to_sql:
+        ceeb_reader._save_dataframe_to_db(df, "ceeb_classes")
+        mock_to_sql.assert_called_once()
 
 
 def test_read_from_file(ceeb_reader: CEEBReader) -> None:

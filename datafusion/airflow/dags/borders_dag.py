@@ -5,7 +5,7 @@ from datafusion.airflow.dags.utils import create_config_from_path
 from datafusion.configs.borders_config import BordersConfig
 from datafusion.configs.default_paths import get_airflow_config_absolute_path
 from datafusion.database.db_settings import DBSettings
-from datafusion.database.session import get_engine, get_session
+from datafusion.database.session import get_engine
 from datafusion.runners.borders_runner import BordersRunner
 
 default_args = {
@@ -26,7 +26,6 @@ def borders_runner_task(**kwargs) -> None:
         borders_config = create_config_from_path(BordersConfig, default_config_path)
     BordersRunner(
         config=borders_config,
-        session=next(iter(get_session())),
         engine=get_engine(),
         db_settings=DBSettings(),
     ).run()

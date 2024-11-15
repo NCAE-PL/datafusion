@@ -1,5 +1,4 @@
 import pandas as pd
-from sqlalchemy.orm import Session
 
 from datafusion.configs.config import Config
 from datafusion.database.db_settings import DBSettings
@@ -16,13 +15,11 @@ from tests.utils import get_resources
 
 def test_ceeb_run(
     mock_config: Config,
-    test_session: Session,
     mock_database_settings: DBSettings,
 ) -> None:
     test_engine = get_test_engine(mock_database_settings)
     ceeb_reader = CEEBReader(
         config=mock_config.ceeb,
-        session=test_session,
         engine=test_engine,
         db_settings=mock_database_settings,
     )

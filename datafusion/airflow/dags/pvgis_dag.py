@@ -5,7 +5,7 @@ from datafusion.airflow.dags.utils import create_config_from_path
 from datafusion.configs.default_paths import get_airflow_config_absolute_path
 from datafusion.configs.pvgis_config import PVGISConfig
 from datafusion.database.db_settings import DBSettings
-from datafusion.database.session import get_engine, get_session
+from datafusion.database.session import get_engine
 from datafusion.runners.pvgis_runner import PVGISRunner
 
 
@@ -19,7 +19,6 @@ def pvgis_runner_task(**kwargs) -> None:
         pvgis_config = create_config_from_path(PVGISConfig, default_config_path)
     PVGISRunner(
         config=pvgis_config,
-        session=next(iter(get_session())),
         engine=get_engine(),
         db_settings=DBSettings(),
     ).run()

@@ -1,4 +1,12 @@
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == 'push' &&  $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - when: always
+
+
 stages:
+  - image_build
   - test
 
 variables:
@@ -7,17 +15,63 @@ variables:
   POSTGRES_PASSWORD: postgres
   POSTGRES_PORT: 5432
   POSTGRES_HOST: db
-
-services:
-  - name: "docker.nexus.services.idea.edu.pl/postgis/postgis:12-3.2"
-    alias: db
+  POSTGRES_DB_AIRFLOW: airflow
 
 run_tests:
   stage: test
-  image: docker.nexus.services.idea.edu.pl/datafusion
+  services:
+    - name: docker.nexus.services.idea.edu.pl/datafusion/db:latest
+      alias: db
+  image:
+    name: docker.nexus.services.idea.edu.pl/datafusion/airflow:latest
+    entrypoint: [""]
+
   before_script:
     - pip install --upgrade pip setuptools wheel
     - pip install .[dev]
     - alembic upgrade head
   script:
-    - python -m pytest tests/
+    - python -m pytest tests/ --junitxml=report.xml
+  artifacts:
+    when: always
+    paths:
+      - report.xml
+    reports:
+      junit: report.xml
+
+
+
+airflow_image_build:
+  stage: image_build
+  image:
+    name: docker.nexus.services.idea.edu.pl/kaniko-project/executor:debug
+    entrypoint: [ "" ]
+  script:
+    - >
+      /kaniko/executor --context $CI_PROJECT_DIR \
+        --dockerfile $CI_PROJECT_DIR/Dockerfile_airflow \
+        --destination docker.nexus.services.idea.edu.pl/datafusion/airflow:latest \
+        --destination docker.nexus.services.idea.edu.pl/datafusion/airflow:${CI_COMMIT_SHA:0:8} \
+      | tee build.log
+  artifacts:
+    paths:
+      - build.log
+  rules:
+    - changes:
+        - Dockerfile_airflow
+
+database_image_build:
+  stage: image_build
+  image:
+    name: docker.nexus.services.idea.edu.pl/kaniko-project/executor:debug
+    entrypoint: [ "" ]
+  script:
+    - >
+      /kaniko/executor --context $CI_PROJECT_DIR \
+        --dockerfile $CI_PROJECT_DIR/Dockerfile_db \
+        --destination docker.nexus.services.idea.edu.pl/datafusion/db:latest \
+        --destination docker.nexus.services.idea.edu.pl/datafusion/db:${CI_COMMIT_SHA:0:8}
+  rules:
+    - changes:
+        - docker_scripts/postgis/*
+        - Dockerfile_db

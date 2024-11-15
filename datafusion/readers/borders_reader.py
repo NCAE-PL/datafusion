@@ -11,6 +11,7 @@ from datafusion.configs.borders_config import BordersConfig
 from datafusion.database.db_settings import DBSettings
 from datafusion.database.models.administrative_boundary import AdministrativeBoundary
 from datafusion.database.models.base_class import Base
+from datafusion.database.session import SessionContext
 from datafusion.readers.base_reader import Reader
 from datafusion.utils.ogr import OgrCaller
 
@@ -26,9 +27,6 @@ class BordersReader(Reader):
         self,
         config: BordersConfig,
         db_settings: DBSettings,
-        session: Session,
-        # TODO: session should be created in context manager based on engine,
-        # there is no need to pass it in constructor
         engine: Engine,
     ):
         """
@@ -41,7 +39,6 @@ class BordersReader(Reader):
         """
         self.config = config
         self.db_settings = db_settings
-        self.session = session
         self.engine = engine
 
     def run(self) -> None:
@@ -59,47 +56,45 @@ class BordersReader(Reader):
             remove_staging_table (bool, optional): Flag to remove staging table from database. Defaults to False.
         """
         _logger.info("START")
+        _logger.info("Process administrative boundaries.")
+        _logger.debug("Creating metadata")
+        meta_obj = self.get_meta_obj(
+            table_name=AdministrativeBoundary.__tablename__,
+            config=self.config,
+            engine=self.engine,
+        )
 
-        try:
-            _logger.info("Process administrative boundaries.")
-            _logger.debug("Creating metadata")
-            meta_obj = self.get_meta_obj(
-                session=self.session,
-                table_name=AdministrativeBoundary.__tablename__,
-                config=self.config,
-                engine=self.engine,
-            )
-            _logger.debug("Starting importing data for boundaries")
-            self._import_raw_gminy_boundaries(
-                url=self.config.url,
-                table_name=self.config.tmp_table_name,
-                table_schema=self.config.tmp_table_schema,
-                tmp_dir_root=Path(self.config.tmp_dir_root),
-                layer_name=self.config.layer_name,
-                wfs_version=self.config.wfs_version,
-                timeout=self.config.timeout,
-            )
-
-            raw_table = Table(
-                self.config.tmp_table_name,
-                Base.metadata,
-                autoload_with=self.session.bind,
-                schema=self.config.tmp_table_schema,
-            )
-            self._process_boundaries_normalization(self.session, raw_table, meta_obj.id)
-            if remove_staging_table:
-                raw_table.drop(self.session.bind)
-            self.session.commit()
-            _logger.info("Administrative boundaries inserted to db")
-
-        except Exception as e:
-            _logger.error("Failed %s. Changes are rolled back", self.config.url)
-            self.session.rollback()
-            raise e
-        except Exception as e:
-            _logger.error("Failed %s. Changes are rolled back", self.config.url)
-            self.session.rollback()
-            raise e
+        with SessionContext(self.engine) as session:
+            try:
+                _logger.debug("Starting importing data for boundaries")
+                self._import_raw_gminy_boundaries(
+                    url=self.config.url,
+                    table_name=self.config.tmp_table_name,
+                    table_schema=self.config.tmp_table_schema,
+                    tmp_dir_root=Path(self.config.tmp_dir_root),
+                    layer_name=self.config.layer_name,
+                    wfs_version=self.config.wfs_version,
+                    timeout=self.config.timeout,
+                )
+                raw_table = Table(
+                    self.config.tmp_table_name,
+                    Base.metadata,
+                    autoload_with=session.bind,
+                    schema=self.config.tmp_table_schema,
+                )
+                self._process_boundaries_normalization(session, raw_table, meta_obj.id)
+                if remove_staging_table:
+                    raw_table.drop(session.bind)
+                session.commit()
+                _logger.info("Administrative boundaries inserted to db")
+            except Exception as e:
+                _logger.error("Failed %s. Changes are rolled back", self.config.url)
+                session.rollback()
+                raise e
+            except Exception as e:
+                _logger.error("Failed %s. Changes are rolled back", self.config.url)
+                session.rollback()
+                raise e
 
     def _import_raw_gminy_boundaries(
         self,

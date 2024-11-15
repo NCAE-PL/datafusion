@@ -14,6 +14,7 @@ from datafusion.configs.bdot_config import BDOTConfig
 from datafusion.database.db_settings import DBSettings
 from datafusion.database.models.base_class import Base
 from datafusion.database.models.bdot import BDOT10k
+from datafusion.database.session import SessionContext
 from datafusion.readers.base_reader import Reader
 from datafusion.utils.ogr import OgrCaller
 from datafusion.utils.sql import build_insert, build_json_column
@@ -29,7 +30,6 @@ class BDOTReader(Reader):
     def __init__(
         self,
         config: BDOTConfig,
-        session: Session,
         engine: Engine,
         db_settings: DBSettings,
     ) -> None:
@@ -37,13 +37,11 @@ class BDOTReader(Reader):
         Constructor of BDOTReader.
         Args:
             config (BDOTConfig): BDOTConfig object
-            session (Session): Session object
             engine (engine): Engine object:
             db_settings (DBSettings): DBSettings object:
         """
         self.config = config
         self.db_settings = db_settings
-        self.session = session
         self.engine = engine
 
     def run(self) -> None:
@@ -53,7 +51,6 @@ class BDOTReader(Reader):
         _logger.info("Running BDOT reader")
         _logger.info("Getting meta data")
         meta_obj = self.get_meta_obj(
-            session=self.session,
             table_name=BDOT10k.__tablename__,
             config=self.config,
             engine=self.engine,
@@ -61,19 +58,20 @@ class BDOTReader(Reader):
         full_table_name = f"{self.config.tmp_table_schema}.{self.config.tmp_table_name}"
         _logger.info("Getting raw BDOT data")
         self._get_raw_bdot_data(table_name=full_table_name)
-        raw_table = Table(
-            self.config.tmp_table_name,
-            Base.metadata,
-            autoload_with=self.session.bind,
-            schema=self.config.tmp_table_schema,
-        )
-        _logger.info("Appending BDOT table")
-        self._append_bdot_table(
-            self.session,
-            meta_obj.id,
-            raw_table,
-        )
-        self.session.commit()
+        with SessionContext(self.engine) as session:
+            raw_table = Table(
+                self.config.tmp_table_name,
+                Base.metadata,
+                autoload_with=session.bind,
+                schema=self.config.tmp_table_schema,
+            )
+            _logger.info("Appending BDOT table")
+            self._append_bdot_table(
+                session,
+                meta_obj.id,
+                raw_table,
+            )
+            session.commit()
 
     def _append_bdot_table(
         self,

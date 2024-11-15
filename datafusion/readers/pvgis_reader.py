@@ -5,7 +5,6 @@ from collections import defaultdict
 import pandas as pd
 import requests
 from sqlalchemy.engine import Engine
-from sqlalchemy.orm import Session
 
 from datafusion.configs.pvgis_config import PVGISConfig
 from datafusion.database.db_settings import DBSettings
@@ -28,7 +27,6 @@ class PVGISReader(Reader):
     def __init__(
         self,
         config: PVGISConfig,
-        session: Session,
         engine: Engine,
         db_settings: DBSettings,
     ) -> None:
@@ -37,14 +35,12 @@ class PVGISReader(Reader):
 
         Args:
             config: KIUTConfig instance
-            session: Sqlalchemy session instance
             engine: SQLAlchemy engine instance
             data: Data downloaded from online database
         """
 
         self.config = config
         self.db_settings = db_settings
-        self.session = session
         self.engine = engine
 
         self.data = None
@@ -67,7 +63,6 @@ class PVGISReader(Reader):
             index_label="id",
         )
         _logger.info("Commiting changes to database")
-        self.session.commit()
 
     def _set_mapping(self, data: pd.DataFrame) -> pd.DataFrame:
         data = data.rename(columns=COLUMN_MAPPING)

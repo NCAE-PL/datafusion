@@ -2,7 +2,6 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 
 from sqlalchemy.engine import Engine
-from sqlalchemy.orm import Session
 
 from datafusion.configs.bdot_config import BDOTConfig
 from datafusion.configs.ceeb_config import CEEBConfig
@@ -28,7 +27,6 @@ class Reader(ABC):
 
     @staticmethod
     def get_meta_obj(
-        session: Session,
         table_name: str,
         config: _ALLOWED_CONFIGS_T,
         engine: Engine,
@@ -37,7 +35,6 @@ class Reader(ABC):
         """
         Function creates entry in meta data table.
         Args:
-            session (sqlalchemy.orm.Session): Session object.
             table_name (str): Table name.
             config: Config object
             engine (sqlalchemy.engine.Engine): Engine object.
@@ -47,7 +44,7 @@ class Reader(ABC):
 
         """
         meta_obj = create_import_metadata(
-            session=session,
+            db_engine=engine,
             table_name=table_name,
             metadata={"config": dict(config)},
         )
