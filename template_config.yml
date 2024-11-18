@@ -49,10 +49,12 @@ kiut:
   # 'Ścieżka do pliku XML zawierającego dane TERC. Plik XML z danymi TERC można pobrać z oficjalnej strony
   # Głównego Urzędu Statystycznego (GUS) w sekcji dotyczącej TERYT, a także z portalu Open Data GUS,
   # gdzie dostępne są zbiory danych dotyczące jednostek podziału terytorialnego w Polsce.'
+  # np. https://eteryt.stat.gov.pl/eTeryt/rejestr_teryt/udostepnianie_danych/baza_teryt/uzytkownicy_indywidualni/wyszukiwanie/wyszukiwanie.aspx?contrast=default
 
   # 'Path to the XML file containing TERC data. The TERC XML file can be downloaded from the official website
   # of the Central Statistical Office (GUS) in the TERYT section, as well as from the Open Data GUS portal,
   # where datasets related to territorial units in Poland are available.'
+  # eg. https://eteryt.stat.gov.pl/eTeryt/rejestr_teryt/udostepnianie_danych/baza_teryt/uzytkownicy_indywidualni/wyszukiwanie/wyszukiwanie.aspx?contrast=default
   terc_urzedowy_xml_path: Path
   # 'Numer TERC obszaru, dla którego są zbierane dane'
   # 'TERC number of the area for which data is collected'
@@ -169,6 +171,9 @@ pvgis:
   #promień w którego zasięgu będą szukane dane
   # Radius within which data will be searched.
   radius: 500.
+  # 'Schemat bazy danych dla tymczasowych tabel punktów adresowych'
+  # 'Database schema for temporary address points tables'
+  tmp_table_schema: tmp
   # 'Ścieżka do miejsca, gdzie raport zostanie zapisany'
   # 'Path to the location where the report will be saved'
   output_path: Path

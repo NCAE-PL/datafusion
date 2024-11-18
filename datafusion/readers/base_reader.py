@@ -6,11 +6,12 @@ from sqlalchemy.engine import Engine
 from datafusion.configs.bdot_config import BDOTConfig
 from datafusion.configs.ceeb_config import CEEBConfig
 from datafusion.configs.kiut_config import KIUTConfig
+from datafusion.configs.pvgis_config import PVGISConfig
 from datafusion.database.models.import_metadata import ImportMetadata
 from datafusion.database.session import create_schema_if_not_exists
 from datafusion.utils.crud import create_import_metadata
 
-_ALLOWED_CONFIGS_T = BDOTConfig | CEEBConfig | KIUTConfig
+_ALLOWED_CONFIGS_T = BDOTConfig | CEEBConfig | KIUTConfig | PVGISConfig
 
 
 class Reader(ABC):

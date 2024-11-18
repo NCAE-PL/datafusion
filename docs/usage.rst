@@ -42,4 +42,12 @@ Load data from the National Register of Borders
 
 .. warning::
 
-   Running commands in a different order may cause errors. Each script may depend on the previous one.
+Running commands in a different order may cause errors. Each script may depend on the previous one.
+Load data from PVGIS database
+.. code-block:: bash
+
+   pvgis -c config.yml
+Merge procedure from PVGIS database and Address database
+.. code-block:: bash
+
+   pvgis_merger -c config.yml

@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import BaseModel, HttpUrl, model_validator
+from pydantic import BaseModel, model_validator
 
 
 class PVGISConfig(BaseModel):
@@ -50,14 +50,16 @@ class PVGISConfig(BaseModel):
     mountingplace: Literal["free", "building"] = "building"
     pvcalculation: Literal[0, 1] = 1
     outputformat: str = "json"
-    output_path: Path | None = None
-
-    base_url: HttpUrl = HttpUrl("https://re.jrc.ec.europa.eu/api/seriescalc")
+    output_path: str | None = None
+    tmp_table_schema: str = "tmp"
+    base_url: str = "https://re.jrc.ec.europa.eu/api/seriescalc"
 
     @model_validator(mode="after")
     def validate_path(self) -> Self:
-        if self.output_path and not self.output_path.exists():
-            self.output_path.mkdir(parents=True, exist_ok=True)
+        if self.output_path is not None:
+            output_path = Path(self.output_path)
+            if output_path.exists():
+                output_path.mkdir(parents=True, exist_ok=True)
         return self
 
     @property

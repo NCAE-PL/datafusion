@@ -8,33 +8,42 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PR_2024_4 1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2024-11-13 15:59+0100\n"
+"POT-Creation-Date: 2024-11-18 14:27+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: pl\n"
 "Language-Team: pl <LL@li.org>\n"
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && "
-"(n%100<10 || n%100>=20) ? 1 : 2);\n"
+"(n%100<10 || n%100>=20) ? 1 : 2)\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.16.0\n"
+"Generated-By: Babel 2.8.0\n"
 
-#: ../../autoapi/datafusion/configs/address_config/index.rst:2
-msgid "datafusion.configs.address_config"
+#: ../../autoapi/data_merger/index.rst:2
+msgid "data_merger"
 msgstr ""
 
+#: ../../autoapi/data_merger/index.rst:10
+#: ../../autoapi/datafusion/airflow/dags/address_dag/index.rst:12
+#: ../../autoapi/datafusion/airflow/dags/bdot_dag/index.rst:12
+#: ../../autoapi/datafusion/airflow/dags/borders_dag/index.rst:12
+#: ../../autoapi/datafusion/airflow/dags/ceeb_dag/index.rst:12
+#: ../../autoapi/datafusion/airflow/dags/kiut_dag/index.rst:12
+#: ../../autoapi/datafusion/airflow/dags/main_dag/index.rst:10
+#: ../../autoapi/datafusion/airflow/dags/pvgis_dag/index.rst:12
+#: ../../autoapi/datafusion/airflow/dags/report_dag/index.rst:12
+#: ../../autoapi/datafusion/airflow/dags/utils/index.rst:12
 #: ../../autoapi/datafusion/configs/address_config/index.rst:10
 #: ../../autoapi/datafusion/configs/bdot_config/index.rst:10
 #: ../../autoapi/datafusion/configs/borders_config/index.rst:10
 #: ../../autoapi/datafusion/configs/ceeb_config/index.rst:10
-#: ../../autoapi/datafusion/configs/config/index.rst:10
+#: ../../autoapi/datafusion/configs/config/index.rst:12
 #: ../../autoapi/datafusion/configs/data_analyzer_config/index.rst:10
 #: ../../autoapi/datafusion/configs/default_paths/index.rst:10
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:12
 #: ../../autoapi/datafusion/configs/pvgis_config/index.rst:10
 #: ../../autoapi/datafusion/configs/report_config/index.rst:10
-#: ../../autoapi/datafusion/configs/teryt_config/index.rst:10
 #: ../../autoapi/datafusion/constants/index.rst:10
 #: ../../autoapi/datafusion/data_analyzer/main/index.rst:12
 #: ../../autoapi/datafusion/data_analyzer/structures/index.rst:10
@@ -52,6 +61,7 @@ msgstr ""
 #: ../../autoapi/datafusion/database/models/terc/index.rst:10
 #: ../../autoapi/datafusion/database/models/tile/index.rst:10
 #: ../../autoapi/datafusion/database/session/index.rst:12
+#: ../../autoapi/datafusion/jsons/bdot_mapper/index.rst:10
 #: ../../autoapi/datafusion/kiut/array_slicer/index.rst:12
 #: ../../autoapi/datafusion/kiut/geomap_array/index.rst:10
 #: ../../autoapi/datafusion/kiut/import_maps/index.rst:12
@@ -70,17 +80,19 @@ msgstr ""
 #: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:12
 #: ../../autoapi/datafusion/readers/kiut_reader/index.rst:12
 #: ../../autoapi/datafusion/readers/pvgis_reader/index.rst:12
-#: ../../autoapi/datafusion/report/constants/index.rst:10
-#: ../../autoapi/datafusion/report/report/index.rst:12
-#: ../../autoapi/datafusion/report/utils/index.rst:10
-#: ../../autoapi/datafusion/runners/address_runner/index.rst:10
-#: ../../autoapi/datafusion/runners/bdot_runner/index.rst:10
-#: ../../autoapi/datafusion/runners/borders_runner/index.rst:10
-#: ../../autoapi/datafusion/runners/ceeb_runner/index.rst:10
+#: ../../autoapi/datafusion/reporting/constants/index.rst:10
+#: ../../autoapi/datafusion/reporting/reporting/index.rst:12
+#: ../../autoapi/datafusion/reporting/utils/index.rst:10
+#: ../../autoapi/datafusion/runners/address_runner/index.rst:12
+#: ../../autoapi/datafusion/runners/bdot_runner/index.rst:12
+#: ../../autoapi/datafusion/runners/borders_runner/index.rst:12
+#: ../../autoapi/datafusion/runners/ceeb_runner/index.rst:12
 #: ../../autoapi/datafusion/runners/data_analyzer_runner/index.rst:10
-#: ../../autoapi/datafusion/runners/kiut_runner/index.rst:10
-#: ../../autoapi/datafusion/runners/pvgis_runner/index.rst:10
+#: ../../autoapi/datafusion/runners/kiut_runner/index.rst:12
+#: ../../autoapi/datafusion/runners/pvgis_merger_runner/index.rst:10
+#: ../../autoapi/datafusion/runners/pvgis_runner/index.rst:12
 #: ../../autoapi/datafusion/runners/report_runner/index.rst:10
+#: ../../autoapi/datafusion/runners/runner/index.rst:12
 #: ../../autoapi/datafusion/teryt_codes/teryt_codes/index.rst:10
 #: ../../autoapi/datafusion/utils/crud/index.rst:10
 #: ../../autoapi/datafusion/utils/image/color/index.rst:12
@@ -97,31 +109,98 @@ msgstr ""
 msgid "Module Contents"
 msgstr "Zawartość modułu"
 
+#: ../../autoapi/datafusion/airflow/dags/address_dag/index.rst:2
+msgid "datafusion.airflow.dags.address_dag"
+msgstr ""
+
+#: ../../autoapi/datafusion/airflow/dags/bdot_dag/index.rst:2
+msgid "datafusion.airflow.dags.bdot_dag"
+msgstr ""
+
+#: ../../autoapi/datafusion/airflow/dags/borders_dag/index.rst:2
+msgid "datafusion.airflow.dags.borders_dag"
+msgstr ""
+
+#: ../../autoapi/datafusion/airflow/dags/ceeb_dag/index.rst:2
+msgid "datafusion.airflow.dags.ceeb_dag"
+msgstr ""
+
+#: ../../autoapi/datafusion/airflow/dags/index.rst:2
+msgid "datafusion.airflow.dags"
+msgstr ""
+
+#: ../../autoapi/datafusion/airflow/dags/index.rst:8
+#: ../../autoapi/datafusion/airflow/index.rst:8
+#: ../../autoapi/datafusion/configs/index.rst:8
+#: ../../autoapi/datafusion/data_analyzer/index.rst:8
+#: ../../autoapi/datafusion/database/index.rst:8
+#: ../../autoapi/datafusion/database/models/index.rst:8
+#: ../../autoapi/datafusion/index.rst:8
+#: ../../autoapi/datafusion/jsons/index.rst:8
+#: ../../autoapi/datafusion/kiut/index.rst:8
+#: ../../autoapi/datafusion/kiut/map_analyze/index.rst:8
+#: ../../autoapi/datafusion/kiut/map_analyze/layer_checkers/index.rst:8
+#: ../../autoapi/datafusion/prg/index.rst:8
+#: ../../autoapi/datafusion/readers/index.rst:8
+#: ../../autoapi/datafusion/reporting/index.rst:8
+#: ../../autoapi/datafusion/runners/index.rst:8
+#: ../../autoapi/datafusion/teryt_codes/index.rst:8
+#: ../../autoapi/datafusion/utils/image/index.rst:8
+#: ../../autoapi/datafusion/utils/index.rst:8
+msgid "Submodules"
+msgstr "Podmoduły"
+
+#: ../../autoapi/datafusion/airflow/dags/kiut_dag/index.rst:2
+msgid "datafusion.airflow.dags.kiut_dag"
+msgstr ""
+
+#: ../../autoapi/datafusion/airflow/dags/main_dag/index.rst:2
+msgid "datafusion.airflow.dags.main_dag"
+msgstr ""
+
+#: ../../autoapi/datafusion/airflow/dags/pvgis_dag/index.rst:2
+msgid "datafusion.airflow.dags.pvgis_dag"
+msgstr ""
+
+#: ../../autoapi/datafusion/airflow/dags/report_dag/index.rst:2
+msgid "datafusion.airflow.dags.report_dag"
+msgstr ""
+
+#: ../../autoapi/datafusion/airflow/dags/utils/index.rst:2
+msgid "datafusion.airflow.dags.utils"
+msgstr ""
+
+#: ../../autoapi/datafusion/airflow/index.rst:2
+msgid "datafusion.airflow"
+msgstr ""
+
+#: ../../autoapi/datafusion/configs/address_config/index.rst:2
+msgid "datafusion.configs.address_config"
+msgstr ""
+
 #: ../../autoapi/datafusion/configs/address_config/index.rst:16
 #: ../../autoapi/datafusion/configs/bdot_config/index.rst:16
 #: ../../autoapi/datafusion/configs/borders_config/index.rst:16
-#: ../../autoapi/datafusion/configs/config/index.rst:16
+#: ../../autoapi/datafusion/configs/config/index.rst:25
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:39
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:84
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:121
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:164
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:228
 #: ../../autoapi/datafusion/configs/report_config/index.rst:16
-#: ../../autoapi/datafusion/configs/teryt_config/index.rst:16
 msgid "Usage docs: https://docs.pydantic.dev/2.8/concepts/models/"
 msgstr "Dokumentacja użycia: https://docs.pydantic.dev/2.8/concepts/models/"
 
 #: ../../autoapi/datafusion/configs/address_config/index.rst:18
 #: ../../autoapi/datafusion/configs/bdot_config/index.rst:18
 #: ../../autoapi/datafusion/configs/borders_config/index.rst:18
-#: ../../autoapi/datafusion/configs/config/index.rst:18
+#: ../../autoapi/datafusion/configs/config/index.rst:27
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:41
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:86
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:123
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:166
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:230
 #: ../../autoapi/datafusion/configs/report_config/index.rst:18
-#: ../../autoapi/datafusion/configs/teryt_config/index.rst:18
 msgid "A base class for creating Pydantic models."
 msgstr "Bazowa klasa do tworzenia modeli Pydantic."
 
@@ -129,7 +208,7 @@ msgstr "Bazowa klasa do tworzenia modeli Pydantic."
 #: ../../autoapi/datafusion/configs/bdot_config/index.rst:20
 #: ../../autoapi/datafusion/configs/borders_config/index.rst:20
 #: ../../autoapi/datafusion/configs/ceeb_config/index.rst:18
-#: ../../autoapi/datafusion/configs/config/index.rst:20
+#: ../../autoapi/datafusion/configs/config/index.rst:29
 #: ../../autoapi/datafusion/configs/data_analyzer_config/index.rst:21
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:43
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:88
@@ -137,7 +216,6 @@ msgstr "Bazowa klasa do tworzenia modeli Pydantic."
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:168
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:232
 #: ../../autoapi/datafusion/configs/report_config/index.rst:20
-#: ../../autoapi/datafusion/configs/teryt_config/index.rst:20
 #: ../../autoapi/datafusion/data_analyzer/structures/index.rst:21
 #: ../../autoapi/datafusion/data_analyzer/structures/index.rst:39
 #: ../../autoapi/datafusion/data_analyzer/structures/index.rst:67
@@ -147,14 +225,13 @@ msgstr "Atrybuty:"
 #: ../../autoapi/datafusion/configs/address_config/index.rst:21
 #: ../../autoapi/datafusion/configs/bdot_config/index.rst:21
 #: ../../autoapi/datafusion/configs/borders_config/index.rst:21
-#: ../../autoapi/datafusion/configs/config/index.rst:21
+#: ../../autoapi/datafusion/configs/config/index.rst:30
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:44
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:89
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:126
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:169
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:233
 #: ../../autoapi/datafusion/configs/report_config/index.rst:21
-#: ../../autoapi/datafusion/configs/teryt_config/index.rst:21
 msgid ""
 "__class_vars__: The names of classvars defined on the model. "
 "__private_attributes__: Metadata about the private attributes of the "
@@ -167,14 +244,13 @@ msgstr ""
 #: ../../autoapi/datafusion/configs/address_config/index.rst:25
 #: ../../autoapi/datafusion/configs/bdot_config/index.rst:25
 #: ../../autoapi/datafusion/configs/borders_config/index.rst:25
-#: ../../autoapi/datafusion/configs/config/index.rst:25
+#: ../../autoapi/datafusion/configs/config/index.rst:34
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:48
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:93
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:130
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:173
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:237
 #: ../../autoapi/datafusion/configs/report_config/index.rst:25
-#: ../../autoapi/datafusion/configs/teryt_config/index.rst:25
 msgid ""
 "__pydantic_complete__: Whether model building is completed, or if there "
 "are still undefined fields. __pydantic_core_schema__: The pydantic-core "
@@ -193,14 +269,13 @@ msgstr ""
 #: ../../autoapi/datafusion/configs/address_config/index.rst:29
 #: ../../autoapi/datafusion/configs/bdot_config/index.rst:29
 #: ../../autoapi/datafusion/configs/borders_config/index.rst:29
-#: ../../autoapi/datafusion/configs/config/index.rst:29
+#: ../../autoapi/datafusion/configs/config/index.rst:38
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:52
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:97
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:134
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:177
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:241
 #: ../../autoapi/datafusion/configs/report_config/index.rst:29
-#: ../../autoapi/datafusion/configs/teryt_config/index.rst:29
 msgid ""
 "This replaces `Model.__validators__` and `Model.__root_validators__` from"
 " Pydantic V1."
@@ -211,14 +286,13 @@ msgstr ""
 #: ../../autoapi/datafusion/configs/address_config/index.rst:30
 #: ../../autoapi/datafusion/configs/bdot_config/index.rst:30
 #: ../../autoapi/datafusion/configs/borders_config/index.rst:30
-#: ../../autoapi/datafusion/configs/config/index.rst:30
+#: ../../autoapi/datafusion/configs/config/index.rst:39
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:53
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:98
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:135
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:178
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:242
 #: ../../autoapi/datafusion/configs/report_config/index.rst:30
-#: ../../autoapi/datafusion/configs/teryt_config/index.rst:30
 msgid ""
 "__pydantic_generic_metadata__: Metadata for generic models; contains data"
 " used for a similar purpose to"
@@ -229,14 +303,13 @@ msgstr ""
 #: ../../autoapi/datafusion/configs/address_config/index.rst:31
 #: ../../autoapi/datafusion/configs/bdot_config/index.rst:31
 #: ../../autoapi/datafusion/configs/borders_config/index.rst:31
-#: ../../autoapi/datafusion/configs/config/index.rst:31
+#: ../../autoapi/datafusion/configs/config/index.rst:40
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:54
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:99
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:136
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:179
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:243
 #: ../../autoapi/datafusion/configs/report_config/index.rst:31
-#: ../../autoapi/datafusion/configs/teryt_config/index.rst:31
 msgid ""
 "__args__, __origin__, __parameters__ in typing-module generics. May "
 "eventually be replaced by these."
@@ -247,14 +320,13 @@ msgstr ""
 #: ../../autoapi/datafusion/configs/address_config/index.rst:32
 #: ../../autoapi/datafusion/configs/bdot_config/index.rst:32
 #: ../../autoapi/datafusion/configs/borders_config/index.rst:32
-#: ../../autoapi/datafusion/configs/config/index.rst:32
+#: ../../autoapi/datafusion/configs/config/index.rst:41
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:55
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:100
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:137
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:180
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:244
 #: ../../autoapi/datafusion/configs/report_config/index.rst:32
-#: ../../autoapi/datafusion/configs/teryt_config/index.rst:32
 msgid ""
 "__pydantic_parent_namespace__: Parent namespace of the model, used for "
 "automatic rebuilding of models. __pydantic_post_init__: The name of the "
@@ -275,14 +347,13 @@ msgstr ""
 #: ../../autoapi/datafusion/configs/address_config/index.rst:38
 #: ../../autoapi/datafusion/configs/bdot_config/index.rst:38
 #: ../../autoapi/datafusion/configs/borders_config/index.rst:38
-#: ../../autoapi/datafusion/configs/config/index.rst:38
+#: ../../autoapi/datafusion/configs/config/index.rst:47
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:61
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:106
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:143
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:186
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:250
 #: ../../autoapi/datafusion/configs/report_config/index.rst:38
-#: ../../autoapi/datafusion/configs/teryt_config/index.rst:38
 msgid ""
 "__pydantic_extra__: An instance attribute with the values of extra fields"
 " from validation when"
@@ -293,28 +364,26 @@ msgstr ""
 #: ../../autoapi/datafusion/configs/address_config/index.rst:39
 #: ../../autoapi/datafusion/configs/bdot_config/index.rst:39
 #: ../../autoapi/datafusion/configs/borders_config/index.rst:39
-#: ../../autoapi/datafusion/configs/config/index.rst:39
+#: ../../autoapi/datafusion/configs/config/index.rst:48
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:62
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:107
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:144
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:187
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:251
 #: ../../autoapi/datafusion/configs/report_config/index.rst:39
-#: ../../autoapi/datafusion/configs/teryt_config/index.rst:39
 msgid "`model_config['extra'] == 'allow'`."
 msgstr ""
 
 #: ../../autoapi/datafusion/configs/address_config/index.rst:40
 #: ../../autoapi/datafusion/configs/bdot_config/index.rst:40
 #: ../../autoapi/datafusion/configs/borders_config/index.rst:40
-#: ../../autoapi/datafusion/configs/config/index.rst:40
+#: ../../autoapi/datafusion/configs/config/index.rst:49
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:63
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:108
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:145
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:188
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:252
 #: ../../autoapi/datafusion/configs/report_config/index.rst:40
-#: ../../autoapi/datafusion/configs/teryt_config/index.rst:40
 msgid ""
 "__pydantic_fields_set__: An instance attribute with the names of fields "
 "explicitly set. __pydantic_private__: Instance attribute with the values "
@@ -415,10 +484,10 @@ msgstr "Weryfikuje, czy plik istnieje pod podaną ścieżką i ma rozszerzenie .
 #: ../../autoapi/datafusion/data_analyzer/main/index.rst:67
 #: ../../autoapi/datafusion/database/db_settings/index.rst:25
 #: ../../autoapi/datafusion/kiut/import_maps/index.rst:22
-#: ../../autoapi/datafusion/readers/ceeb_reader/index.rst:49
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:65
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:82
-#: ../../autoapi/datafusion/report/report/index.rst:68
+#: ../../autoapi/datafusion/readers/ceeb_reader/index.rst:46
+#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:62
+#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:79
+#: ../../autoapi/datafusion/reporting/reporting/index.rst:68
 #: ../../autoapi/datafusion/utils/image/normalization/index.rst:16
 #: ../../autoapi/datafusion/utils/utils/index.rst:31
 msgid "Args:"
@@ -439,12 +508,12 @@ msgstr "ścieżka (str): Ścieżka do pliku do weryfikacji."
 #: ../../autoapi/datafusion/kiut/geomap_array/index.rst:83
 #: ../../autoapi/datafusion/kiut/map_analyze/layer_checkers/check_by_colors/index.rst:50
 #: ../../autoapi/datafusion/kiut/map_analyze/layer_checkers/check_by_not_blank_pixels/index.rst:35
-#: ../../autoapi/datafusion/readers/base_reader/index.rst:39
-#: ../../autoapi/datafusion/readers/ceeb_reader/index.rst:52
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:50
-#: ../../autoapi/datafusion/report/report/index.rst:39
-#: ../../autoapi/datafusion/report/report/index.rst:48
-#: ../../autoapi/datafusion/report/report/index.rst:57
+#: ../../autoapi/datafusion/readers/base_reader/index.rst:38
+#: ../../autoapi/datafusion/readers/ceeb_reader/index.rst:49
+#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:47
+#: ../../autoapi/datafusion/reporting/reporting/index.rst:39
+#: ../../autoapi/datafusion/reporting/reporting/index.rst:48
+#: ../../autoapi/datafusion/reporting/reporting/index.rst:57
 #: ../../autoapi/datafusion/utils/image/normalization/index.rst:22
 msgid "Returns:"
 msgstr "Zwraca:"
@@ -455,7 +524,7 @@ msgstr "str: Zweryfikowana ścieżka do pliku."
 
 #: ../../autoapi/datafusion/configs/ceeb_config/index.rst:59
 #: ../../autoapi/datafusion/data_analyzer/main/index.rst:27
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:69
+#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:66
 #: ../../autoapi/datafusion/utils/utils/index.rst:36
 msgid "Raises:"
 msgstr "Wywołuje wyjątek"
@@ -466,6 +535,12 @@ msgstr "ValueError: Jeśli plik nie istnieje lub nie ma rozszerzenia .csv."
 
 #: ../../autoapi/datafusion/configs/config/index.rst:2
 msgid "datafusion.configs.config"
+msgstr ""
+
+#: ../../autoapi/datafusion/configs/config/index.rst:18
+#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:18
+#: ../../autoapi/datafusion/reporting/reporting/index.rst:18
+msgid "Common base class for all non-exit exceptions."
 msgstr ""
 
 #: ../../autoapi/datafusion/configs/data_analyzer_config/index.rst:2
@@ -497,24 +572,6 @@ msgstr ""
 #: ../../autoapi/datafusion/configs/index.rst:2
 msgid "datafusion.configs"
 msgstr ""
-
-#: ../../autoapi/datafusion/configs/index.rst:8
-#: ../../autoapi/datafusion/data_analyzer/index.rst:8
-#: ../../autoapi/datafusion/database/index.rst:8
-#: ../../autoapi/datafusion/database/models/index.rst:8
-#: ../../autoapi/datafusion/index.rst:8
-#: ../../autoapi/datafusion/kiut/index.rst:8
-#: ../../autoapi/datafusion/kiut/map_analyze/index.rst:8
-#: ../../autoapi/datafusion/kiut/map_analyze/layer_checkers/index.rst:8
-#: ../../autoapi/datafusion/prg/index.rst:8
-#: ../../autoapi/datafusion/readers/index.rst:8
-#: ../../autoapi/datafusion/report/index.rst:8
-#: ../../autoapi/datafusion/runners/index.rst:8
-#: ../../autoapi/datafusion/teryt_codes/index.rst:8
-#: ../../autoapi/datafusion/utils/image/index.rst:8
-#: ../../autoapi/datafusion/utils/index.rst:8
-msgid "Submodules"
-msgstr "Podmoduły"
 
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:2
 msgid "datafusion.configs.kiut_config"
@@ -624,10 +681,6 @@ msgstr ""
 
 #: ../../autoapi/datafusion/configs/report_config/index.rst:2
 msgid "datafusion.configs.report_config"
-msgstr ""
-
-#: ../../autoapi/datafusion/configs/teryt_config/index.rst:2
-msgid "datafusion.configs.teryt_config"
 msgstr ""
 
 #: ../../autoapi/datafusion/constants/index.rst:2
@@ -961,7 +1014,7 @@ msgstr ""
 "Domyślnie \"\". _secrets_dir: Katalog plików z tajemnicami. Domyślnie "
 "`None`."
 
-#: ../../autoapi/datafusion/database/db_settings/index.rst:85
+#: ../../autoapi/datafusion/database/db_settings/index.rst:81
 msgid ""
 "SRID - Spatial Reference System Identifier identifier specifying "
 "coordinate system, projection and datum for spacial data"
@@ -1081,9 +1134,17 @@ msgstr ""
 msgid "datafusion"
 msgstr ""
 
-#: ../../autoapi/datafusion/index.rst:29
+#: ../../autoapi/datafusion/index.rst:31
 msgid "Package Contents"
 msgstr "Zawartość paczki"
+
+#: ../../autoapi/datafusion/jsons/bdot_mapper/index.rst:2
+msgid "datafusion.jsons.bdot_mapper"
+msgstr ""
+
+#: ../../autoapi/datafusion/jsons/index.rst:2
+msgid "datafusion.jsons"
+msgstr ""
 
 #: ../../autoapi/datafusion/kiut/array_slicer/index.rst:2
 msgid "datafusion.kiut.array_slicer"
@@ -1181,9 +1242,11 @@ msgid "Function for importing maps from WMS service"
 msgstr "Funkcja do importowania map z usługi WMS"
 
 #: ../../autoapi/datafusion/kiut/import_maps/index.rst:23
+#, fuzzy
 msgid ""
-"db: (Session) SQLAlchemy session layer_name (str): Layer name import_id "
-"(int): import id terc (str): wms_params (WMSConfig): WMSCofnig instance"
+"db_engine: (Engine) SQLAlchemy engine instance layer_name (str): Layer "
+"name import_id (int): import id terc (str): wms_params (WMSConfig): "
+"WMSCofnig instance"
 msgstr ""
 "db: (Sesja) warstwa SQLAlchemy layer_name (str): Nazwa warstwy import_id "
 "(int): identyfikator importu terc (str): wms_params (WMSConfig): "
@@ -1193,21 +1256,17 @@ msgstr ""
 msgid "datafusion.kiut.import_tiles"
 msgstr ""
 
-#: ../../autoapi/datafusion/kiut/import_tiles/index.rst:20
+#: ../../autoapi/datafusion/kiut/import_tiles/index.rst:18
 msgid "Function for importing and analyzing KiUT tiles into the database Args:"
 msgstr "Funkcja do importowania i analizowania kafelków KiUT w bazie danych Args:"
 
-#: ../../autoapi/datafusion/kiut/import_tiles/index.rst:22
+#: ../../autoapi/datafusion/kiut/import_tiles/index.rst:20
 msgid ""
-"db (Session): Sqlalchemy database session instance import_id (int): "
-"Import ID based on metadata checker (LayerChecker): Instance of "
-"LayerChecker slicer(ArraySlicer): Instance of ArraySlicer: srid (int): "
-"srid used in POSTGIS geometry:"
+"db_engine (Engine): Sqlalchemy engine instance import_id (int): Import ID"
+" based on metadata checker (LayerChecker): Instance of LayerChecker "
+"slicer(ArraySlicer): Instance of ArraySlicer: srid (int): srid used in "
+"POSTGIS geometry:"
 msgstr ""
-"db (Sesja): Instancja sesji bazy danych Sqlalchemy import_id (int): "
-"Identyfikator importu oparty na kontrolerze metadanych (LayerChecker): "
-"Instancja LayerChecker slicer(ArraySlicer): Instancja ArraySlicer: srid "
-"(int): srid używany w geometrii POSTGIS:"
 
 #: ../../autoapi/datafusion/kiut/index.rst:2
 msgid "datafusion.kiut"
@@ -1350,10 +1409,11 @@ msgid "Function creates entry in meta data table. Args:"
 msgstr "Funkcja tworzy wpis w tabeli metadanych. Argumenty:"
 
 #: ../../autoapi/datafusion/readers/base_reader/index.rst:33
+#, fuzzy
 msgid ""
-"session (sqlalchemy.orm.Session): Session object. table_name (str): Table"
-" name. config: Config object engine (sqlalchemy.engine.Engine): Engine "
-"object. use_tmp_schema (bool): Use tmp schema when reading from database."
+"table_name (str): Table name. config: Config object engine "
+"(sqlalchemy.engine.Engine): Engine object. use_tmp_schema (bool): Use tmp"
+" schema when reading from database."
 msgstr ""
 "session (sqlalchemy.orm.Session): Obiekt sesji. table_name (str): Nazwa "
 "tabeli. config: Obiekt konfiguracyjny. engine (sqlalchemy.engine.Engine):"
@@ -1368,7 +1428,7 @@ msgstr ""
 msgid "Class for handling importing data from BDOT to the database."
 msgstr "Klasa do obsługi importu danych z BDOT do bazy danych."
 
-#: ../../autoapi/datafusion/readers/bdot_reader/index.rst:33
+#: ../../autoapi/datafusion/readers/bdot_reader/index.rst:30
 msgid "Function for importing data from BDOT to the database."
 msgstr "Funkcja do importu danych z BDOT do bazy danych."
 
@@ -1380,7 +1440,7 @@ msgstr ""
 msgid "Class for reading data from Państwowy Rejestr Granic to database."
 msgstr "Klasa do odczytu danych z Państwowego Rejestru Granic do bazy danych."
 
-#: ../../autoapi/datafusion/readers/borders_reader/index.rst:33
+#: ../../autoapi/datafusion/readers/borders_reader/index.rst:30
 msgid "Function to run reading data from database."
 msgstr "Funkcja do uruchomienia odczytu danych z bazy danych."
 
@@ -1400,11 +1460,11 @@ msgstr ""
 "Klasa ta odpowiada za odczyt danych CEEB z określonych ścieżek plików, "
 "walidację schematu danych i zapis danych do bazy danych."
 
-#: ../../autoapi/datafusion/readers/ceeb_reader/index.rst:36
+#: ../../autoapi/datafusion/readers/ceeb_reader/index.rst:33
 msgid "Executes the CEEB reading process."
 msgstr "Uruchamia proces odczytu CEEB."
 
-#: ../../autoapi/datafusion/readers/ceeb_reader/index.rst:38
+#: ../../autoapi/datafusion/readers/ceeb_reader/index.rst:35
 msgid ""
 "This method orchestrates the reading of CEEB data from the configured "
 "file paths, processes it, and saves it to the database."
@@ -1412,25 +1472,20 @@ msgstr ""
 "Ta metoda koordynuje odczyt danych CEEB z skonfigurowanych ścieżek "
 "plików, przetwarza je i zapisuje do bazy danych."
 
-#: ../../autoapi/datafusion/readers/ceeb_reader/index.rst:47
+#: ../../autoapi/datafusion/readers/ceeb_reader/index.rst:44
 msgid "Reads a CSV file into a DataFrame."
 msgstr "Odczytuje plik CSV do DataFrame."
 
-#: ../../autoapi/datafusion/readers/ceeb_reader/index.rst:50
+#: ../../autoapi/datafusion/readers/ceeb_reader/index.rst:47
 msgid "file_path (Path): The path to the CSV file to read."
 msgstr "file_path (Path): Ścieżka do pliku CSV do odczytu."
 
-#: ../../autoapi/datafusion/readers/ceeb_reader/index.rst:53
+#: ../../autoapi/datafusion/readers/ceeb_reader/index.rst:50
 msgid "pd.DataFrame: The DataFrame containing the data from the CSV file."
 msgstr "pd.DataFrame: DataFrame zawierający dane z pliku CSV."
 
 #: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:2
 msgid "datafusion.readers.data_analyzer_reader"
-msgstr ""
-
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:18
-#: ../../autoapi/datafusion/report/report/index.rst:18
-msgid "Common base class for all non-exit exceptions."
 msgstr ""
 
 #: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:23
@@ -1449,58 +1504,58 @@ msgid ""
 "during initialization."
 msgstr ""
 
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:47
+#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:44
 msgid ""
 "Loads the input data structure for analysis by fetching relevant data "
 "from the database and assembling it into a `DataAnalyzerInputStructure`."
 msgstr ""
 
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:51
+#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:48
 msgid ""
 "DataAnalyzerInputStructure: The input structure containing the data "
 "required for analysis, including `ceeb_devices`, `ceeb_classes`, and "
 "`buildings_report` DataFrames."
 msgstr ""
 
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:59
+#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:56
 msgid "Saves the results of the data analysis to the database."
 msgstr ""
 
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:61
+#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:58
 msgid ""
 "Iterates through the DataFrames in the output structure and saves them to"
 " the corresponding tables in the database, replacing the existing tables."
 " Commits the changes to the database after saving the results."
 msgstr ""
 
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:66
+#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:63
 msgid ""
 "output_structure (DataAnalyzerResult): The results of the data analysis, "
 "which are to be saved back to the database."
 msgstr ""
 
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:70
+#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:67
 msgid ""
 "Exception: If there is an issue with the database connection or saving "
 "data."
 msgstr ""
 
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:76
+#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:73
 msgid "Saves the results of data analysis to an Excel file."
 msgstr ""
 
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:78
+#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:75
 msgid ""
 "If an output path is configured, this method saves the 'merged_bdot_ceeb'"
 " DataFrame from the output structure to an Excel file. It checks if the "
 "specified output directory exists, and creates it if it does not."
 msgstr ""
 
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:83
+#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:80
 msgid "output_structure (DataAnalyzerResult): The structure containing the"
 msgstr ""
 
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:84
+#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:81
 msgid "DataFrame 'merged_bdot_ceeb' with the analysis results."
 msgstr ""
 
@@ -1527,7 +1582,7 @@ msgstr ""
 "obejmuje importowanie informacji z geoportal i przetwarzanie obrazów "
 "żądanego poziomu. Wyniki są zapisywane w bazie danych wyjściowej."
 
-#: ../../autoapi/datafusion/readers/kiut_reader/index.rst:43
+#: ../../autoapi/datafusion/readers/kiut_reader/index.rst:40
 msgid "Executed the KIUT reader import process"
 msgstr "Wykonano proces importu czytnika KIUT."
 
@@ -1551,85 +1606,97 @@ msgstr ""
 "obejmuje importowanie informacji z geoportal i przetwarzanie obrazów "
 "żądanego poziomu. Wyniki są zapisywane w bazie danych wyjściowej."
 
-#: ../../autoapi/datafusion/readers/pvgis_reader/index.rst:46
+#: ../../autoapi/datafusion/readers/pvgis_reader/index.rst:35
 #, fuzzy
 msgid "Executes PVGIS reading process"
 msgstr "Uruchamia proces odczytu CEEB."
 
-#: ../../autoapi/datafusion/report/constants/index.rst:2
-msgid "datafusion.report.constants"
+#: ../../autoapi/datafusion/reporting/constants/index.rst:2
+msgid "datafusion.reporting.constants"
 msgstr ""
 
-#: ../../autoapi/datafusion/report/index.rst:2
-msgid "datafusion.report"
+#: ../../autoapi/datafusion/reporting/index.rst:2
+msgid "datafusion.reporting"
 msgstr ""
 
-#: ../../autoapi/datafusion/report/report/index.rst:2
-msgid "datafusion.report.report"
+#: ../../autoapi/datafusion/reporting/reporting/index.rst:2
+msgid "datafusion.reporting.reporting"
 msgstr ""
 
-#: ../../autoapi/datafusion/report/report/index.rst:31
+#: ../../autoapi/datafusion/reporting/reporting/index.rst:31
 msgid "Create dataframe with building data and optionally save it to xlsx file."
 msgstr ""
 
-#: ../../autoapi/datafusion/report/report/index.rst:37
+#: ../../autoapi/datafusion/reporting/reporting/index.rst:37
 msgid "Calculation and processing buildings' dataframe."
 msgstr ""
 
-#: ../../autoapi/datafusion/report/report/index.rst:40
+#: ../../autoapi/datafusion/reporting/reporting/index.rst:40
 msgid "DataFrame: extended building data."
 msgstr ""
 
-#: ../../autoapi/datafusion/report/report/index.rst:46
+#: ../../autoapi/datafusion/reporting/reporting/index.rst:46
 msgid "Read parameters from mock xlsx file"
 msgstr ""
 
-#: ../../autoapi/datafusion/report/report/index.rst:49
+#: ../../autoapi/datafusion/reporting/reporting/index.rst:49
 msgid "Parameters dictionary."
 msgstr ""
 
-#: ../../autoapi/datafusion/report/report/index.rst:55
+#: ../../autoapi/datafusion/reporting/reporting/index.rst:55
 msgid "Fetch data from database using postgres procedure"
 msgstr ""
 
-#: ../../autoapi/datafusion/report/report/index.rst:58
+#: ../../autoapi/datafusion/reporting/reporting/index.rst:58
 msgid "Dataframe with raw data from db."
 msgstr ""
 
-#: ../../autoapi/datafusion/report/report/index.rst:66
+#: ../../autoapi/datafusion/reporting/reporting/index.rst:66
 msgid "Fill dataframe with customized data"
 msgstr ""
 
-#: ../../autoapi/datafusion/report/report/index.rst:69
+#: ../../autoapi/datafusion/reporting/reporting/index.rst:69
 msgid "city_data: DataFrame with buildings"
 msgstr ""
 
-#: ../../autoapi/datafusion/report/report/index.rst:70
+#: ../../autoapi/datafusion/reporting/reporting/index.rst:70
 msgid "df_funkcja_szczegolowa: funkcja szczegółowa mapper"
 msgstr ""
 
-#: ../../autoapi/datafusion/report/report/index.rst:71
+#: ../../autoapi/datafusion/reporting/reporting/index.rst:71
 msgid "df_funkcja_ogolna: funkcja ogólna mapper"
 msgstr ""
 
-#: ../../autoapi/datafusion/report/report/index.rst:72
+#: ../../autoapi/datafusion/reporting/reporting/index.rst:72
 msgid "params: input parameters"
 msgstr ""
 
-#: ../../autoapi/datafusion/report/report/index.rst:73
+#: ../../autoapi/datafusion/reporting/reporting/index.rst:73
 msgid "Return:"
 msgstr ""
 
-#: ../../autoapi/datafusion/report/report/index.rst:74
+#: ../../autoapi/datafusion/reporting/reporting/index.rst:74
 msgid "DataFrame: updated building data"
 msgstr ""
 
-#: ../../autoapi/datafusion/report/utils/index.rst:2
-msgid "datafusion.report.utils"
+#: ../../autoapi/datafusion/reporting/utils/index.rst:2
+msgid "datafusion.reporting.utils"
 msgstr ""
 
 #: ../../autoapi/datafusion/runners/address_runner/index.rst:2
 msgid "datafusion.runners.address_runner"
+msgstr ""
+
+#: ../../autoapi/datafusion/runners/address_runner/index.rst:18
+#: ../../autoapi/datafusion/runners/bdot_runner/index.rst:18
+#: ../../autoapi/datafusion/runners/borders_runner/index.rst:18
+#: ../../autoapi/datafusion/runners/ceeb_runner/index.rst:18
+#: ../../autoapi/datafusion/runners/kiut_runner/index.rst:18
+#: ../../autoapi/datafusion/runners/pvgis_runner/index.rst:18
+#: ../../autoapi/datafusion/runners/runner/index.rst:20
+msgid ""
+"Helper class that provides a standard way to create an ABC using "
+"inheritance."
 msgstr ""
 
 #: ../../autoapi/datafusion/runners/bdot_runner/index.rst:2
@@ -1691,12 +1758,20 @@ msgstr ""
 msgid "datafusion.runners.kiut_runner"
 msgstr ""
 
+#: ../../autoapi/datafusion/runners/pvgis_merger_runner/index.rst:2
+msgid "datafusion.runners.pvgis_merger_runner"
+msgstr ""
+
 #: ../../autoapi/datafusion/runners/pvgis_runner/index.rst:2
 msgid "datafusion.runners.pvgis_runner"
 msgstr ""
 
 #: ../../autoapi/datafusion/runners/report_runner/index.rst:2
 msgid "datafusion.runners.report_runner"
+msgstr ""
+
+#: ../../autoapi/datafusion/runners/runner/index.rst:2
+msgid "datafusion.runners.runner"
 msgstr ""
 
 #: ../../autoapi/datafusion/teryt_codes/index.rst:2
@@ -1837,7 +1912,7 @@ msgstr ""
 msgid "This page contains auto-generated API reference documentation [#f1]_."
 msgstr ""
 
-#: ../../autoapi/index.rst:11
+#: ../../autoapi/index.rst:12
 msgid ""
 "Created with `sphinx-autoapi <https://github.com/readthedocs/sphinx-"
 "autoapi>`_"
@@ -3039,5 +3114,35 @@ msgstr ""
 #~ "In this scenario we need to create"
 #~ " an Engine and associate a connection"
 #~ " with the context."
+#~ msgstr ""
+
+#~ msgid "datafusion.configs.teryt_config"
+#~ msgstr ""
+
+#~ msgid ""
+#~ "db (Session): Sqlalchemy database session "
+#~ "instance import_id (int): Import ID "
+#~ "based on metadata checker (LayerChecker): "
+#~ "Instance of LayerChecker slicer(ArraySlicer): "
+#~ "Instance of ArraySlicer: srid (int): "
+#~ "srid used in POSTGIS geometry:"
+#~ msgstr ""
+#~ "db (Sesja): Instancja sesji bazy danych"
+#~ " Sqlalchemy import_id (int): Identyfikator "
+#~ "importu oparty na kontrolerze metadanych "
+#~ "(LayerChecker): Instancja LayerChecker "
+#~ "slicer(ArraySlicer): Instancja ArraySlicer: srid "
+#~ "(int): srid używany w geometrii POSTGIS:"
+
+#~ msgid "datafusion.report.constants"
+#~ msgstr ""
+
+#~ msgid "datafusion.report"
+#~ msgstr ""
+
+#~ msgid "datafusion.report.report"
+#~ msgstr ""
+
+#~ msgid "datafusion.report.utils"
 #~ msgstr ""
 

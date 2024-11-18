@@ -82,9 +82,6 @@ bdot:
   tmp_table_schema: tmp
   geom_col_name: geometria
 
-teryt:
-  terc_urzedowy_xml_path: tests/resources/kiut/TERC_Urzedowy.xml
-
 borders:
   url: https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WFS/AdministrativeBoundaries
   layer_name: A05_Granice_jednostek_ewidencyjnych
@@ -95,6 +92,7 @@ borders:
 
 kiut:
   terc: '2212011'
+  terc_urzedowy_xml_path: tests/resources/kiut/TERC_Urzedowy.xml
   layers:
     - przewod_cieplowniczy
     - przewod_gazowy
@@ -111,7 +109,9 @@ kiut:
   number_of_slices_of_image_side: 50
 
 ceeb:
-  file_path: tests/resources/ceeb/ceeb.csv
+  terc: "2212011"
+  ceeb_devices_file_path: datafusion_input/ceeb_devices.csv
+  ceeb_class_file_path: datafusion_input/ceeb_classes.csv
   tmp_table_schema: tmp
 
 pvgis:
@@ -128,17 +128,50 @@ pvgis:
 #Final year of the output of hourly averages.
   endyear: 2023
   radius: 500
+  output_path: pvgis_results
 
 report:
   terc: '2212011'
   output_path: datafusion/report/
+
+address:
+  teryt: "22"
+  url: https://opendata.geoportal.gov.pl/prg/adresy/
+  # url: file:///home/akartashov/projects/datafusion/22_Punkty_Adresowe.zip
+  layer_name: PRG_PunktAdresowy
+  tmp_table_name: tmp_address_point_22
+  tmp_table_schema: tmp
+  geometry_column_name: pozycja
+
+data_analyzer:
+  terc: '2212011'
+  output_path: report_output
+
+```
+
+## Prepare .env file
+To setup environment variables for the project:
+```bash
+
+  cp template.env .env
+```
+
+All fields are required, example below:
+```
+POSTGRES_PORT=5432
+POSTGRES_HOST=localhost
+POSTGRES_DB="postgres"
+POSTGRES_USER="postgres"
+POSTGRES_PASSWORD="postgres"
+POSTGRES_DB_AIRFLOW=airflow
+LOG_CFG=logging.yml
 ```
 
 ## Database migration
 
 1. Make changes to model class in `datafusion/database/models/` directory
 2. Setup up the project ROOT dir as your current working directory
-3. Setup environmental variables in your bash session properly. If you are 
+3. Setup environmental variables in your bash session properly. If you are
     using .env file you can type the command bellow to have you env var set.
     ```bash
     export $(cat .env | xargs)
@@ -228,7 +261,7 @@ Jeśli rozwijasz DataFusion, zaleca się użycie trybu edytowalnego:
 ```bash
 make install EDITABLE=yes
 ```
-który pozwala na instalację pakietu w sposób umożliwiający natychmiastowe odzwierciedlenie 
+który pozwala na instalację pakietu w sposób umożliwiający natychmiastowe odzwierciedlenie
 wszelkich zmian w kodzie źródłowym w zainstalowanym pakiecie, bez konieczności ponownej instalacji.
 
 Uruchom sprawdzanie stylu kodu (`black`, `pylama`)
@@ -318,7 +351,9 @@ kiut:
   number_of_slices_of_image_side: 50
 
 ceeb:
-  file_path: tests/resources/ceeb/ceeb.csv
+  terc: "2212011"
+  ceeb_devices_file_path: datafusion_input/ceeb_devices.csv
+  ceeb_class_file_path: datafusion_input/ceeb_classes.csv
   tmp_table_schema: tmp
 
 pvgis:
@@ -333,7 +368,39 @@ pvgis:
 report:
   terc: '2212011'
   output_path: datafusion/report/
+
+address:
+  teryt: "22"
+  url: https://opendata.geoportal.gov.pl/prg/adresy/
+  # url: file:///home/akartashov/projects/datafusion/22_Punkty_Adresowe.zip
+  layer_name: PRG_PunktAdresowy
+  tmp_table_name: tmp_address_point_22
+  tmp_table_schema: tmp
+  geometry_column_name: pozycja
+
+data_analyzer:
+  terc: '2212011'
+  output_path: report_output
 ```
+
+## Przygotowanie pliku.env
+Aby utworzyć plik .env można posłużyć się template w repozytorium:
+```bash
+
+  cp template.env .env
+```
+
+Wszystkie pola są wymagane, przykład poniżej:
+```
+POSTGRES_PORT=5432
+POSTGRES_HOST=localhost
+POSTGRES_DB="postgres"
+POSTGRES_USER="postgres"
+POSTGRES_PASSWORD="postgres"
+POSTGRES_DB_AIRFLOW=airflow
+LOG_CFG=logging.yml
+```
+
 
 ## Migracja bazy danych
 
@@ -355,7 +422,7 @@ alembic upgrade head
 ```bash
 alembic revision --autogenerate -m "Krótki opis wprowadzonych zmian"
 ```
-Ta komenda dodaje nowy skrypt migracji w katalogu datafusion/alembic/versions. 
+Ta komenda dodaje nowy skrypt migracji w katalogu datafusion/alembic/versions.
 Przejrzyj nowo utworzony plik ręcznie i upewnij się, że dodałeś go do repozytorium git.
 6. Uruchom skrypt migracji
 

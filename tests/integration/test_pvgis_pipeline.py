@@ -32,7 +32,7 @@ def test_pvgis_merger_pipeline(
 ) -> None:
     test_engine = get_test_engine(mock_database_settings)
     with tempfile.TemporaryDirectory() as tmp_dir:
-        mock_config.pvgis.output_path = Path(tmp_dir)
+        mock_config.pvgis.output_path = tmp_dir
         pvgis_reader = PVGISReader(mock_config.pvgis, test_engine)
         pvgis_reader.run()
         pvgis_merger = PVGISMerger(mock_config.pvgis, test_engine)

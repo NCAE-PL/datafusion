@@ -7,6 +7,7 @@ import requests
 from sqlalchemy.engine import Engine
 
 from datafusion.configs.pvgis_config import PVGISConfig
+from datafusion.database.models.pvgis import PVGis
 from datafusion.readers.base_reader import Reader
 
 _logger = logging.getLogger(__name__)
@@ -44,6 +45,12 @@ class PVGISReader(Reader):
         """
         Executes PVGIS reading process
         """
+        _logger.info("Getting meta data")
+        self.get_meta_obj(
+            table_name=PVGis.__tablename__,
+            config=self.config,
+            engine=self.engine,
+        )
         _logger.info("Reading data from online database")
         data = self._read_data()
         data = self._transform_data(data)
@@ -84,7 +91,5 @@ class PVGISReader(Reader):
         return df
 
     def _read_data(self) -> list:
-        response = requests.get(
-            str(self.config.base_url), params=self.config.url_params
-        )
+        response = requests.get(self.config.base_url, params=self.config.url_params)
         return json.loads(response.text)["outputs"]["hourly"]
