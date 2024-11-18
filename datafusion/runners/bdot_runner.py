@@ -60,7 +60,6 @@ def bdot_runner_cli(config: Path) -> None:
     if not isinstance(config, Path):
         config = Path(config)
     bdot_run(config)
-    bdot_run(config)
 
 
 if __name__ == "__main__":
