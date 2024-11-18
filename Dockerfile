@@ -12,7 +12,7 @@ RUN \
     pip install build && \
     python -m build
 
-FROM docker.nexus.services.idea.edu.pl/datafusion/base:airflow
+FROM docker.nexus.services.idea.edu.pl/datafusion/airflow:latest
 
 ENV PROJECT_DIR=${AIRFLOW_USER_HOME_DIR}/datafusion/
 COPY --from=builder --chown=airflow:root ${PROJECT_DIR}/dist/*.whl ${PROJECT_DIR}
