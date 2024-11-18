@@ -1,10 +1,17 @@
 bdot:
-  # 'Numer powiatu, do którego należy dany obszar. Numery powiatów można znaleźć w oficjalnych dokumentach administracyjnych, takich jak ustawy o samorządzie terytorialnym, oraz na stronach internetowych Głównego Urzędu Statystycznego (GUS).'
-  # 'The number of the county to which the area belongs. County numbers can be found in official administrative documents, such as local government acts, and on the websites of the Central Statistical Office (GUS).'
-  nr_powiatu: '1863'
-  # 'Numer województwa, do którego należy dany obszar. Numery województw można znaleźć w oficjalnych dokumentach, takich jak ustawy o podziale administracyjnym Polski, oraz na stronach Głównego Urzędu Statystycznego (GUS) lub Ministerstwa Spraw Wewnętrznych i Administracji (MSWiA).'
-  # 'The number of the voivodeship to which the area belongs. Voivodeship numbers can be found in official documents, such as acts on the administrative division of Poland, and on the websites of the Central Statistical Office (GUS) or the Ministry of Interior and Administration (MSWiA).'
-  nr_wojewodztwa: '18'
+  # 'Numer powiatu, do którego należy dany obszar. Numery powiatów można znaleźć w oficjalnych dokumentach administracyjnych,
+  # takich jak ustawy o samorządzie terytorialnym, oraz na stronach internetowych Głównego Urzędu Statystycznego (GUS).'
+
+  # 'The number of the county to which the area belongs. County numbers can be found in official administrative documents,
+  # such as local government acts, and on the websites of the Central Statistical Office (GUS).'
+  nr_powiatu: '2212'
+  # 'Numer województwa, do którego należy dany obszar. Numery województw można znaleźć w oficjalnych dokumentach,
+  # takich jak ustawy o podziale administracyjnym Polski, oraz na stronach Głównego Urzędu Statystycznego (GUS) lub
+  # Ministerstwa Spraw Wewnętrznych i Administracji (MSWiA).'
+  # 'The number of the voivodeship to which the area belongs. Voivodeship numbers can be found in official documents,
+  # such as acts on the administrative division of Poland, and on the websites of the Central Statistical Office (GUS)
+  # or the Ministry of Interior and Administration (MSWiA).'
+  nr_wojewodztwa: '22'
   # 'Nazwa warstwy, która jest używana w systemie GIS'
   # 'The name of the layer used in the GIS system'
   layer_name: OT_BUBD_A
@@ -14,7 +21,7 @@ bdot:
   # 'Schemat bazy danych dla tymczasowych tabel'
   # 'Database schema for temporary tables'
   tmp_table_schema: tmp
-  # 'Nazwa kolumny geometrii w tabeli'
+  # 'Nazwa kolumny geometrii w tabeli (e.g: wkt_geometry, geometry)'
   # 'The name of the geometry column in the table'
   geom_col_name: geometria
 
@@ -39,18 +46,32 @@ borders:
   tmp_table_schema: tmp
 
 kiut:
-  # 'Ścieżka do pliku XML zawierającego dane TERC. Plik XML z danymi TERC można pobrać z oficjalnej strony Głównego Urzędu Statystycznego (GUS) w sekcji dotyczącej TERYT, a także z portalu Open Data GUS, gdzie dostępne są zbiory danych dotyczące jednostek podziału terytorialnego w Polsce.'
-  # 'Path to the XML file containing TERC data. The TERC XML file can be downloaded from the official website of the Central Statistical Office (GUS) in the TERYT section, as well as from the Open Data GUS portal, where datasets related to territorial units in Poland are available.'
+  # 'Ścieżka do pliku XML zawierającego dane TERC. Plik XML z danymi TERC można pobrać z oficjalnej strony
+  # Głównego Urzędu Statystycznego (GUS) w sekcji dotyczącej TERYT, a także z portalu Open Data GUS,
+  # gdzie dostępne są zbiory danych dotyczące jednostek podziału terytorialnego w Polsce.'
+
+  # 'Path to the XML file containing TERC data. The TERC XML file can be downloaded from the official website
+  # of the Central Statistical Office (GUS) in the TERYT section, as well as from the Open Data GUS portal,
+  # where datasets related to territorial units in Poland are available.'
   terc_urzedowy_xml_path: Path
   # 'Numer TERC obszaru, dla którego są zbierane dane'
   # 'TERC number of the area for which data is collected'
   terc: '2212011'
   # 'Warstwy przewodów sieci pobieranych z usługi KIUT.'
+  # Allowed layers:
+  # przewod_wodociagowy
+  # przewod_kanalizacyjny
+  # przewod_cieplowniczy
+  # przewod_gazowy
+  # przewod_telekomunikacyjny
+  # przewod_elektroenergetyczny
+  # przewod_niezidentyfikowany
+  # przewod_specjalny
   # 'Layers of network conduits retrieved from the KIUT service.'
   layers:
-    - 'Nazwa warstwy sieci cieplowniczych dostępnych w bazie KIUT.'
+    - przewod_gazowy
     # 'Name of the district heating network layer available in the KIUT database.'
-    - 'Nazwa warstwy sieci gazowych dostępnych w bazie KIUT'
+    - przewod_cieplowniczy
     # 'Name of the gas network layer available in the KIUT database.'
   polygonization:
     # 'Próg istnienia siatki do analizy kolorów na mapie'
@@ -97,9 +118,9 @@ ceeb:
   tmp_table_schema: tmp
 
 address:
-  # 'Kod TERYT dla adresów'
-  # 'TERYT code for addresses'
-  teryt: "02"
+  # 'Prefix TERYT dla województwa)'
+  # 'TERYT prefix code for voivodeship'
+  teryt: "22"
   # 'URL do zbioru danych adresowych'
   # 'URL to the address data set'
   url: https://opendata.geoportal.gov.pl/prg/adresy/
@@ -127,15 +148,17 @@ report:
 pvgis:
   # Szerokość geograficzna, w stopniach dziesiętnych, południe jest ujemne.
   # Latitude, in decimal degrees, south is negative.
-  lat: 52.404
+  lat: 54.577803833671275
   # Długość geograficzna, w stopniach dziesiętnych, zachód jest ujemny.
   # Longitude, in decimal degrees, west is negative.
-  lon: 20.8
+  lon: 16.853082386620372
   # Nominalna moc systemu PV, w kW.
   # Nominal power of the PV system, in kW.
   peakpower: 1.
-  # Suma strat systemowych, w procentach. Szacowane straty systemowe to wszystkie straty w systemie, które powodują, że moc faktycznie dostarczana do sieci elektrycznej jest mniejsza niż moc produkowana przez moduły PV.
-  # Sum of system losses, in percent. The estimated system losses are all the losses in the system, which cause the power actually delivered to the electricity grid to be lower than the power produced by the PV modules.
+  # Suma strat systemowych, w procentach. Szacowane straty systemowe to wszystkie straty w systemie, które powodują,
+  # że moc faktycznie dostarczana do sieci elektrycznej jest mniejsza niż moc produkowana przez moduły PV.
+  # Sum of system losses, in percent. The estimated system losses are all the losses in the system, which cause
+  # the power actually delivered to the electricity grid to be lower than the power produced by the PV modules.
   loss: 14
   # Pierwszy rok wyjścia średnich godzinowych.
   # First year of the output of hourly averages.

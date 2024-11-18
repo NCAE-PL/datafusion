@@ -91,10 +91,6 @@ class BordersReader(Reader):
                 _logger.error("Failed %s. Changes are rolled back", self.config.url)
                 session.rollback()
                 raise e
-            except Exception as e:
-                _logger.error("Failed %s. Changes are rolled back", self.config.url)
-                session.rollback()
-                raise e
 
     def _import_raw_gminy_boundaries(
         self,

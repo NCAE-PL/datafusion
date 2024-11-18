@@ -59,8 +59,6 @@ def import_borders(config: Path) -> None:
 def import_borders_cli(config: Path) -> None:
     if not isinstance(config, Path):
         config = Path(config)
-    if not isinstance(config, Path):
-        config = Path(config)
     import_borders(config)
 
 

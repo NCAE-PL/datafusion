@@ -194,9 +194,14 @@ Read data from PVGIS ([source](https:https://https://joint-research-centre.ec.eu
 pvgis -c config.yml
 ```
 
+Merge address data with PVGIS data
+```bash
+pvgis_merger -c config.yml
+```
+
 Download data from a database and save it to excel
 ```bash
-raport -c config.yml
+report -c config.yml
 ```
 
 > **_NOTE:_**  Running commands in different order may invoke errors. Each script could be depended on the another one.
@@ -394,10 +399,14 @@ Pobierz dane z PVGIS ([źródło](https:https://https://joint-research-centre.ec
 ```bash
 pvgis -c config.yml
 ```
+Połącz dane adresowe z danymi PVGIS
+```bash
+pvgis_merger -c config.yml
+```
 
 Pobierz dane z bazy i zapisz je do pliku
 ```bash
-raport -c config.yml
+report -c config.yml
 ```
 
 > **_UWAGA:_** Uruchamianie komend w innej kolejności może powodować błędy. Każdy skrypt może być zależny od poprzedniego.

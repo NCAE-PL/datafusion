@@ -33,9 +33,6 @@ x-airflow-common:
     db:
       condition: service_healthy
 
-
-
-
 services:
   db:
     image: docker.nexus.services.idea.edu.pl/datafusion/db:latest

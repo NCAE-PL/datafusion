@@ -7,7 +7,7 @@ import pandas as pd
 from sqlalchemy.engine import Engine
 
 from datafusion.configs.report_config import ReportConfig
-from datafusion.report.constants import (
+from datafusion.reporting.constants import (
     BUD_UWZGLEDNIANY_POWYZEJ,
     CZY_OGRZEWANY,
     FUNKCJA_OGOLNA,
@@ -36,7 +36,7 @@ from datafusion.report.constants import (
     ZALEZNE_OD_FUNKCJI_OGOLNEJ,
     ZALEZNE_OD_FUNKCJI_SZCZEGOLOWEJ,
 )
-from datafusion.report.utils import get_building_parameters_path
+from datafusion.reporting.utils import get_building_parameters_path
 
 _logger = logging.getLogger(__name__)
 
@@ -45,7 +45,7 @@ class ReportException(Exception):
     pass
 
 
-class Report:
+class Reporting:
     def __init__(self, config: ReportConfig, db_engine: Engine) -> None:
         self.config = config
         self.db_engine = db_engine

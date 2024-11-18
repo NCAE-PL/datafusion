@@ -5,13 +5,13 @@ import click
 
 from datafusion.configs.config import Config
 from datafusion.database.session import get_engine
-from datafusion.report.report import Report
+from datafusion.reporting.reporting import Reporting
 
 _logger = logging.getLogger(__name__)
 
 
 def run_report(config: Config) -> None:
-    Report(
+    Reporting(
         config=config.report,
         db_engine=get_engine(),
     ).run()

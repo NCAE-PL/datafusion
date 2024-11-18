@@ -11,7 +11,7 @@ from datafusion.data_analyzer.structures import (
     DataAnalyzerResult,
 )
 from datafusion.database.db_settings import DBSettings
-from datafusion.report.report import Report
+from datafusion.reporting.reporting import Reporting
 
 _logger = logging.getLogger(__name__)
 
@@ -88,7 +88,7 @@ class DataAnalyzerReader:
             pd.DataFrame: A pandas DataFrame containing the buildings report.
         """
         report_config = ReportConfig(terc=self.config.terc)
-        report_handler = Report(config=report_config, db_engine=self.engine)
+        report_handler = Reporting(config=report_config, db_engine=self.engine)
         return report_handler.run()
 
     def load_input_structure_from_df(self) -> DataAnalyzerInputStructure:
