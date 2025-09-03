@@ -56,5 +56,6 @@ source $VENV_ACTIVATE && prg -c config.yml
 source $VENV_ACTIVATE && pvgis -c config.yml
 source $VENV_ACTIVATE && pvgis_merger -c config.yml
 source $VENV_ACTIVATE && report -c config.yml
+source $VENV_ACTIVATE && merge -c config.yml
 
-echo "Report file saved to output folder"
+echo "Report and merged data files saved to output folder"

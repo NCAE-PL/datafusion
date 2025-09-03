@@ -76,6 +76,7 @@ prg = "datafusion.runners.address_runner:address_runner_cli"
 pvgis = "datafusion.runners.pvgis_runner:pvgis_runner_cli"
 pvgis_merger = "datafusion.runners.pvgis_merger_runner:pvgis_merger_cli"
 data_analyzer = "datafusion.runners.data_analyzer_runner:data_analyzer_runner_cli"
+merge = "datafusion.runners.merge_runner:merge_runner_cli"
 
 [tool.setuptools.packages.find]
 include = ["datafusion*"]
