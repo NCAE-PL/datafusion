@@ -1,7 +1,6 @@
 import json
 import logging
 from pathlib import Path
-from typing import Self
 
 import yaml
 from pydantic import BaseModel
@@ -38,7 +37,8 @@ class Config(BaseModel):
     merge_config: MergeConfig
 
     @classmethod
-    def from_file(cls, path: Path) -> Self:
+    def from_file(cls, path: Path):
+        config = None
         if not path.exists or path.suffix not in _ALLOWED_EXTENSION:
             raise ConfigException(
                 f"File: {path} does not exist or it is not "
@@ -51,7 +51,7 @@ class Config(BaseModel):
         return config
 
     @classmethod
-    def from_yml(cls, yml_path: Path) -> Self:
+    def from_yml(cls, yml_path: Path):
         try:
             with open(yml_path, "r") as f:
                 config = yaml.safe_load(f)
@@ -60,7 +60,7 @@ class Config(BaseModel):
             _logger.error("Error parsing YML file: %s %s", yml_path, e)
 
     @classmethod
-    def from_json(cls, json_path: Path) -> Self:
+    def from_json(cls, json_path: Path):
         try:
             with open(json_path, "r") as f:
                 config = json.load(f)
