@@ -13,6 +13,7 @@ from datafusion.ceeb_bdot_merger.clean_address_functions import (
     remove_abb,
 )
 from datafusion.configs.merge_config import MergeConfig
+from datafusion.configs.report_config import ReportConfig
 from datafusion.database.db_settings import DBSettings
 from datafusion.reporting.reporting import Reporting
 
@@ -55,7 +56,7 @@ class MergeReader:
 
     def _load_buildings_report(self) -> pd.DataFrame:
         report_handler = Reporting(
-            config=type("ReportCfg", (), {"terc": self.config.terc})(),
+            config=ReportConfig(terc=self.config.terc),
             db_engine=self.engine,
         )  # lightweight config
         return report_handler.run()
@@ -75,7 +76,6 @@ class MergeReader:
     def _save_result_to_excel(self, df: pd.DataFrame, filename: str) -> None:
         if self.config.output_path is None:
             return
-        self.config.output_path.mkdir(parents=True, exist_ok=True)
         out_path = self.config.output_path / filename
         saved = self._safe_write_table(df, out_path)
         _logger.info("Result saved to %s", saved)
@@ -112,6 +112,7 @@ class MergeReader:
         ceeb_all = remove_abb(data=ceeb_all, street_var=bdot_street_col)
         if "duplication_id" not in ceeb_all.columns:
             ceeb_all["duplication_id"] = pd.NA
+            ceeb_all["duplication_id"] = ceeb_all["duplication_id"].astype("Int64")
         flags_list = address_flag_list(
             data=bdot, street_name=bdot_street_col, numer_var=bdot_number_col
         )

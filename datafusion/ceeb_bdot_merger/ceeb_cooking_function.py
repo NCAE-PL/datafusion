@@ -192,19 +192,19 @@ class DeviceImputer:
     """
 
     def __init__(
-        self, nmb_divice: str, using_device: str, cwu: str, co: str, target_value: str
+        self, device_count: str, using_device: str, cwu: str, co: str, target_value: str
     ):
         """Initialize the device imputer.
 
         Args:
-            nmb_divice: Column name that points to number of devices
+            device_count: Column name that points to number of devices
             using_device: Column name that points to devices in use
             cwu: Column name that points to cwu status
             co: Column name that points to co status
-            target_value: nmb_divice or using_device, which value should be taken when
-                         using_device is greater than nmb_divice (increase nmb_divice or decrease using_device)
+            target_value: device_count or using_device, which value should be taken when
+                         using_device is greater than device_count (increase device_count or decrease using_device)
         """
-        self.nmb_divice = nmb_divice
+        self.device_count = device_count
         self.using_device = using_device
         self.cwu = cwu
         self.co = co
@@ -220,26 +220,26 @@ class DeviceImputer:
             DataFrame with imputed and corrected device numbers
         """
         df = data.copy()
-        _ensure_columns(df, [self.nmb_divice, self.using_device, self.cwu, self.co])
-        df[self.nmb_divice] = pd.to_numeric(df[self.nmb_divice], errors="coerce")
+        _ensure_columns(df, [self.device_count, self.using_device, self.cwu, self.co])
+        df[self.device_count] = pd.to_numeric(df[self.device_count], errors="coerce")
         df[self.using_device] = pd.to_numeric(df[self.using_device], errors="coerce")
-        mask_both_na = df[self.nmb_divice].isna() & df[self.using_device].isna()
-        df.loc[mask_both_na, self.nmb_divice] = 1
-        df[self.using_device] = df[self.using_device].fillna(df[self.nmb_divice])
-        df[self.nmb_divice] = df[self.nmb_divice].fillna(df[self.using_device])
-        mask_both_zero = (df[self.nmb_divice] == 0) & (df[self.using_device] == 0)
-        df.loc[mask_both_zero, self.nmb_divice] = 1
+        mask_both_na = df[self.device_count].isna() & df[self.using_device].isna()
+        df.loc[mask_both_na, self.device_count] = 1
+        df[self.using_device] = df[self.using_device].fillna(df[self.device_count])
+        df[self.device_count] = df[self.device_count].fillna(df[self.using_device])
+        mask_both_zero = (df[self.device_count] == 0) & (df[self.using_device] == 0)
+        df.loc[mask_both_zero, self.device_count] = 1
         mask_cwu_co_na = df[self.co].isna() & df[self.cwu].isna()
         df.loc[mask_cwu_co_na, self.co] = "Tak"
         df[self.cwu] = df[self.cwu].fillna(df[self.co])
         df[self.co] = df[self.co].fillna(df[self.cwu])
-        mask_using_gt_nmb = df[self.using_device] > df[self.nmb_divice]
-        if self.target_value == self.nmb_divice:
+        mask_using_gt_nmb = df[self.using_device] > df[self.device_count]
+        if self.target_value == self.device_count:
             df.loc[mask_using_gt_nmb, self.using_device] = df.loc[
-                mask_using_gt_nmb, self.nmb_divice
+                mask_using_gt_nmb, self.device_count
             ]
         else:
-            df.loc[mask_using_gt_nmb, self.nmb_divice] = df.loc[
+            df.loc[mask_using_gt_nmb, self.device_count] = df.loc[
                 mask_using_gt_nmb, self.using_device
             ]
         return df
@@ -290,7 +290,7 @@ class CeebPipeline:
             ceeb_params.ceeb_device_col,
         )
         self.imputer = DeviceImputer(
-            nmb_divice=ceeb_params.ceeb_nmb_col,
+            device_count=ceeb_params.ceeb_nmb_col,
             using_device=ceeb_params.ceeb_eksp_col,
             cwu=ceeb_params.ceeb_cwu,
             co=ceeb_params.ceeb_co,

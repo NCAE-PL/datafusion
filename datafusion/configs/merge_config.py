@@ -89,7 +89,7 @@ class MergeConfig(BaseModel):
     string_max_distance: float = 0.1
     string_param: float = 1.0
     complex_distance: float = 10.0
-    trash_treshold: float = 0.25
+    trash_threshold: float = 0.25
     gini_in_topsis: bool = False
     gini_lorenz: bool = False
     gini_method: str = "trapz"
@@ -156,11 +156,11 @@ class MergeConfig(BaseModel):
             "cosine",
             "jaccard",
             "jw",
-            "sounde",
+            "soundex",
         }
         if self.string_method not in allowed_string_methods:
             errors.append(
-                "string_method must be one of: sa, lv, dl, hamming, lcs, qgram, cosine, jaccard, jw, sounde"
+                "string_method must be one of: sa, lv, dl, hamming, lcs, qgram, cosine, jaccard, jw, soundex"
             )
 
         # special-case: if using 'jw' method, require smaller max distance (<= 0.25)
@@ -172,8 +172,4 @@ class MergeConfig(BaseModel):
         if errors:
             raise ValueError("; ".join(errors))
 
-        if self.output_path and not self.output_path.exists():
-            self.output_path.mkdir(parents=True, exist_ok=True)
-        if self.mock_data_path and not self.mock_data_path.exists():
-            self.mock_data_path.mkdir(parents=True, exist_ok=True)
         return self
