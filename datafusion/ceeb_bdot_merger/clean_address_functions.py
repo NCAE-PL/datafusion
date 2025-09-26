@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import logging
 import re
 import string
 from typing import Dict, Iterable, List, Tuple
 
 import numpy as np
 import pandas as pd
+
+_logger = logging.getLogger(__name__)
 
 
 def remove_abb(data: pd.DataFrame, street_var: str) -> pd.DataFrame:
@@ -117,7 +120,7 @@ def clean_street_name(
     df = data.copy()
 
     if log_file:
-        print("Starting clean_street_name")
+        _logger.info("Starting clean_street_name")
 
     bdot_var_lower = [str(x).lower() for x in bdot_var]
 
@@ -135,7 +138,7 @@ def clean_street_name(
             df.loc[idx, street_var] = re.sub(r"\s+\d+.*$", "", street_val)
 
     if log_file:
-        print(f"Modified or removed expressions after slasher: {mask.sum()}")
+        _logger.info(f"Modified or removed expressions after slasher: {mask.sum()}")
 
     return df
 
@@ -204,7 +207,7 @@ def dzialka_remover(
     df = data.copy()
 
     if log_file:
-        print("Starting dzialka_remover")
+        _logger.info("Starting dzialka_remover")
 
     # Pattern to match działka/ROD related entries
     pattern = r"dzialka|dz|działka|rod|altanka|altana|garaż|R\.O\.D|-$"
@@ -213,7 +216,7 @@ def dzialka_remover(
     df = df[~to_remove].reset_index(drop=True)
 
     if log_file:
-        print(
+        _logger.info(
             f"Number of removed records, which contains expressions related to działka: {to_remove.sum()}"
         )
 
@@ -267,16 +270,16 @@ def with_number(
     df = data.copy()
 
     if log_file:
-        print("Starting with_number case")
+        _logger.info("Starting with_number case")
 
     to_remove = ~df[numer_var].str.contains(r"\d", na=False)
     df = df[~to_remove].reset_index(drop=True)
 
     if log_file:
-        print(
+        _logger.info(
             f"Number of removed records, which don't have number in {numer_var}: {to_remove.sum()}"
         )
-        print("Records with no number in address number removed")
+        _logger.info("Records with no number in address number removed")
 
     return df
 
@@ -336,17 +339,17 @@ def records_too_many_letter(
     df = data.copy()
 
     if log_file:
-        print("Starting records_too_many_letter")
+        _logger.info("Starting records_too_many_letter")
 
     to_remove = df[numer_var].str.contains(r"[a-zA-Z]{3,}", na=False)
 
     if to_remove.sum() > 100:
-        print(
+        _logger.info(
             "Warning: There is above 100 removed records due to too many letters in number variable"
         )
 
     if log_file:
-        print(
+        _logger.info(
             f"Number of deleted record, which contains 3 or more letters in {numer_var}: {to_remove.sum()}"
         )
 
@@ -428,7 +431,7 @@ def slasher_case(
     df = data.copy()
 
     if log_file:
-        print("Starting slasher_case")
+        _logger.info("Starting slasher_case")
 
     # Check for slash pattern and not in bdot_slasher
     state_to_modify = df[numer_var].str.contains("/", na=False) & ~df[numer_var].isin(
@@ -436,7 +439,7 @@ def slasher_case(
     )
 
     if log_file:
-        print(f"Number of modified records is: {state_to_modify.sum()}")
+        _logger.info(f"Number of modified records is: {state_to_modify.sum()}")
 
     # Extract part after slash to lokal_var if empty
     for idx in df[state_to_modify].index:
@@ -582,7 +585,7 @@ def duplicated_by_dash(
     df = data.copy()
 
     if log_file:
-        print("Starting duplicated_by_dash")
+        _logger.info("Starting duplicated_by_dash")
 
     # Detect records to modify
     state_to_modify = df[numer_var].str.match(r"^[^-]*-[^-]*$", na=False) & ~df[
@@ -606,7 +609,7 @@ def duplicated_by_dash(
                     repaired_data.append(result_df)
             except Exception as e:
                 if log_file:
-                    print(f"Error processing row {idx}: {e}")
+                    _logger.info(f"Error processing row {idx}: {e}")
                 rewizja_ceeb.append(pd.DataFrame([row]))
 
         if repaired_data:
@@ -617,20 +620,22 @@ def duplicated_by_dash(
             repaired_df = pd.concat(repaired_data, ignore_index=True)
 
             if log_file:
-                print(f"Number of observation to modified: {rows_to_mod}")
-                print(f"Number of observation after replication: {len(repaired_df)}")
-                print(
+                _logger.info(f"Number of observation to modified: {rows_to_mod}")
+                _logger.info(
+                    f"Number of observation after replication: {len(repaired_df)}"
+                )
+                _logger.info(
                     f"Number of discarded observations due to unknown pattern is: {len(rewizja_ceeb)}"
                 )
 
             return pd.concat([data_to_keep, repaired_df], ignore_index=True)
         else:
             if log_file:
-                print("No data has to be modified")
+                _logger.info("No data has to be modified")
             return data_to_keep
     else:
         if log_file:
-            print("No data has to be modified")
+            _logger.info("No data has to be modified")
         return data_to_keep
 
 
@@ -700,7 +705,7 @@ def duplicated_by_comma(
     df = data.copy()
 
     if log_file:
-        print("Starting duplicated_by_comma")
+        _logger.info("Starting duplicated_by_comma")
 
     state_to_modify = df[numer_var].str.contains(",", na=False)
     data_to_modify = df[state_to_modify].copy()
@@ -716,7 +721,7 @@ def duplicated_by_comma(
                 repaired_data.append(result_df)
             except Exception as e:
                 if log_file:
-                    print(f"Error processing row {idx}: {e}")
+                    _logger.info(f"Error processing row {idx}: {e}")
 
         if repaired_data:
             # Add duplication_id to repaired data
@@ -726,17 +731,19 @@ def duplicated_by_comma(
             data_to_modify = pd.concat(repaired_data, ignore_index=True)
 
             if log_file:
-                print(f"Number of observation to modified: {rows_to_mod}")
-                print(f"Number of observation after replication: {len(data_to_modify)}")
+                _logger.info(f"Number of observation to modified: {rows_to_mod}")
+                _logger.info(
+                    f"Number of observation after replication: {len(data_to_modify)}"
+                )
 
             return pd.concat([data_to_keep, data_to_modify], ignore_index=True)
         else:
             if log_file:
-                print("No data has to be modified")
+                _logger.info("No data has to be modified")
             return data_to_keep
     else:
         if log_file:
-            print("No data has to be modified")
+            _logger.info("No data has to be modified")
         return data_to_keep
 
 
@@ -809,7 +816,7 @@ def duplicated_by_and(
     df = data.copy()
 
     if log_file:
-        print("Starting duplicated_by_and")
+        _logger.info("Starting duplicated_by_and")
 
     state_to_modify = df[numer_var].str.contains(" i ", na=False)
     data_to_modify = df[state_to_modify].copy()
@@ -825,7 +832,7 @@ def duplicated_by_and(
                 repaired_data.append(result_df)
             except Exception as e:
                 if log_file:
-                    print(f"Error processing row {idx}: {e}")
+                    _logger.info(f"Error processing row {idx}: {e}")
 
         if repaired_data:
             # Add duplication_id to repaired data
@@ -835,20 +842,24 @@ def duplicated_by_and(
             data_to_modify = pd.concat(repaired_data, ignore_index=True)
 
             if log_file:
-                print(f"Number of observation to modified: {rows_to_mod}")
-                print(f"Number of observation after replication: {len(data_to_modify)}")
+                _logger.info(f"Number of observation to modified: {rows_to_mod}")
+                _logger.info(
+                    f"Number of observation after replication: {len(data_to_modify)}"
+                )
 
             result_df = pd.concat([data_to_keep, data_to_modify], ignore_index=True)
             if log_file:
-                print("Replication by 'i' - done")
+                _logger.info("Replication by 'i' - done")
             return result_df
         else:
             if log_file:
-                print("No data has to be modified in duplication by 'i' procedure")
+                _logger.info(
+                    "No data has to be modified in duplication by 'i' procedure"
+                )
             return data_to_keep
     else:
         if log_file:
-            print("No data has to be modified in duplication by 'i' procedure")
+            _logger.info("No data has to be modified in duplication by 'i' procedure")
         return data_to_keep
 
 

@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import logging
 from typing import Iterable, List
 
 import pandas as pd
 
 from datafusion.configs.merge_config import BdotParams, CeebParams
+
+_logger = logging.getLogger(__name__)
 
 
 def _ensure_columns(df: pd.DataFrame, columns: Iterable[str]) -> pd.DataFrame:
@@ -82,7 +85,7 @@ class CeebCleaner:
             df.dropna(subset=self.na_filter_col, inplace=True)
         if self.log_file:
             final_rows = len(df)
-            print(
+            _logger.info(
                 f"Number of deleted rows due missing data is: {initial_rows - final_rows}"
             )
         return df
