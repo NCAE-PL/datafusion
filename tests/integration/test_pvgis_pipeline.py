@@ -16,12 +16,12 @@ def test_pvgis_pipeline(
     mock_config: Config,
     mock_database_settings: DBSettings,
 ) -> None:
-    test_engine = get_test_engine(mock_database_settings)
-    pvgis_reader = PVGISReader(mock_config.pvgis, test_engine)
-    pvgis_reader.run()
     if os.getenv("CI", False) == "true":
         pytest.skip("Skipping tests in CI environment")
         return
+    test_engine = get_test_engine(mock_database_settings)
+    pvgis_reader = PVGISReader(mock_config.pvgis, test_engine)
+    pvgis_reader.run()
 
     with test_engine.connect() as conn:
         df = pd.read_sql_table(
