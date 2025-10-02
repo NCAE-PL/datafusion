@@ -56,7 +56,7 @@ class MergeReader:
 
     def _load_buildings_report(self) -> pd.DataFrame:
         report_handler = Reporting(
-            config=ReportConfig(terc=self.config.terc),
+            config=ReportConfig(terc=self.config.terc, output_path=None),
             db_engine=self.engine,
         )  # lightweight config
         return report_handler.run()

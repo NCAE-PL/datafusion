@@ -186,6 +186,7 @@ data_analyzer:
 
 # CEEB BDOT merge config
 merge_config:
+  terc: "2212011"
   h3_resolution: 7
   gini_in_topsis: FALSE
   gini_lorenz: FALSE
@@ -201,6 +202,7 @@ merge_config:
   expanded_logs: TRUE
   trash_treshold: 0.25
   avg_flat: 68.3
+  output_path: path_to_dump_report_file
   gus_multiplicator: 1
 
   ceeb_params:
