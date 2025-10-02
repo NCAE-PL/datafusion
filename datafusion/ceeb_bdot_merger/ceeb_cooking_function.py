@@ -9,6 +9,25 @@ from datafusion.configs.merge_config import BdotParams, CeebParams
 
 _logger = logging.getLogger(__name__)
 
+# Constants
+DEFAULT_BOOL_VALUE = "Tak"
+DEFAULT_DEVICE_COUNT = 1
+FILL_VALUE = 0
+
+
+def standardize_column_names(df: pd.DataFrame) -> pd.DataFrame:
+    """Standardize column names by replacing spaces with underscores.
+
+    Args:
+        df: DataFrame to standardize
+
+    Returns:
+        DataFrame with standardized column names
+    """
+    df = df.copy()
+    df.columns = [str(col).replace(" ", "_") for col in df.columns]
+    return df
+
 
 def _ensure_columns(df: pd.DataFrame, columns: Iterable[str]) -> pd.DataFrame:
     """Ensure that specified columns exist in the dataframe, adding them as NA if missing.
@@ -20,9 +39,10 @@ def _ensure_columns(df: pd.DataFrame, columns: Iterable[str]) -> pd.DataFrame:
     Returns:
         DataFrame with all specified columns present
     """
-    for c in columns:
-        if c not in df.columns:
-            df[c] = pd.NA
+    df = df.copy()
+    missing_cols = [c for c in columns if c not in df.columns]
+    if missing_cols:
+        df[missing_cols] = pd.NA
     return df
 
 
@@ -70,8 +90,7 @@ class CeebCleaner:
         Returns:
             Cleaned DataFrame with renamed columns and filtered missing data
         """
-        df = data.copy()
-        df.columns = [c.replace(" ", "_") for c in df.columns]
+        df = standardize_column_names(data)
         df.rename(
             columns={
                 self.numer_addr: self.new_numer_addr,
@@ -86,7 +105,7 @@ class CeebCleaner:
         if self.log_file:
             final_rows = len(df)
             _logger.info(
-                f"Number of deleted rows due missing data is: {initial_rows - final_rows}"
+                f"Number of deleted rows due to missing data is: {initial_rows - final_rows}"
             )
         return df
 
@@ -154,7 +173,7 @@ class CeebMerger:
             col_kociol: Name of the column in which the condition will be checked
         """
         self.by_cols = by_cols
-        self.kociol_filter = list(kociol_filter)
+        self.kociol_filter = set(kociol_filter)  # Use set for O(1) lookup
         self.col_kociol = col_kociol
 
     def merge(self, urzadzenia: pd.DataFrame, klasy: pd.DataFrame) -> pd.DataFrame:
@@ -167,18 +186,19 @@ class CeebMerger:
         Returns:
             Merged DataFrame with device classes applied only to specific devices
         """
-        uz = urzadzenia.copy()
-        kl = klasy.copy()
-        _ensure_columns(uz, self.by_cols)
-        _ensure_columns(kl, self.by_cols)
+        devices_df = _ensure_columns(urzadzenia, self.by_cols)
+        kl = _ensure_columns(klasy, self.by_cols)
         zero_cols = [c for c in kl.columns if c not in self.by_cols]
-        with_k = uz[uz[self.col_kociol].isin(self.kociol_filter)]
-        without_k = uz[~uz[self.col_kociol].isin(self.kociol_filter)]
+
+        # Create mask once for better performance
+        kociol_mask = devices_df[self.col_kociol].isin(self.kociol_filter)
+        with_k = devices_df[kociol_mask]
+        without_k = devices_df[~kociol_mask]
+
         merged = with_k.merge(kl, on=self.by_cols, how="left")
         res = pd.concat([merged, without_k], ignore_index=True)
-        res[zero_cols] = res[zero_cols].fillna(0)
-        res.columns = [c.replace(" ", "_") for c in res.columns]
-        return res
+        res[zero_cols] = res[zero_cols].fillna(FILL_VALUE)
+        return standardize_column_names(res)
 
 
 class DeviceImputer:
@@ -222,30 +242,58 @@ class DeviceImputer:
         Returns:
             DataFrame with imputed and corrected device numbers
         """
-        df = data.copy()
-        _ensure_columns(df, [self.device_count, self.using_device, self.cwu, self.co])
+        df = _ensure_columns(
+            data, [self.device_count, self.using_device, self.cwu, self.co]
+        )
+
+        # Convert to numeric once
         df[self.device_count] = pd.to_numeric(df[self.device_count], errors="coerce")
         df[self.using_device] = pd.to_numeric(df[self.using_device], errors="coerce")
+
+        # Handle different types of missing values
+        self._handle_missing_device_counts(df)
+        self._handle_missing_boolean_values(df)
+        self._handle_inconsistent_counts(df)
+
+        return df
+
+    def _handle_missing_device_counts(self, df: pd.DataFrame) -> None:
+        """Handle missing values in device count columns."""
+        # Both missing - set to default
         mask_both_na = df[self.device_count].isna() & df[self.using_device].isna()
-        df.loc[mask_both_na, self.device_count] = 1
+        df.loc[mask_both_na, self.device_count] = DEFAULT_DEVICE_COUNT
+
+        # Cross-fill missing values
         df[self.using_device] = df[self.using_device].fillna(df[self.device_count])
         df[self.device_count] = df[self.device_count].fillna(df[self.using_device])
+
+        # Both zero - set to default
         mask_both_zero = (df[self.device_count] == 0) & (df[self.using_device] == 0)
-        df.loc[mask_both_zero, self.device_count] = 1
+        df.loc[mask_both_zero, self.device_count] = DEFAULT_DEVICE_COUNT
+
+    def _handle_missing_boolean_values(self, df: pd.DataFrame) -> None:
+        """Handle missing values in boolean columns."""
         mask_cwu_co_na = df[self.co].isna() & df[self.cwu].isna()
-        df.loc[mask_cwu_co_na, self.co] = "Tak"
+        df.loc[mask_cwu_co_na, self.co] = DEFAULT_BOOL_VALUE
+
+        # Cross-fill boolean columns
         df[self.cwu] = df[self.cwu].fillna(df[self.co])
         df[self.co] = df[self.co].fillna(df[self.cwu])
+
+    def _handle_inconsistent_counts(self, df: pd.DataFrame) -> None:
+        """Handle cases where using_device > device_count."""
         mask_using_gt_nmb = df[self.using_device] > df[self.device_count]
+
         if self.target_value == self.device_count:
+            # Decrease using_device to match device_count
             df.loc[mask_using_gt_nmb, self.using_device] = df.loc[
                 mask_using_gt_nmb, self.device_count
             ]
         else:
+            # Increase device_count to match using_device
             df.loc[mask_using_gt_nmb, self.device_count] = df.loc[
                 mask_using_gt_nmb, self.using_device
             ]
-        return df
 
 
 class CeebPipeline:
