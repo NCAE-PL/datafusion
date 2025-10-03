@@ -305,7 +305,7 @@ def remove_add_info(data: pd.DataFrame, numer_var: str) -> pd.DataFrame:
     """
     df = data.copy()
 
-    pattern = r"lokal.*|\s*-*\s*front.*|lokal.*|lok.*|bud.*|paw.*|pawilon.*|"
+    pattern = r"lokal.*|\s*-*\s*front.*|lok.*|bud.*|paw.*|pawilon.*"
     df[numer_var] = (
         df[numer_var].str.replace(pattern, "", case=False, regex=True).str.strip()
     )
