@@ -21,7 +21,7 @@ def run_report(config: Config) -> None:
 @click.option(
     "-c",
     "--config",
-    required=True,
+    default=Path("config.yml"),
     type=click.Path(exists=True, dir_okay=False),
 )
 def run_report_cli(config: Path) -> None:
