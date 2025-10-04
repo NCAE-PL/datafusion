@@ -8,9 +8,11 @@ from datafusion.configs.ceeb_config import CEEBConfig
 from datafusion.database.db_settings import DBSettings
 from datafusion.readers.base_reader import Reader
 from datafusion.utils.utils import (
+    BOOLEAN_COLUMNS,
     EXPECTED_CEEB_DATA_SCHEMA,
     FALSE_VALUES,
     TRUE_VALUES,
+    find_delimiter,
     validate_dataframe_by_schema,
 )
 
@@ -116,19 +118,38 @@ class CEEBReader(Reader):
     @staticmethod
     def read_from_file(file_path: Path) -> pd.DataFrame:
         """
-        Reads a CSV file into a DataFrame.
+        Reads a CSV or Excel file into a DataFrame.
 
         Args:
-            file_path (Path): The path to the CSV file to read.
+            file_path (Path): The path to the CSV or Excel file to read.
 
         Returns:
-            pd.DataFrame: The DataFrame containing the data from the CSV file.
+            pd.DataFrame: The DataFrame containing the data from the file.
         """
         _logger.info("Reading from file %s", file_path)
-        data = pd.read_csv(
-            file_path,
-            true_values=TRUE_VALUES,
-            false_values=FALSE_VALUES,
-        )
+
+        # Check file extension to determine the appropriate reader
+        if file_path.suffix.lower() in [".xlsx", ".xls"]:
+            data = pd.read_excel(
+                file_path,
+                true_values=TRUE_VALUES,
+                false_values=FALSE_VALUES,
+            )
+        else:
+            # Default to CSV for other file types
+            delimiter = find_delimiter(file_path)
+
+            data = pd.read_csv(
+                file_path,
+                delimiter=delimiter,
+                true_values=TRUE_VALUES,
+                false_values=FALSE_VALUES,
+            )
+
+        # Convert boolean columns explicitly (works for both Excel and CSV inputs)
+        for col in BOOLEAN_COLUMNS:
+            if col in data.columns:
+                data[col] = data[col].astype("boolean")
+
         _logger.info("File has been read")
         return data
