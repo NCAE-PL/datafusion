@@ -10,8 +10,7 @@ from datafusion.utils.utils import read_json
 
 class BDOTConfig(BaseModel):
     url: str | None = None
-    nr_powiatu: str
-    nr_wojewodztwa: str
+    terc: str
     layer_name: str = "OT_BUBD_A"
     tmp_table_name: str
     tmp_table_schema: str
@@ -25,8 +24,10 @@ class BDOTConfig(BaseModel):
             self.source_column_map = BDOT_MAPPER
 
     def _set_url(self) -> str:
+        nr_wojewodztwa = self.terc[:2]
+        nr_powiatu = self.terc[2:4]
         return urljoin(
-            BDOT_BASE_URL, f"{self.nr_wojewodztwa}/{self.nr_powiatu}_GML.zip"
+            BDOT_BASE_URL, f"{nr_wojewodztwa}/{nr_wojewodztwa}{nr_powiatu}_GML.zip"
         )
 
     @staticmethod

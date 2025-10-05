@@ -1,17 +1,14 @@
-bdot:
-  # 'Numer powiatu, do którego należy dany obszar. Numery powiatów można znaleźć w oficjalnych dokumentach administracyjnych,
-  # takich jak ustawy o samorządzie terytorialnym, oraz na stronach internetowych Głównego Urzędu Statystycznego (GUS).'
+# Global configuration
+global:
+  # 'Numer TERC (Terytorialny Elektroniczny Rejestr Jednostek Terytorialnych) -
+  # kod identyfikacyjny jednostki terytorialnej w Polsce'
+  # 'TERC (Territorial Electronic Register of Territorial Units) number -
+  # identification code of territorial unit in Poland'
+  terc: "2212011"
 
-  # 'The number of the county to which the area belongs. County numbers can be found in official administrative documents,
-  # such as local government acts, and on the websites of the Central Statistical Office (GUS).'
-  nr_powiatu: "2212"
-  # 'Numer województwa, do którego należy dany obszar. Numery województw można znaleźć w oficjalnych dokumentach,
-  # takich jak ustawy o podziale administracyjnym Polski, oraz na stronach Głównego Urzędu Statystycznego (GUS) lub
-  # Ministerstwa Spraw Wewnętrznych i Administracji (MSWiA).'
-  # 'The number of the voivodeship to which the area belongs. Voivodeship numbers can be found in official documents,
-  # such as acts on the administrative division of Poland, and on the websites of the Central Statistical Office (GUS)
-  # or the Ministry of Interior and Administration (MSWiA).'
-  nr_wojewodztwa: "22"
+bdot:
+  # 'TERC number is now defined globally at the top of this config file'
+  # 'County and voivodeship numbers are automatically extracted from the global TERC'
   # 'Nazwa warstwy, która jest używana w systemie GIS'
   # 'The name of the layer used in the GIS system'
   layer_name: OT_BUBD_A
@@ -56,9 +53,7 @@ kiut:
   # where datasets related to territorial units in Poland are available.'
   # eg. https://eteryt.stat.gov.pl/eTeryt/rejestr_teryt/udostepnianie_danych/baza_teryt/uzytkownicy_indywidualni/wyszukiwanie/wyszukiwanie.aspx?contrast=default
   terc_urzedowy_xml_path: Path
-  # 'Numer TERC obszaru, dla którego są zbierane dane'
-  # 'TERC number of the area for which data is collected'
-  terc: "2212011"
+  # 'TERC number is now defined globally at the top of this config file'
   # 'Warstwy przewodów sieci pobieranych z usługi KIUT.'
   # Allowed layers:
   # przewod_wodociagowy
@@ -106,9 +101,7 @@ kiut:
   number_of_slices_of_image_side: 50
 
 ceeb:
-  # 'Numer TERC w celu utworzenia klucza dla danych CEEB'
-  # 'TERC number for key creation for CEEB data'
-  terc: "2212011"
+  # 'TERC number is now defined globally at the top of this config file'
   # 'Ścieżka do pliku CSV z danymi urządzeń CEEB'
   # 'Path to the CSV file with CEEB device data'
   ceeb_devices_file_path: Path
@@ -120,9 +113,7 @@ ceeb:
   tmp_table_schema: tmp
 
 address:
-  # 'Prefix TERYT dla województwa)'
-  # 'TERYT prefix code for voivodeship'
-  teryt: "22"
+  # 'TERYT prefix is now automatically derived from the global TERC'
   # 'URL do zbioru danych adresowych'
   # 'URL to the address data set'
   url: https://opendata.geoportal.gov.pl/prg/adresy/
@@ -140,9 +131,7 @@ address:
   geometry_column_name: pozycja
 
 report:
-  # 'Numer TERC dla raportu'
-  # 'TERC number for the report'
-  terc: "1863011"
+  # 'TERC number is now defined globally at the top of this config file'
   # 'Ścieżka do miejsca, gdzie raport zostanie zapisany'
   # 'Path to the location where the report will be saved'
   output_path: Path
@@ -179,14 +168,12 @@ pvgis:
   output_path: Path
 
 data_analyzer:
-  # 'Numer TERC dla raportu'
-  # 'TERC number for the report'
-  terc: "2212011"
+  # 'TERC number is now defined globally at the top of this config file'
   output_path: path_to_dump_report_file
 
 # CEEB BDOT merge config
 merge_config:
-  terc: "2212011"
+  # 'TERC number is now defined globally at the top of this config file'
   h3_resolution: 7
   gini_in_topsis: FALSE
   gini_lorenz: FALSE
