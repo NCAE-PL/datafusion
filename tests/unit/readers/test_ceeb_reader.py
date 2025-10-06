@@ -71,9 +71,14 @@ def test_save_dataframe_to_db(ceeb_reader: CEEBReader) -> None:
 
 
 def test_read_from_file(ceeb_reader: CEEBReader) -> None:
-    with patch(
-        "pandas.read_csv", return_value=pd.DataFrame({"col1": [1], "col2": [2]})
-    ) as mock_read_csv:
+    with (
+        patch(
+            "pandas.read_csv", return_value=pd.DataFrame({"col1": [1], "col2": [2]})
+        ) as mock_read_csv,
+        patch(
+            "datafusion.readers.ceeb_reader.find_delimiter", return_value=","
+        ) as mock_find_delimiter,
+    ):
 
         df = ceeb_reader.read_from_file(Path("mock/path/to/file.csv"))
 
@@ -82,6 +87,8 @@ def test_read_from_file(ceeb_reader: CEEBReader) -> None:
         assert "col2" in df.columns
         mock_read_csv.assert_called_once_with(
             Path("mock/path/to/file.csv"),
+            delimiter=",",
             true_values=TRUE_VALUES,
             false_values=FALSE_VALUES,
         )
+        mock_find_delimiter.assert_called_once_with(Path("mock/path/to/file.csv"))

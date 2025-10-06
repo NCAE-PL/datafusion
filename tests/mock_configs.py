@@ -30,8 +30,7 @@ TEST_DATABASE_CONFIG: dict[str, str] = {
 
 
 BDOT_CONFIG = {
-    "nr_powiatu": "1863",
-    "nr_wojewodztwa": "18",
+    "terc": "1863011",
     "layer_name": "OT_BUBD_A",
     "tmp_table_name": "bdot",
     "tmp_table_schema": "tmp",
@@ -96,13 +95,15 @@ CONFIG = {
 }
 
 ADDRESS_CONFIG = {
-    "teryt": "02",
+    "terc": "0201011",
     "url": "https://opendata.geoportal.gov.pl/prg/adresy/",
     "layer_name": "PRG_PunktAdresowy",
     "tmp_table_name": "tmp_address_point_02",
     "tmp_table_schema": "tmp",
     "geometry_column_name": "pozycja",
 }
+
+GLOBAL_CONFIG = {"terc": "1863011"}
 
 REPORT_CONFIG = {"terc": "1863011", "output_path": None}
 

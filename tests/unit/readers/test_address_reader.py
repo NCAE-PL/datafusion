@@ -7,7 +7,7 @@ from tests.conftest import get_test_engine
 
 def test_address_reader(mock_database_settings: DBSettings):
     address_config = AddressConfig(
-        teryt="02",
+        terc="0201011",
         url=f"file://{ROOT_DIR}/tests/resources/address/",
         layer_name="PRG_PunktAdresowy",
         tmp_table_name="tmp_address_point_02",

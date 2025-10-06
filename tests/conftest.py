@@ -11,6 +11,7 @@ from datafusion.configs.borders_config import BordersConfig
 from datafusion.configs.ceeb_config import CEEBConfig
 from datafusion.configs.config import Config
 from datafusion.configs.data_analyzer_config import DataAnalyzerConfig
+from datafusion.configs.global_config import GlobalConfig
 from datafusion.configs.kiut_config import KIUTConfig
 from datafusion.configs.merge_config import MergeConfig
 from datafusion.configs.pvgis_config import PVGISConfig
@@ -22,6 +23,7 @@ from tests.mock_configs import (
     BORDER_CONFIG,
     CEEB_CONFIG,
     DATA_ANALYZER_CONFIG,
+    GLOBAL_CONFIG,
     KIUT_CONFIG,
     MERGE_CONFIG,
     PVGIS_CONFIG,
@@ -50,6 +52,7 @@ def test_session(mock_database_settings) -> Session:
 @pytest.fixture
 def mock_config() -> Config:
     return Config(
+        global_config=GlobalConfig(**GLOBAL_CONFIG),
         bdot=BDOTConfig(**BDOT_CONFIG),
         borders=BordersConfig(**BORDER_CONFIG),
         kiut=KIUTConfig(**KIUT_CONFIG),
