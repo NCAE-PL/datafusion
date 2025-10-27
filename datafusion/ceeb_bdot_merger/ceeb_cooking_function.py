@@ -57,28 +57,28 @@ class CeebCleaner:
 
     def __init__(
         self,
-        numer_addr: str,
-        street_addr: str,
-        new_numer_addr: str,
-        new_street_addr: str,
-        na_filter_col: Iterable[str],
+        original_address_number_column: str,
+        original_street_column: str,
+        standardized_address_number_column: str,
+        standardized_street_column: str,
+        na_filter_columns: Iterable[str],
         log_file: bool = False,
     ):
         """Initialize the CEEB cleaner.
 
         Args:
-            numer_addr: Column name that points to the number in address
-            street_addr: Column name that points to the street name
-            new_numer_addr: New name for the number in address
-            new_street_addr: New name for street name
-            na_filter_col: Names of the columns where missing data filter should be applied
+            original_address_number_column: Column name that points to the number in address
+            original_street_column: Column name that points to the street name
+            standardized_address_number_column: New name for the number in address
+            standardized_street_column: New name for street name
+            na_filter_columns: Names of the columns where missing data filter should be applied
             log_file: Whether to print more information in logs
         """
-        self.numer_addr = numer_addr
-        self.street_addr = street_addr
-        self.new_numer_addr = new_numer_addr
-        self.new_street_addr = new_street_addr
-        self.na_filter_col = list(na_filter_col)
+        self.original_address_number_column = original_address_number_column
+        self.original_street_column = original_street_column
+        self.standardized_address_number_column = standardized_address_number_column
+        self.standardized_street_column = standardized_street_column
+        self.na_filter_columns = list(na_filter_columns)
         self.log_file = log_file
 
     def clean(self, data: pd.DataFrame) -> pd.DataFrame:
@@ -93,15 +93,15 @@ class CeebCleaner:
         df = standardize_column_names(data)
         df.rename(
             columns={
-                self.numer_addr: self.new_numer_addr,
-                self.street_addr: self.new_street_addr,
+                self.original_address_number_column: self.standardized_address_number_column,
+                self.original_street_column: self.standardized_street_column,
             },
             inplace=True,
             errors="ignore",
         )
         initial_rows = len(df)
-        if self.na_filter_col:
-            df.dropna(subset=self.na_filter_col, inplace=True)
+        if self.na_filter_columns:
+            df.dropna(subset=self.na_filter_columns, inplace=True)
         if self.log_file:
             final_rows = len(df)
             _logger.info(
@@ -119,15 +119,15 @@ class KlasyCreator:
     Missing values, which appear after data transformation, are replaced by zero.
     """
 
-    def __init__(self, summary_var: List[str], device_class: str):
+    def __init__(self, grouping_columns: List[str], device_class_column: str):
         """Initialize the klasy creator.
 
         Args:
-            summary_var: Names of columns which identify building, type of declaration and class of device
-            device_class: Column name that points to device class
+            grouping_columns: Names of columns which identify building, type of declaration and class of device
+            device_class_column: Column name that points to device class
         """
-        self.summary_var = summary_var
-        self.device_class = device_class
+        self.grouping_columns = grouping_columns
+        self.device_class_column = device_class_column
 
     def create(self, data: pd.DataFrame) -> pd.DataFrame:
         """Create wide format DataFrame from long format klasy data.
@@ -138,15 +138,15 @@ class KlasyCreator:
         Returns:
             DataFrame in wide format with device classes as columns
         """
-        res_df = data[self.summary_var].copy().dropna()
-        res_df = res_df.groupby(self.summary_var).size().reset_index(name="n")
-        id_vars = [v for v in self.summary_var if v != self.device_class]
+        res_df = data[self.grouping_columns].copy().dropna()
+        res_df = res_df.groupby(self.grouping_columns).size().reset_index(name="n")
+        id_vars = [v for v in self.grouping_columns if v != self.device_class_column]
         if not id_vars:
             return res_df.pivot_table(
-                columns=self.device_class, values="n", fill_value=0
+                columns=self.device_class_column, values="n", fill_value=0
             ).reset_index()
         pivoted = res_df.pivot_table(
-            index=id_vars, columns=self.device_class, values="n", fill_value=0
+            index=id_vars, columns=self.device_class_column, values="n", fill_value=0
         ).reset_index()
         pivoted.columns.name = None
         return pivoted
@@ -163,18 +163,21 @@ class CeebMerger:
     """
 
     def __init__(
-        self, by_cols: List[str], kociol_filter: Iterable[str], col_kociol: str
+        self,
+        merge_columns: List[str],
+        boiler_filter_values: Iterable[str],
+        boiler_type_column: str,
     ):
         """Initialize the CEEB merger.
 
         Args:
-            by_cols: Names of columns that should be used in merging tables
-            kociol_filter: Values that will be checked in col_kociol
-            col_kociol: Name of the column in which the condition will be checked
+            merge_columns: Names of columns that should be used in merging tables
+            boiler_filter_values: Values that will be checked in boiler_type_column
+            boiler_type_column: Name of the column in which the condition will be checked
         """
-        self.by_cols = by_cols
-        self.kociol_filter = set(kociol_filter)  # Use set for O(1) lookup
-        self.col_kociol = col_kociol
+        self.merge_columns = merge_columns
+        self.boiler_filter_values = set(boiler_filter_values)  # Use set for O(1) lookup
+        self.boiler_type_column = boiler_type_column
 
     def merge(self, urzadzenia: pd.DataFrame, klasy: pd.DataFrame) -> pd.DataFrame:
         """Merge urzadzenia and klasy DataFrames based on device type conditions.
@@ -186,17 +189,19 @@ class CeebMerger:
         Returns:
             Merged DataFrame with device classes applied only to specific devices
         """
-        devices_df = _ensure_columns(urzadzenia, self.by_cols)
-        kl = _ensure_columns(klasy, self.by_cols)
-        zero_cols = [c for c in kl.columns if c not in self.by_cols]
+        devices_df = _ensure_columns(urzadzenia, self.merge_columns)
+        kl = _ensure_columns(klasy, self.merge_columns)
+        zero_cols = [c for c in kl.columns if c not in self.merge_columns]
 
         # Create mask once for better performance
-        kociol_mask = devices_df[self.col_kociol].isin(self.kociol_filter)
-        with_k = devices_df[kociol_mask]
-        without_k = devices_df[~kociol_mask]
+        boiler_mask = devices_df[self.boiler_type_column].isin(
+            self.boiler_filter_values
+        )
+        with_boiler = devices_df[boiler_mask]
+        without_boiler = devices_df[~boiler_mask]
 
-        merged = with_k.merge(kl, on=self.by_cols, how="left")
-        res = pd.concat([merged, without_k], ignore_index=True)
+        merged = with_boiler.merge(kl, on=self.merge_columns, how="left")
+        res = pd.concat([merged, without_boiler], ignore_index=True)
         res[zero_cols] = res[zero_cols].fillna(FILL_VALUE)
         return standardize_column_names(res)
 
@@ -210,28 +215,34 @@ class DeviceImputer:
     CEEB report has two columns related to number of devices - installed and in use.
     It is possible that in one column will be missing value or in use has higher value than installed.
     If missing, then value from other variable is imputed. If in use has higher value than
-    based on target_value argument, installed are increased to in use or in use is decreased to
+    based on preferred_count_source argument, installed are increased to in use or in use is decreased to
     installed number of devices.
     """
 
     def __init__(
-        self, device_count: str, using_device: str, cwu: str, co: str, target_value: str
+        self,
+        installed_devices_count_column: str,
+        devices_in_use_count_column: str,
+        hot_water_status_column: str,
+        central_heating_status_column: str,
+        preferred_count_source: str,
     ):
         """Initialize the device imputer.
 
         Args:
-            device_count: Column name that points to number of devices
-            using_device: Column name that points to devices in use
-            cwu: Column name that points to cwu status
-            co: Column name that points to co status
-            target_value: device_count or using_device, which value should be taken when
-                         using_device is greater than device_count (increase device_count or decrease using_device)
+            installed_devices_count_column: Column name that points to number of installed devices
+            devices_in_use_count_column: Column name that points to devices in use
+            hot_water_status_column: Column name that points to hot water (CWU) status
+            central_heating_status_column: Column name that points to central heating (CO) status
+            preferred_count_source: installed_devices_count_column or devices_in_use_count_column, which value
+                should be taken when devices_in_use_count_column is greater than installed_devices_count_column
+                (increase installed or decrease in use)
         """
-        self.device_count = device_count
-        self.using_device = using_device
-        self.cwu = cwu
-        self.co = co
-        self.target_value = target_value
+        self.installed_devices_count_column = installed_devices_count_column
+        self.devices_in_use_count_column = devices_in_use_count_column
+        self.hot_water_status_column = hot_water_status_column
+        self.central_heating_status_column = central_heating_status_column
+        self.preferred_count_source = preferred_count_source
 
     def impute(self, data: pd.DataFrame) -> pd.DataFrame:
         """Impute and correct number of devices in the merged CEEB reports.
@@ -243,12 +254,22 @@ class DeviceImputer:
             DataFrame with imputed and corrected device numbers
         """
         df = _ensure_columns(
-            data, [self.device_count, self.using_device, self.cwu, self.co]
+            data,
+            [
+                self.installed_devices_count_column,
+                self.devices_in_use_count_column,
+                self.hot_water_status_column,
+                self.central_heating_status_column,
+            ],
         )
 
         # Convert to numeric once
-        df[self.device_count] = pd.to_numeric(df[self.device_count], errors="coerce")
-        df[self.using_device] = pd.to_numeric(df[self.using_device], errors="coerce")
+        df[self.installed_devices_count_column] = pd.to_numeric(
+            df[self.installed_devices_count_column], errors="coerce"
+        )
+        df[self.devices_in_use_count_column] = pd.to_numeric(
+            df[self.devices_in_use_count_column], errors="coerce"
+        )
 
         # Handle different types of missing values
         self._handle_missing_device_counts(df)
@@ -260,40 +281,61 @@ class DeviceImputer:
     def _handle_missing_device_counts(self, df: pd.DataFrame) -> None:
         """Handle missing values in device count columns."""
         # Both missing - set to default
-        mask_both_na = df[self.device_count].isna() & df[self.using_device].isna()
-        df.loc[mask_both_na, self.device_count] = DEFAULT_DEVICE_COUNT
+        mask_both_na = (
+            df[self.installed_devices_count_column].isna()
+            & df[self.devices_in_use_count_column].isna()
+        )
+        df.loc[mask_both_na, self.installed_devices_count_column] = DEFAULT_DEVICE_COUNT
 
         # Cross-fill missing values
-        df[self.using_device] = df[self.using_device].fillna(df[self.device_count])
-        df[self.device_count] = df[self.device_count].fillna(df[self.using_device])
+        df[self.devices_in_use_count_column] = df[
+            self.devices_in_use_count_column
+        ].fillna(df[self.installed_devices_count_column])
+        df[self.installed_devices_count_column] = df[
+            self.installed_devices_count_column
+        ].fillna(df[self.devices_in_use_count_column])
 
         # Both zero - set to default
-        mask_both_zero = (df[self.device_count] == 0) & (df[self.using_device] == 0)
-        df.loc[mask_both_zero, self.device_count] = DEFAULT_DEVICE_COUNT
+        mask_both_zero = (df[self.installed_devices_count_column] == 0) & (
+            df[self.devices_in_use_count_column] == 0
+        )
+        df.loc[mask_both_zero, self.installed_devices_count_column] = (
+            DEFAULT_DEVICE_COUNT
+        )
 
     def _handle_missing_boolean_values(self, df: pd.DataFrame) -> None:
         """Handle missing values in boolean columns."""
-        mask_cwu_co_na = df[self.co].isna() & df[self.cwu].isna()
-        df.loc[mask_cwu_co_na, self.co] = DEFAULT_BOOL_VALUE
+        mask_both_na = (
+            df[self.central_heating_status_column].isna()
+            & df[self.hot_water_status_column].isna()
+        )
+        df.loc[mask_both_na, self.central_heating_status_column] = DEFAULT_BOOL_VALUE
 
         # Cross-fill boolean columns
-        df[self.cwu] = df[self.cwu].fillna(df[self.co])
-        df[self.co] = df[self.co].fillna(df[self.cwu])
+        df[self.hot_water_status_column] = df[self.hot_water_status_column].fillna(
+            df[self.central_heating_status_column]
+        )
+        df[self.central_heating_status_column] = df[
+            self.central_heating_status_column
+        ].fillna(df[self.hot_water_status_column])
 
     def _handle_inconsistent_counts(self, df: pd.DataFrame) -> None:
-        """Handle cases where using_device > device_count."""
-        mask_using_gt_nmb = df[self.using_device] > df[self.device_count]
+        """Handle cases where devices_in_use_count_column > installed_devices_count_column."""
+        mask_in_use_gt_installed = (
+            df[self.devices_in_use_count_column]
+            > df[self.installed_devices_count_column]
+        )
 
-        if self.target_value == self.device_count:
-            # Decrease using_device to match device_count
-            df.loc[mask_using_gt_nmb, self.using_device] = df.loc[
-                mask_using_gt_nmb, self.device_count
+        if self.preferred_count_source == self.installed_devices_count_column:
+            # Decrease devices_in_use_count_column to match installed_devices_count_column
+            df.loc[mask_in_use_gt_installed, self.devices_in_use_count_column] = df.loc[
+                mask_in_use_gt_installed, self.installed_devices_count_column
             ]
         else:
-            # Increase device_count to match using_device
-            df.loc[mask_using_gt_nmb, self.device_count] = df.loc[
-                mask_using_gt_nmb, self.using_device
-            ]
+            # Increase installed_devices_count_column to match devices_in_use_count_column
+            df.loc[mask_in_use_gt_installed, self.installed_devices_count_column] = (
+                df.loc[mask_in_use_gt_installed, self.devices_in_use_count_column]
+            )
 
 
 class CeebPipeline:
@@ -317,35 +359,36 @@ class CeebPipeline:
         new_num = bdot_params.bdot_number_col
         new_str = bdot_params.bdot_street_col
         self.device_cleaner = CeebCleaner(
-            numer_addr=ceeb_params.ceeb_number_param,
-            street_addr=ceeb_params.ceeb_street_param,
-            new_numer_addr=new_num,
-            new_street_addr=new_str,
-            na_filter_col=ceeb_params.ceeb_important_col,
+            original_address_number_column=ceeb_params.ceeb_number_param,
+            original_street_column=ceeb_params.ceeb_street_param,
+            standardized_address_number_column=new_num,
+            standardized_street_column=new_str,
+            na_filter_columns=ceeb_params.ceeb_important_col,
             log_file=expanded_logs,
         )
         self.class_cleaner = CeebCleaner(
-            numer_addr=ceeb_params.ceeb_diverge,
-            street_addr=ceeb_params.ceeb_street_param,
-            new_numer_addr=new_num,
-            new_street_addr=new_str,
-            na_filter_col=ceeb_params.ceeb_summary,
+            original_address_number_column=ceeb_params.ceeb_diverge,
+            original_street_column=ceeb_params.ceeb_street_param,
+            standardized_address_number_column=new_num,
+            standardized_street_column=new_str,
+            na_filter_columns=ceeb_params.ceeb_summary,
             log_file=expanded_logs,
         )
         self.creator = KlasyCreator(
-            ceeb_params.ceeb_summary, ceeb_params.ceeb_class_col
+            grouping_columns=ceeb_params.ceeb_summary,
+            device_class_column=ceeb_params.ceeb_class_col,
         )
         self.merger = CeebMerger(
-            ceeb_params.ceeb_merger,
-            ceeb_params.ceeb_boiler,
-            ceeb_params.ceeb_device_col,
+            merge_columns=ceeb_params.ceeb_merger,
+            boiler_filter_values=ceeb_params.ceeb_boiler,
+            boiler_type_column=ceeb_params.ceeb_device_col,
         )
         self.imputer = DeviceImputer(
-            device_count=ceeb_params.ceeb_nmb_col,
-            using_device=ceeb_params.ceeb_eksp_col,
-            cwu=ceeb_params.ceeb_cwu,
-            co=ceeb_params.ceeb_co,
-            target_value=ceeb_params.ceeb_eksp_col,
+            installed_devices_count_column=ceeb_params.ceeb_nmb_col,
+            devices_in_use_count_column=ceeb_params.ceeb_eksp_col,
+            hot_water_status_column=ceeb_params.ceeb_cwu,
+            central_heating_status_column=ceeb_params.ceeb_co,
+            preferred_count_source=ceeb_params.ceeb_eksp_col,
         )
 
     def run(self, devices: pd.DataFrame, classes: pd.DataFrame) -> pd.DataFrame:
@@ -358,8 +401,8 @@ class CeebPipeline:
         Returns:
             Processed and merged DataFrame with imputed device numbers
         """
-        d = self.device_cleaner.clean(devices)
-        k = self.class_cleaner.clean(classes)
-        k = self.creator.create(k)
-        merged = self.merger.merge(d, k)
+        cleaned_devices = self.device_cleaner.clean(devices)
+        cleaned_classes = self.class_cleaner.clean(classes)
+        cleaned_classes = self.creator.create(cleaned_classes)
+        merged = self.merger.merge(cleaned_devices, cleaned_classes)
         return self.imputer.impute(merged)

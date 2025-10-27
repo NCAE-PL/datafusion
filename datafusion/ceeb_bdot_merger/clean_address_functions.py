@@ -8,17 +8,41 @@ from typing import Dict, Iterable, List, Tuple
 import numpy as np
 import pandas as pd
 
+from datafusion.configs.merge_config import BdotParams, CeebParams
+
 _logger = logging.getLogger(__name__)
 
 
-def remove_abb(data: pd.DataFrame, street_var: str) -> pd.DataFrame:
+# -----------------------------
+# Module-level regex constants
+# -----------------------------
+# Centralized patterns to ensure consistency and easier maintenance.
+PAT_STREET_ABBREVIATIONS = r"^ul\.|^pl\.|^os\.|^ulica"
+PAT_LEADING_WHITESPACE = r"^\s"
+PAT_STREET_ENDS_WITH_NUMBER = r"^\w.*\d+$"
+PAT_TRAILING_NUMBER_BLOCK = r"\s+\d+.*$"
+PAT_OFICINA_BLOCK = r"oficyna.*"
+PAT_PAREN_CONTENT = r"\(.*"
+PAT_NO_NUMBER = r"\d"
+PAT_ROD_DZIALKA = r"dzialka|dz|działka|rod|altanka|altana|garaż|R\.O\.D|-$"
+PAT_REDUNDANT_INFO = r"lokal.*|\s*-*\s*front.*|lok.*|bud.*|paw.*|pawilon.*"
+PAT_TOO_MANY_LETTERS = r"[a-zA-Z]{3,}"
+PAT_SINGLE_DASH_RANGE = r"^[^-]*-[^-]*$"
+PAT_SLASH_IN_NUMBER = r"/"
+PAT_SLASH_SUFFIX_CAPTURE = r"/(.+)$"
+PAT_SLASH_AND_AFTER = r"/.+$"
+PAT_STRIP_ALL_SPACES = " "  # used with regex=False replaces
+PAT_PUNCT_TO_REMOVE = r" |_|--|'|^-$|^,|\s"
+
+
+def remove_street_abbreviations(data: pd.DataFrame, street_column: str) -> pd.DataFrame:
     """Remove abbreviations like ul., pl., os., ulica from street names.
 
     Parameters
     ----------
     data : pd.DataFrame
         DataFrame which contains address information.
-    street_var : str
+    street_column : str
         Column name that points to the street name.
 
     Returns
@@ -31,19 +55,20 @@ def remove_abb(data: pd.DataFrame, street_var: str) -> pd.DataFrame:
     Removed abbreviations: ul., pl., os. and ulica.
     """
     df = data.copy()
-    if street_var in df.columns:
-        df[street_var] = df[street_var].astype(str)
+    if street_column in df.columns:
         # Remove abbreviations
-        df[street_var] = df[street_var].str.replace(
-            r"^ul\.|^pl\.|^os\.|^ulica", "", case=False, regex=True
+        df[street_column] = df[street_column].str.replace(
+            PAT_STREET_ABBREVIATIONS, "", case=False, regex=True
         )
         # Remove leading whitespace
-        df[street_var] = df[street_var].str.replace(r"^\s", "", regex=True)
+        df[street_column] = df[street_column].str.replace(
+            PAT_LEADING_WHITESPACE, "", regex=True
+        )
     return df
 
 
 def address_flag_list(
-    data: pd.DataFrame, street_name: str, numer_var: str
+    data: pd.DataFrame, street_name: str, house_number_column: str
 ) -> Dict[str, List[str]]:
     """Create list divided into three vectors: streets with numbers, address number with dash and slasher.
 
@@ -53,7 +78,7 @@ def address_flag_list(
         DataFrame which contains address information.
     street_name : str
         Column name that points to the street name.
-    numer_var : str
+    house_number_column : str
         Column name that points to the number in address.
 
     Returns
@@ -72,7 +97,7 @@ def address_flag_list(
     ulice = data[street_name].unique()
     street_with_number = [s for s in ulice if re.search(r"\d", str(s))]
 
-    addr_numb = data[numer_var].unique()
+    addr_numb = data[house_number_column].unique()
     numer_with_dash = [n for n in addr_numb if "-" in str(n)]
     slasher_numer = [n for n in addr_numb if "/" in str(n)]
 
@@ -85,8 +110,8 @@ def address_flag_list(
 
 def clean_street_name(
     data: pd.DataFrame,
-    street_var: str,
-    numer_var: str,
+    street_column: str,
+    house_number_column: str,
     bdot_var: Iterable[str],
     log_file: bool = False,
 ) -> pd.DataFrame:
@@ -96,9 +121,9 @@ def clean_street_name(
     ----------
     data : pd.DataFrame
         DataFrame which contain address information, which need cleaning.
-    street_var : str
+    street_column : str
         Column name that points to the street name.
-    numer_var : str
+    house_number_column : str
         Column name that points to the number in address.
     bdot_var : Iterable[str]
         Vector which contain street's with number in its name.
@@ -118,33 +143,41 @@ def clean_street_name(
     numbers - in the end of string must be numbers.
     """
     df = data.copy()
+    # Remove abbreviations like ul., pl., os., ulica from street names
+    df = remove_street_abbreviations(df, street_column)
 
     if log_file:
         _logger.info("Starting clean_street_name")
 
     bdot_var_lower = [str(x).lower() for x in bdot_var]
 
-    # Check if street name ends with numbers and is not in bdot_var
-    mask = df[street_var].str.match(r"^\w.*\d+$", na=False) & ~df[
-        street_var
-    ].str.lower().isin(bdot_var_lower)
+    # Identify streets that end with numbers but are not known 'street-with-number' names
+    mask_street_ends_with_number = df[street_column].str.match(
+        PAT_STREET_ENDS_WITH_NUMBER, na=False
+    )
+    mask_not_in_bdot = ~df[street_column].str.lower().isin(bdot_var_lower)
+    mask = mask_street_ends_with_number & mask_not_in_bdot
 
-    # Extract numbers from street names and move to numer_var if empty
-    for idx in df[mask].index:
-        street_val = str(df.loc[idx, street_var])
-        number_match = re.search(r"\s+\d+.*$", street_val)
-        if number_match and pd.isna(df.loc[idx, numer_var]):
-            df.loc[idx, numer_var] = number_match.group().strip()
-            df.loc[idx, street_var] = re.sub(r"\s+\d+.*$", "", street_val)
+    # Extract trailing number-like block and move it to house_number_column if empty
+    suffix = df[street_column].str.extract(f"({PAT_TRAILING_NUMBER_BLOCK})")[0]
+    cond_move = mask & df[house_number_column].isna() & suffix.notna()
+
+    # Assign extracted numbers and trim street values
+    df.loc[cond_move, house_number_column] = suffix[cond_move].str.strip()
+    df.loc[mask, street_column] = df.loc[mask, street_column].str.replace(
+        PAT_TRAILING_NUMBER_BLOCK, "", regex=True
+    )
 
     if log_file:
-        _logger.info(f"Modified or removed expressions after slasher: {mask.sum()}")
+        _logger.info(
+            f"Moved trailing number blocks to {house_number_column} and trimmed street name for {mask.sum()} rows"
+        )
 
     return df
 
 
 def oficyna_remover(
-    data: pd.DataFrame, numer_var: str, deklaracja: str
+    data: pd.DataFrame, house_number_column: str, deklaracja: str
 ) -> pd.DataFrame:
     """Remove oficyna string from address number and change type of declaration.
 
@@ -152,7 +185,7 @@ def oficyna_remover(
     ----------
     data : pd.DataFrame
         DataFrame which contain address information, which need cleaning.
-    numer_var : str
+    house_number_column : str
         Column name that points to the number in address.
     deklaracja : str
         Column name that points to the declaration type.
@@ -170,19 +203,21 @@ def oficyna_remover(
     df = data.copy()
 
     # Change declaration type to "B" for oficyna cases
-    oficyna_mask = df[numer_var].str.contains("oficyna", case=False, na=False)
+    oficyna_mask = df[house_number_column].str.contains("oficyna", case=False, na=False)
     df.loc[oficyna_mask, deklaracja] = "B"
 
     # Remove oficyna and everything after it
-    df[numer_var] = (
-        df[numer_var].str.replace(r"oficyna.*", "", case=False, regex=True).str.strip()
+    df[house_number_column] = (
+        df[house_number_column]
+        .str.replace(PAT_OFICINA_BLOCK, "", case=False, regex=True)
+        .str.strip()
     )
 
     return df
 
 
 def dzialka_remover(
-    data: pd.DataFrame, numer_var: str, log_file: bool = False
+    data: pd.DataFrame, house_number_column: str, log_file: bool = False
 ) -> pd.DataFrame:
     """Remove records related to ROD/działka.
 
@@ -190,7 +225,7 @@ def dzialka_remover(
     ----------
     data : pd.DataFrame
         DataFrame which contain address information, which need cleaning.
-    numer_var : str
+    house_number_column : str
         Column name that points to the number in address.
     log_file : bool, optional
         Should be printed in logs more information. Default is False.
@@ -210,8 +245,9 @@ def dzialka_remover(
         _logger.info("Starting dzialka_remover")
 
     # Pattern to match działka/ROD related entries
-    pattern = r"dzialka|dz|działka|rod|altanka|altana|garaż|R\.O\.D|-$"
-    to_remove = df[numer_var].str.contains(pattern, case=False, na=False)
+    to_remove = df[house_number_column].str.contains(
+        PAT_ROD_DZIALKA, case=False, na=False
+    )
 
     df = df[~to_remove].reset_index(drop=True)
 
@@ -223,14 +259,14 @@ def dzialka_remover(
     return df
 
 
-def paranthesis_remover(data: pd.DataFrame, numer_var: str) -> pd.DataFrame:
+def paranthesis_remover(data: pd.DataFrame, house_number_column: str) -> pd.DataFrame:
     """Remove parentheses and their contents.
 
     Parameters
     ----------
     data : pd.DataFrame
         DataFrame which contain address information, which need cleaning.
-    numer_var : str
+    house_number_column : str
         Column name that points to the number in address.
 
     Returns
@@ -239,12 +275,16 @@ def paranthesis_remover(data: pd.DataFrame, numer_var: str) -> pd.DataFrame:
         DataFrame with parentheses and their contents removed.
     """
     df = data.copy()
-    df[numer_var] = df[numer_var].str.replace(r"\(.*", "", regex=True).str.strip()
+    df[house_number_column] = (
+        df[house_number_column]
+        .str.replace(PAT_PAREN_CONTENT, "", regex=True)
+        .str.strip()
+    )
     return df
 
 
-def with_number(
-    data: pd.DataFrame, numer_var: str, log_file: bool = False
+def filter_records_with_number(
+    data: pd.DataFrame, house_number_column: str, log_file: bool = False
 ) -> pd.DataFrame:
     """Remove records which don't have numbers in address number.
 
@@ -252,7 +292,7 @@ def with_number(
     ----------
     data : pd.DataFrame
         DataFrame which contain address information, which need cleaning.
-    numer_var : str
+    house_number_column : str
         Column name that points to the number in address.
     log_file : bool, optional
         Should be printed in logs more information. Default is False.
@@ -272,26 +312,26 @@ def with_number(
     if log_file:
         _logger.info("Starting with_number case")
 
-    to_remove = ~df[numer_var].str.contains(r"\d", na=False)
+    to_remove = ~df[house_number_column].str.contains(PAT_NO_NUMBER, na=False)
     df = df[~to_remove].reset_index(drop=True)
 
     if log_file:
         _logger.info(
-            f"Number of removed records, which don't have number in {numer_var}: {to_remove.sum()}"
+            f"Number of removed records, which don't have number in {house_number_column}: {to_remove.sum()}"
         )
         _logger.info("Records with no number in address number removed")
 
     return df
 
 
-def remove_add_info(data: pd.DataFrame, numer_var: str) -> pd.DataFrame:
+def remove_redundant_info(data: pd.DataFrame, house_number_column: str) -> pd.DataFrame:
     """Remove some redundant strings from address number.
 
     Parameters
     ----------
     data : pd.DataFrame
         DataFrame which contain address information, which need cleaning.
-    numer_var : str
+    house_number_column : str
         Column name that points to the number in address.
 
     Returns
@@ -305,16 +345,17 @@ def remove_add_info(data: pd.DataFrame, numer_var: str) -> pd.DataFrame:
     """
     df = data.copy()
 
-    pattern = r"lokal.*|\s*-*\s*front.*|lok.*|bud.*|paw.*|pawilon.*"
-    df[numer_var] = (
-        df[numer_var].str.replace(pattern, "", case=False, regex=True).str.strip()
+    df[house_number_column] = (
+        df[house_number_column]
+        .str.replace(PAT_REDUNDANT_INFO, "", case=False, regex=True)
+        .str.strip()
     )
 
     return df
 
 
-def records_too_many_letter(
-    data: pd.DataFrame, numer_var: str, log_file: bool = False
+def remove_records_with_excessive_letters(
+    data: pd.DataFrame, house_number_column: str, log_file: bool = False
 ) -> pd.DataFrame:
     """Remove strings which contain 3 or more letters in address number.
 
@@ -322,7 +363,7 @@ def records_too_many_letter(
     ----------
     data : pd.DataFrame
         DataFrame which contain address information, which need cleaning.
-    numer_var : str
+    house_number_column : str
         Column name that points to the number in address.
     log_file : bool, optional
         Should be printed in logs more information. Default is False.
@@ -341,7 +382,7 @@ def records_too_many_letter(
     if log_file:
         _logger.info("Starting records_too_many_letter")
 
-    to_remove = df[numer_var].str.contains(r"[a-zA-Z]{3,}", na=False)
+    to_remove = df[house_number_column].str.contains(PAT_TOO_MANY_LETTERS, na=False)
 
     if to_remove.sum() > 100:
         _logger.info(
@@ -350,7 +391,7 @@ def records_too_many_letter(
 
     if log_file:
         _logger.info(
-            f"Number of deleted record, which contains 3 or more letters in {numer_var}: {to_remove.sum()}"
+            f"Number of deleted record, which contains 3 or more letters in {house_number_column}: {to_remove.sum()}"
         )
 
     return df[~to_remove].reset_index(drop=True)
@@ -394,10 +435,10 @@ def divide_address(
     return df
 
 
-def slasher_case(
+def normalize_slash_pattern(
     data: pd.DataFrame,
-    numer_var: str,
-    lokal_var: str,
+    house_number_column: str,
+    apartment_number_column: str,
     bdot_slasher: Iterable[str],
     log_file: bool = False,
 ) -> pd.DataFrame:
@@ -407,9 +448,9 @@ def slasher_case(
     ----------
     data : pd.DataFrame
         DataFrame which contain address information, which need cleaning.
-    numer_var : str
+    house_number_column : str
         Column name that points to the address number.
-    lokal_var : str
+    apartment_number_column : str
         Column name that points to the apartment number.
     bdot_slasher : Iterable[str]
         Vector which contains address numbers, which contain slasher in its name from address data.
@@ -434,22 +475,30 @@ def slasher_case(
         _logger.info("Starting slasher_case")
 
     # Check for slash pattern and not in bdot_slasher
-    state_to_modify = df[numer_var].str.contains("/", na=False) & ~df[numer_var].isin(
-        bdot_slasher
-    )
+    state_to_modify = df[house_number_column].str.contains(
+        PAT_SLASH_IN_NUMBER, na=False
+    ) & ~df[house_number_column].isin(bdot_slasher)
 
     if log_file:
         _logger.info(f"Number of modified records is: {state_to_modify.sum()}")
 
-    # Extract part after slash to lokal_var if empty
-    for idx in df[state_to_modify].index:
-        numer_val = str(df.loc[idx, numer_var])
-        slash_match = re.search(r"/(.+)$", numer_val)
-        if slash_match and pd.isna(df.loc[idx, lokal_var]):
-            df.loc[idx, lokal_var] = slash_match.group(1)
+    # Extract part after slash to apartment number if empty
+    extracted_after_slash = df[house_number_column].str.extract(
+        PAT_SLASH_SUFFIX_CAPTURE
+    )[0]
+    cond_assign_apartment = (
+        state_to_modify
+        & df[apartment_number_column].isna()
+        & extracted_after_slash.notna()
+    )
+    df.loc[cond_assign_apartment, apartment_number_column] = extracted_after_slash[
+        cond_assign_apartment
+    ]
 
-        # Remove slash and everything after it
-        df.loc[idx, numer_var] = re.sub(r"/.+$", "", numer_val)
+    # Remove slash and everything after it
+    df.loc[state_to_modify, house_number_column] = df.loc[
+        state_to_modify, house_number_column
+    ].str.replace(PAT_SLASH_AND_AFTER, "", regex=True)
 
     return df
 
@@ -588,7 +637,7 @@ def duplicated_by_dash(
         _logger.info("Starting duplicated_by_dash")
 
     # Detect records to modify
-    state_to_modify = df[numer_var].str.match(r"^[^-]*-[^-]*$", na=False) & ~df[
+    state_to_modify = df[numer_var].str.match(PAT_SINGLE_DASH_RANGE, na=False) & ~df[
         numer_var
     ].isin(bdot_dash)
 
@@ -615,7 +664,7 @@ def duplicated_by_dash(
         if repaired_data:
             # Add duplication_id to repaired data
             for i, df_part in enumerate(repaired_data):
-                df_part[duplication_id] = f"dash_{i+1}"
+                df_part[duplication_id] = f"dash_{i + 1}"
 
             repaired_df = pd.concat(repaired_data, ignore_index=True)
 
@@ -640,7 +689,7 @@ def duplicated_by_dash(
 
 
 def coma_duplicator(data: pd.DataFrame, numer_var: str) -> pd.DataFrame:
-    """Detection and replication based on coma pattern.
+    """Detection and replication based on comma pattern.
 
     Parameters
     ----------
@@ -656,8 +705,8 @@ def coma_duplicator(data: pd.DataFrame, numer_var: str) -> pd.DataFrame:
 
     Details
     -------
-    Function detect pattern of coma in var_number. It creates new sequence based
-    on splitting symbols in var_number by coma.
+    Function detects a comma-separated pattern in the number column and creates
+    a sequence by splitting on comma.
     """
     numer_val = str(data[numer_var].iloc[0])
 
@@ -679,7 +728,7 @@ def coma_duplicator(data: pd.DataFrame, numer_var: str) -> pd.DataFrame:
 def duplicated_by_comma(
     data: pd.DataFrame, numer_var: str, duplication_id: str, log_file: bool = False
 ) -> pd.DataFrame:
-    """Replicate record based on coma pattern in numer_var.
+    """Replicate record based on comma pattern in numer_var.
 
     Parameters
     ----------
@@ -699,8 +748,7 @@ def duplicated_by_comma(
 
     Details
     -------
-    Function detect records, which should be call with coma_duplicator
-    function by safely map.
+    Detects records which should be processed with comma-based replication.
     """
     df = data.copy()
 
@@ -726,7 +774,7 @@ def duplicated_by_comma(
         if repaired_data:
             # Add duplication_id to repaired data
             for i, df_part in enumerate(repaired_data):
-                df_part[duplication_id] = f"coma_{i+1}"
+                df_part[duplication_id] = f"coma_{i + 1}"
 
             data_to_modify = pd.concat(repaired_data, ignore_index=True)
 
@@ -837,7 +885,7 @@ def duplicated_by_and(
         if repaired_data:
             # Add duplication_id to repaired data
             for i, df_part in enumerate(repaired_data):
-                df_part[duplication_id] = f"and_{i+1}"
+                df_part[duplication_id] = f"and_{i + 1}"
 
             data_to_modify = pd.concat(repaired_data, ignore_index=True)
 
@@ -952,26 +1000,15 @@ class AddressCleaner:
     ----------
     data : pd.DataFrame
         Input DataFrame containing address information to be cleaned.
-    street_var : str
-        Column name containing street names.
-    numer_var : str
-        Column name containing address numbers.
-    lokal_var : str
-        Column name containing apartment/flat numbers.
-    deklaracja : str
-        Column name containing declaration types.
+    bdot_params : BdotParams
+        Parameters related to BDOT data.
+    ceeb_params : CeebParams
+        Parameters related to CEEB data.
     flags_list : Dict[str, List[str]]
-        Dictionary containing lists of known valid patterns for different address components.
+        Dictionary containing lists of known valid patterns for different address
+        components.
     duplication_id : str, optional
         Column name for duplication identifier. Default is "duplication_id".
-    living_indicator : Iterable[str], optional
-        Values indicating living/residential buildings. Default is empty tuple.
-    BorA : str, optional
-        Column name for building type indicator. Default is empty string.
-    var_div2 : str, optional
-        Column name for second variable to divide. Default is empty string.
-    var_div1 : str, optional
-        Column name for first variable to divide. Default is empty string.
     log_file : bool, optional
         Whether to print detailed logging information. Default is False.
 
@@ -1001,39 +1038,28 @@ class AddressCleaner:
         First variable to divide column name.
     log_file : bool
         Logging flag.
-
-    Methods
-    -------
-    clean() -> pd.DataFrame
-        Execute the full address cleaning pipeline.
     """
 
     def __init__(
         self,
         data: pd.DataFrame,
-        street_var: str,
-        numer_var: str,
-        lokal_var: str,
-        deklaracja: str,
+        bdot_params: BdotParams,
+        ceeb_params: CeebParams,
         flags_list: Dict[str, List[str]],
         duplication_id: str = "duplication_id",
-        living_indicator: Iterable[str] = (),
-        BorA: str = "",
-        var_div2: str = "",
-        var_div1: str = "",
         log_file: bool = False,
     ):
         self.df = data.copy()
-        self.street_var = street_var
-        self.numer_var = numer_var
-        self.lokal_var = lokal_var
-        self.deklaracja = deklaracja
+        self.street_var = bdot_params.bdot_street_col
+        self.numer_var = bdot_params.bdot_number_col
+        self.lokal_var = ceeb_params.ceeb_lokal_col
+        self.deklaracja = ceeb_params.ceeb_declare_col
         self.flags_list = flags_list
         self.duplication_id = duplication_id
-        self.living_indicator = living_indicator
-        self.BorA = BorA
-        self.var_div2 = var_div2
-        self.var_div1 = var_div1
+        self.living_indicator = ceeb_params.ceeb_living
+        self.BorA = ceeb_params.ceeb_declare_col
+        self.var_div2 = ceeb_params.ceeb_nmb_col
+        self.var_div1 = ceeb_params.ceeb_eksp_col
         self.log_file = log_file
 
     def clean(self) -> pd.DataFrame:
@@ -1076,20 +1102,22 @@ class AddressCleaner:
         df = oficyna_remover(df, self.numer_var, self.deklaracja)
         df = dzialka_remover(df, self.numer_var, log_file=self.log_file)
         df = paranthesis_remover(df, self.numer_var)
-        df = with_number(df, self.numer_var, log_file=self.log_file)
+        df = filter_records_with_number(df, self.numer_var, log_file=self.log_file)
         df = duplicated_by_and(
             df,
             self.numer_var,
             self.duplication_id,
             log_file=self.log_file,
         )
-        df = remove_add_info(df, self.numer_var)
-        df = records_too_many_letter(df, self.numer_var, log_file=self.log_file)
+        df = remove_redundant_info(df, self.numer_var)
+        df = remove_records_with_excessive_letters(
+            df, self.numer_var, log_file=self.log_file
+        )
         if self.numer_var in df.columns:
-            df[self.numer_var] = (
-                df[self.numer_var].astype(str).str.replace(" ", "", regex=False)
+            df[self.numer_var] = df[self.numer_var].str.replace(
+                PAT_STRIP_ALL_SPACES, "", regex=False
             )
-        df = slasher_case(
+        df = normalize_slash_pattern(
             df,
             self.numer_var,
             self.lokal_var,
@@ -1097,10 +1125,8 @@ class AddressCleaner:
             log_file=self.log_file,
         )
         if self.numer_var in df.columns:
-            df[self.numer_var] = (
-                df[self.numer_var]
-                .astype(str)
-                .str.replace(r" |_|--|'|^-$|^,|\s", "", regex=True)
+            df[self.numer_var] = df[self.numer_var].str.replace(
+                PAT_PUNCT_TO_REMOVE, "", regex=True
             )
         df = duplicated_by_comma(
             df,

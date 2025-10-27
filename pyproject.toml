@@ -16,22 +16,24 @@ classifiers = [
     "Programming Language :: Python :: 3.12"
 ]
 dependencies = [
-    "numpy~=1.26.4",
-    "pandas~=2.1.4",
-    "pydantic~=2.8.2",
-    "pydantic-settings~=2.4.0",
-    "requests~=2.32.3",
-    "sqlalchemy~=1.4.53",
-    "geoalchemy2~=0.15.2",
     "alembic~=1.13.2",
-    "psycopg2-binary~=2.9.9",
-    "sqlalchemy_json~=0.7.0",
     "apache-airflow==2.10.1",
-    "openpyxl==3.1.5",
+    "geoalchemy2~=0.15.2",
     "geopandas",
+    "h3~=4.3.0",
+    "numpy~=1.26.4",
+    "openpyxl==3.1.5",
     "owslib",
+    "pandas~=2.1.4",
+    "pillow",
+    "psycopg2-binary~=2.9.9",
+    "pydantic-settings~=2.4.0",
+    "pydantic~=2.8.2",
+    "requests~=2.32.3",
     "retrying",
-    "pillow"
+    "sqlalchemy_json~=0.7.0",
+    "sqlalchemy~=1.4.53",
+    "scipy~=1.16.0"
 ]
 
 [project.optional-dependencies]
@@ -95,3 +97,6 @@ max_line_length = 120
 max_line_length = 120
 [tool.pylama.linter.radon]
 no_assert = true
+
+[tool.flake8]
+max-line-length = 120

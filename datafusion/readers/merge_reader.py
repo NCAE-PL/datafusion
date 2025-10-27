@@ -5,12 +5,16 @@ import pandas as pd
 from sqlalchemy import inspect
 from sqlalchemy.engine import Engine
 
+from datafusion.ceeb_bdot_merger.bdot_modification_functions import (
+    BdotModificationPipeline,
+)
+
 # Helper modules used to reproduce r_to_py/main.py logic
 from datafusion.ceeb_bdot_merger.ceeb_cooking_function import CeebPipeline
 from datafusion.ceeb_bdot_merger.clean_address_functions import (
     AddressCleaner,
     address_flag_list,
-    remove_abb,
+    remove_street_abbreviations,
 )
 from datafusion.configs.merge_config import MergeConfig
 from datafusion.configs.report_config import ReportConfig
@@ -96,49 +100,44 @@ class MergeReader:
         bdot_street_col = bdot_params.bdot_street_col
         bdot_number_col = bdot_params.bdot_number_col
 
-        ceeb_living = ceeb_params.ceeb_living
-        ceeb_declare_col = ceeb_params.ceeb_declare_col
-        ceeb_eksp_col = ceeb_params.ceeb_eksp_col
-        ceeb_nmb_col = ceeb_params.ceeb_nmb_col
-        ceeb_lokal_col = ceeb_params.ceeb_lokal_col
-
         # CEEB pipeline (devices + classes merge and imputation)
-        pipeline = CeebPipeline(ceeb_params, bdot_params, expanded_logs)
-        ceeb_all = pipeline.run(ceeb_devices, ceeb_classes)
+        ceeb_pipeline = CeebPipeline(ceeb_params, bdot_params, expanded_logs)
+        ceeb_all = ceeb_pipeline.run(ceeb_devices, ceeb_classes)
 
         # Address cleaning
-        bdot = buildings_report.copy()
-        bdot = remove_abb(data=bdot, street_var=bdot_street_col)
-        ceeb_all = remove_abb(data=ceeb_all, street_var=bdot_street_col)
+        clean_buildings_report = remove_street_abbreviations(
+            data=buildings_report, street_column=bdot_street_col
+        )
         if "duplication_id" not in ceeb_all.columns:
             ceeb_all["duplication_id"] = pd.NA
             ceeb_all["duplication_id"] = ceeb_all["duplication_id"].astype("Int64")
         flags_list = address_flag_list(
-            data=bdot, street_name=bdot_street_col, numer_var=bdot_number_col
+            data=clean_buildings_report,
+            street_name=bdot_street_col,
+            house_number_column=bdot_number_col,
         )
 
         address_cleaner = AddressCleaner(
             data=ceeb_all,
-            street_var=bdot_street_col,
-            numer_var=bdot_number_col,
-            lokal_var=ceeb_lokal_col,
-            deklaracja=ceeb_declare_col,
+            bdot_params=bdot_params,
+            ceeb_params=ceeb_params,
             flags_list=flags_list,
             duplication_id="duplication_id",
-            living_indicator=ceeb_living,
-            BorA=ceeb_declare_col,
-            var_div2=ceeb_nmb_col,
-            var_div1=ceeb_eksp_col,
             log_file=expanded_logs,
         )
         clean_ceeb = address_cleaner.clean()
+        print(clean_ceeb.columns)
 
-        # TODO: BDOT modification
+        # BDOT modification
+        bdot_pipeline = BdotModificationPipeline(
+            config=self.config,
+        )
+        pyszny_bdot = bdot_pipeline.run(clean_buildings_report)
         # TODO: joining
         # TODO: divice dimension
 
         # Persist results
-        self._save_result_to_database(clean_ceeb, "merged_bdot_ceeb")
-        self._save_result_to_excel(clean_ceeb, "merged_bdot_ceeb.xlsx")
+        self._save_result_to_database(pyszny_bdot, "pyszny_bdot_v2")
+        # self._save_result_to_excel(pyszny_bdot, f"pyszny_bdot_{self.config.terc}.xlsx")
 
         _logger.info("MergeReader done.")
