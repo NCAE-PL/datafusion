@@ -51,6 +51,18 @@ CONNECTIVITY_THRESHOLD = 0.5
 # H3 ring size for neighbor analysis
 H3_NEIGHBOR_RING_SIZE = 1
 
+
+class ColumnNames:
+    """Column name constants used across BDOT/CEEB merging code."""
+
+    ULICA_MOD = "ulica_mod"
+    BDOT_KEY = "bdot_key"
+    TEMP_KEY = "temp_key"
+    ULICA_SIM = "ulica_sim"
+    MERGED_ID = "merged_id"
+    AL_PREFIX = "al."
+
+
 __all__ = [
     "EPSILON",
     "DEFAULT_COMPLEX_DISTANCE",
@@ -65,4 +77,5 @@ __all__ = [
     "POSITIVE_CLASSIFICATION_LABELS",
     "CONNECTIVITY_THRESHOLD",
     "H3_NEIGHBOR_RING_SIZE",
+    "ColumnNames",
 ]

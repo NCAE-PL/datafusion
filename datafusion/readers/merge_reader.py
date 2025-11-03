@@ -16,6 +16,7 @@ from datafusion.ceeb_bdot_merger.clean_address_functions import (
     address_flag_list,
     remove_street_abbreviations,
 )
+from datafusion.ceeb_bdot_merger.joining_functions import magic_join
 from datafusion.configs.merge_config import MergeConfig
 from datafusion.configs.report_config import ReportConfig
 from datafusion.database.db_settings import DBSettings
@@ -126,18 +127,32 @@ class MergeReader:
             log_file=expanded_logs,
         )
         clean_ceeb = address_cleaner.clean()
-        print(clean_ceeb.columns)
 
         # BDOT modification
         bdot_pipeline = BdotModificationPipeline(
             config=self.config,
         )
         pyszny_bdot = bdot_pipeline.run(clean_buildings_report)
-        # TODO: joining
+
+        """ Join CEEB data with BDOT """
+        merged_ceeb_bdot = magic_join(
+            building_data=pyszny_bdot,
+            ceeb_data=clean_ceeb,
+            address_key="bdot_key",
+            street_mod_var="ulica_mod",
+            number_var=bdot_number_col,
+            street_var=bdot_street_col,
+            similarity_method=self.config.string_method,
+            max_similarity_distance=self.config.string_max_distance,
+            similarity_threshold=self.config.string_param,
+        )
+
         # TODO: divice dimension
 
         # Persist results
-        self._save_result_to_database(pyszny_bdot, "pyszny_bdot_v2")
+        self._save_result_to_database(
+            merged_ceeb_bdot["merged_data"], "merged_ceeb_bdot_v3"
+        )
         # self._save_result_to_excel(pyszny_bdot, f"pyszny_bdot_{self.config.terc}.xlsx")
 
         _logger.info("MergeReader done.")
