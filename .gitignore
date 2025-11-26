@@ -131,3 +131,7 @@ docs/build
 *.mo
 .DS_Store
 .ruff_cache
+
+.kilocode
+.cursor
+CLAUDE.md

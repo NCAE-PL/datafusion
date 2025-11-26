@@ -7,6 +7,8 @@ from pydantic import BaseModel, model_validator
 class ReportConfig(BaseModel):
     terc: str
     output_path: Path | None = None
+    use_safe_mode: bool = False
+    fallback_on_validation_failure: bool = True
 
     @model_validator(mode="after")
     def validate_path(self) -> Self:

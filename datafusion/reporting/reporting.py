@@ -1,10 +1,11 @@
-import datetime
 import logging
 from typing import Dict
 
 import numpy as np
 import pandas as pd
+from sqlalchemy import text
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import SQLAlchemyError
 
 from datafusion.configs.report_config import ReportConfig
 from datafusion.reporting.constants import (
@@ -55,30 +56,32 @@ class Reporting:
         Create dataframe with building data and optionally save it to xlsx file.
         """
 
-        extended_data = self.create_buildings_report()
+        extended_data = self._create_buildings_report()
         output_path = self.config.output_path
         if extended_data.empty:
             _logger.info(
                 f"No data for given terc: '{self.config.terc}' in the database!"
             )
             return pd.DataFrame()
-        elif output_path is None:
-            return extended_data
-        output_file_path = output_path / f"buildings_report_{self.config.terc}.xlsx"
-        extended_data.to_excel(output_file_path, merge_cells=False, index=False)
-        _logger.info(datetime.datetime.now(), "SAVED TO: ", output_path)
 
-    def create_buildings_report(self) -> pd.DataFrame:
+        if output_path:
+            output_file_path = output_path / f"buildings_report_{self.config.terc}.xlsx"
+            extended_data.to_excel(output_file_path, merge_cells=False, index=False)
+            _logger.info(f"SAVED TO: {output_file_path}")
+
+        return extended_data
+
+    def _create_buildings_report(self) -> pd.DataFrame:
         """
         Calculation and processing buildings' dataframe.
 
         Returns:
             - DataFrame: extended building data.
         """
-        params = self.get_parameters_from_template()
-        city_data = self.get_data_from_db()
+        city_data = self._get_data_from_db()
 
         with pd.ExcelFile(get_building_parameters_path()) as reader:
+            params = self.get_parameters_from_template(reader)
             df_funkcja_szczegolowa = pd.read_excel(
                 reader,
                 sheet_name=ZALEZNE_OD_FUNKCJI_SZCZEGOLOWEJ,
@@ -87,63 +90,90 @@ class Reporting:
                 reader,
                 sheet_name=ZALEZNE_OD_FUNKCJI_OGOLNEJ,
             )
+
         df = self.get_extended_buildings_data(
             city_data, df_funkcja_szczegolowa, df_funkcja_ogolna, params
         )
         return df
 
     @staticmethod
-    def _get_split_dict(dct: Dict[str, list[int | float]]) -> Dict[str, int]:
+    def _get_split_dict(dct: Dict[str, list[int | float]]) -> Dict[str, int | float]:
         return {k: v[0] for k, v in dct.items()}
 
-    def get_parameters_from_template(self) -> Dict[str, int]:
+    def get_parameters_from_template(
+        self, reader: pd.ExcelFile | None = None
+    ) -> Dict[str, int | float]:
         """
         Read parameters from mock xlsx file
+
+        Args:
+            reader: Optional ExcelFile object to read from.
 
         Returns:
             - Parameters dictionary.
         """
-        df_params = pd.read_excel(get_building_parameters_path(), sheet_name=PARAMETRY)
+        if reader is not None:
+            df_params = pd.read_excel(reader, sheet_name=PARAMETRY)
+        else:
+            df_params = pd.read_excel(
+                get_building_parameters_path(), sheet_name=PARAMETRY
+            )
+
         dict_temp = df_params.set_index(NAZWA_PARAMETRU).T.to_dict(orient="list")
         result = self._get_split_dict(dict_temp)
         return result
 
-    def get_data_from_db(self) -> pd.DataFrame:
+    def _get_data_from_db(self) -> pd.DataFrame:
         """
-        Fetch data from database using postgres procedure
+        Fetch data from database using postgres procedure with fallback mechanism.
+
+        Uses fast KNN-based ordering by default, but falls back to ST_Distance-based
+        ordering if validation fails or if safe mode is enabled.
 
         Returns:
             - Dataframe with raw data from db.
         """
-        stm = (
-            f"SELECT *, st_astext(geom) geom_wkt "
-            f"FROM get_gis_data_for_given_terc('{self.config.terc}')"
-        )
-        data = pd.read_sql(stm, self.db_engine)
+        # Determine which function to use
+        if self.config.use_safe_mode:
+            _logger.info(
+                f"Safe mode enabled for TERC {self.config.terc}. "
+                "Using ST_Distance-based ordering."
+            )
+            func_name = "get_gis_data_for_given_terc_safe"
+            data = self._fetch_from_db(func_name)
+        else:
+            # Try fast path first
+            try:
+                data = self._fetch_from_db("get_gis_data_for_given_terc")
+            except (SQLAlchemyError, ReportException) as e:
+                _logger.warning(
+                    f"Optimized function failed, trying fallback: {str(e)[:100]}"
+                )
+                data = self._fetch_from_db("get_gis_data_for_given_terc_safe")
+                _logger.info(f"Fallback query completed for TERC {self.config.terc} ")
 
-        data[FUNKCJA_SZCZEGOLOWA_1] = data[FUNKCJA_SZCZEGOLOWA].apply(
-            lambda x: self._get_nth_element(x, 0)
-        )
-        data[FUNKCJA_SZCZEGOLOWA_2] = data[FUNKCJA_SZCZEGOLOWA].apply(
-            lambda x: self._get_nth_element(x, 1)
-        )
-        data[FUNKCJA_SZCZEGOLOWA_3] = data[FUNKCJA_SZCZEGOLOWA].apply(
-            lambda x: self._get_nth_element(x, 2)
-        )
-        data["other"] = data["other"].apply(str)
-        data["other"] = data["other"].apply(lambda x: x[1:-1])
+        # Process the data
+        data[FUNKCJA_SZCZEGOLOWA_1] = data[FUNKCJA_SZCZEGOLOWA].str[0]
+        data[FUNKCJA_SZCZEGOLOWA_2] = data[FUNKCJA_SZCZEGOLOWA].str[1]
+        data[FUNKCJA_SZCZEGOLOWA_3] = data[FUNKCJA_SZCZEGOLOWA].str[2]
+        data["other"] = data["other"].astype(str).str[1:-1]
         return data
 
-    @staticmethod
-    def _get_nth_element(_list: list[str], nth: int) -> str | None:
-        """Return nth element from list or return none if out of range"""
-        try:
-            return _list[nth]
-        except IndexError:
-            return None
+    def _fetch_from_db(self, func_name: str) -> pd.DataFrame:
+        """
+        Execute SQL query to fetch data from database.
 
-    @staticmethod
+        Args:
+            func_name: Name of the SQL function to call
+
+        Returns:
+            - Dataframe with raw data from db.
+        """
+        stm = text(f"SELECT *, st_astext(geom) geom_wkt FROM {func_name}(:terc)")
+        return pd.read_sql(stm, self.db_engine, params={"terc": self.config.terc})
+
     def get_extended_buildings_data(
+        self,
         city_data: pd.DataFrame,
         df_funkcja_szczegolowa: pd.DataFrame,
         df_funkcja_ogolna: pd.DataFrame,

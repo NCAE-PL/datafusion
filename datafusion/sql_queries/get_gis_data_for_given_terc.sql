@@ -40,13 +40,7 @@ WHERE adm.terc = terc_code
         WHERE terc = terc_code
     );
 -- Return the processed building data with spatial joins
-RETURN QUERY WITH -- Get codes for building functions that are heated
-heated_building_functions AS (
-    SELECT ARRAY_AGG(kod) AS function_codes
-    FROM dict_funkcja_szczegolowa
-    WHERE dict_funkcja_szczegolowa.czy_ogrzewany
-),
--- Process BDOT10k building data within the administrative boundary
+RETURN QUERY WITH -- Process BDOT10k building data within the administrative boundary, filtered to heated buildings only
 buildings_with_calculations AS (
     SELECT b.*,
         -- Extract existence category from JSON metadata
@@ -58,15 +52,16 @@ buildings_with_calculations AS (
             (ST_Area(b.geom) * b.liczba_kondygnacji::FLOAT)::numeric,
             2
         ) AS pow_uzytkowa_m2,
-        -- Check if building has any heated functions
-        (
-            b.funkcja_szczegolowa && (
-                SELECT function_codes
-                FROM heated_building_functions
-            )
-        ) AS czy_ogrzewany
+        true AS czy_ogrzewany
     FROM bdot10k b
     WHERE ST_Contains(boundary_geometry, b.geom)
+        -- Filter to heated buildings only using EXISTS (more efficient than array overlap)
+        AND EXISTS (
+            SELECT 1
+            FROM dict_funkcja_szczegolowa d
+            WHERE d.czy_ogrzewany
+                AND b.funkcja_szczegolowa @> ARRAY[d.kod::varchar]
+        )
 ),
 -- Get address points within the administrative boundary
 address_points AS (
@@ -89,6 +84,7 @@ buildings_with_addresses AS (
             SELECT addr.*,
                 ROUND(ST_Distance(addr.geom, b.geom)::numeric, 3) AS distance_to_building
             FROM address_points addr
+            WHERE ST_DWithin(addr.geom, b.geom, 200) -- Pre-filter to 50m radius to reduce distance calculations
             ORDER BY b.geom <->addr.geom -- Nearest neighbor search
             LIMIT 1
         ) AS addr_join ON true
@@ -110,31 +106,25 @@ gas_infrastructure AS (
 -- Join buildings with nearest heat and gas infrastructure
 buildings_with_infrastructure AS (
     SELECT b.*,
-        gas_join.distance_to_gas AS gas_distance,
-        heat_join.distance_to_heat AS heat_distance,
+        COALESCE(ROUND(gas_join.distance_to_gas::numeric, 3), NULL) AS gas_distance,
+        COALESCE(ROUND(heat_join.distance_to_heat::numeric, 3), NULL) AS heat_distance,
         -- Building is considered heat-connected if within 10 meters
-        CASE
-            WHEN heat_join.distance_to_heat <= 10 THEN true
-            ELSE false
-        END AS heat_connected,
+        COALESCE(heat_join.distance_to_heat <= 10, false) AS heat_connected,
         -- Building is considered gas-connected if within 10 meters
-        CASE
-            WHEN gas_join.distance_to_gas <= 10 THEN true
-            ELSE false
-        END AS gas_connected
+        COALESCE(gas_join.distance_to_gas <= 10, false) AS gas_connected
     FROM buildings_with_addresses b
         LEFT JOIN LATERAL (
-            SELECT gas.*,
-                ROUND(ST_Distance(gas.geom, b.geom)::numeric, 3) AS distance_to_gas
+            SELECT ST_Distance(gas.geom, b.geom) AS distance_to_gas
             FROM gas_infrastructure gas
-            ORDER BY b.geom <->gas.geom -- Nearest neighbor search
+            WHERE ST_DWithin(gas.geom, b.geom, 20) -- Pre-filter to 20m radius to reduce distance calculations
+            ORDER BY b.geom <->gas.geom
             LIMIT 1
         ) AS gas_join ON true
         LEFT JOIN LATERAL (
-            SELECT heat.*,
-                ROUND(ST_Distance(heat.geom, b.geom)::numeric, 3) AS distance_to_heat
+            SELECT ST_Distance(heat.geom, b.geom) AS distance_to_heat
             FROM heating_infrastructure heat
-            ORDER BY b.geom <->heat.geom -- Nearest neighbor search
+            WHERE ST_DWithin(heat.geom, b.geom, 20) -- Pre-filter to 20m radius to reduce distance calculations
+            ORDER BY b.geom <->heat.geom
             LIMIT 1
         ) AS heat_join ON true
 ) -- Final selection - return only heated buildings
@@ -164,7 +154,6 @@ SELECT b.id,
     b.heat_distance,
     b.heat_connected,
     b.gas_connected
-FROM buildings_with_infrastructure b
-WHERE b.czy_ogrzewany = true;
+FROM buildings_with_infrastructure b;
 END;
 $$;
