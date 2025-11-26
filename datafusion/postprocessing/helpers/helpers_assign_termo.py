@@ -1,0 +1,411 @@
+import pandas as pd
+import numpy as np
+from typing import Dict, Tuple, List, Sequence
+
+import logging
+
+logger = logging.getLogger(__name__)
+
+from datafusion.postprocessing.helpers.helpers_global import _require_columns
+
+# ---------------------------
+# Helpers
+# ---------------------------
+
+
+def trim_whitespace(
+    dataframe: pd.DataFrame, columns: List[str] | None = None
+) -> pd.DataFrame:
+    """
+    Trim surrounding whitespace in selected text columns, converting empty
+    results to NA and normalizing non-breaking spaces.
+
+    Args:
+        dataframe : Input data.
+        columns : Columns to clean; if None, all text columns are used.
+
+    Returns:
+        Copy of the data with cleaned text columns.
+    """
+    output = dataframe.copy()
+
+    def is_text_column(series: pd.Series) -> bool:
+        return pd.api.types.is_string_dtype(series) or series.dtype == "object"
+
+    if columns is None:
+        columns = [
+            column for column in output.columns if is_text_column(output[column])
+        ]
+    else:
+        columns = [
+            column
+            for column in columns
+            if column in output.columns and is_text_column(output[column])
+        ]
+
+    for column in columns:
+        series = output[column].astype("string")
+        series = series.str.replace("\u00A0", " ", regex=False).str.strip()
+        series = series.where(series.ne(""), pd.NA)
+        output[column] = series
+
+    return output
+
+
+def ensure_all_blank_ids_done(
+    blank_inventory: pd.DataFrame,
+    inventory: pd.DataFrame,
+    *,
+    max_show: int = 50,
+) -> None:
+    """
+    Verify that all IDs listed in the blank inventory appear in the completed
+    inventory. Raises an error if any IDs are missing.
+
+    Args:
+        blank_inventory : Source list of required IDs.
+        inventory : Completed inventory expected to contain all IDs.
+        max_show : Maximum number of missing IDs to display in the error.
+
+    Returns:
+        None
+    """
+    if blank_inventory.empty:
+        logger.warning(
+            "Blank inventory DataFrame is empty in ensure_all_blank_ids_done – skipping completeness check."
+        )
+        return
+
+    if "id" not in blank_inventory.columns:
+        logger.warning(
+            "Blank inventory has no 'id' column — skipping completeness check."
+        )
+        return
+
+    if "id" in inventory.columns:
+        completed_ids = set(inventory["id"].dropna().astype(str))
+    elif "merged_id" in inventory.columns:
+        completed_ids = set(inventory["merged_id"].dropna().astype(str))
+    else:
+        raise ValueError("Finished inventory lacks 'id' or 'merged_id' column.")
+
+    blank_ids = blank_inventory["id"].dropna().astype(str).tolist()
+    missing_ids = [
+        identifier for identifier in blank_ids if identifier not in completed_ids
+    ]
+
+    if missing_ids:
+        count_missing = len(missing_ids)
+        head = ", ".join(missing_ids[:max_show])
+        tail_note = (
+            f" (and {count_missing - max_show} more)"
+            if count_missing > max_show
+            else ""
+        )
+        raise RuntimeError(
+            "Some buildings from the blank inventory are missing in the finished "
+            f"inventory! Missing count={count_missing}. Example IDs: {head}{tail_note}"
+        )
+
+
+def distinct_keep_first(dataframe: pd.DataFrame, key_column: str) -> pd.DataFrame:
+    _require_columns(dataframe, [key_column], context="distinct_keep_first")
+    return dataframe[~dataframe[key_column].duplicated(keep="first")].copy()
+
+
+def left_join_sample_features(
+    inventory: pd.DataFrame,
+    random_sample: pd.DataFrame,
+    distinct_variables: List[str],
+) -> pd.DataFrame:
+    """
+    Left-join selected distinct variables from a sampled dataset onto the
+    inventory using the 'merged_id' key.
+
+    Args:
+        inventory : Full inventory to enrich.
+        random_sample : Dataset containing sampled units.
+        distinct_variables : Variables to bring from the sample.
+
+    Returns:
+        Inventory with joined sample-derived variables.
+    """
+    if inventory.empty:
+        logger.warning("left_join_sample_features: inventory is empty.")
+        return inventory.copy()
+    if random_sample.empty:
+        logger.warning("left_join_sample_features: random_sample is empty.")
+        return inventory.copy()
+
+    _require_columns(
+        random_sample, ["merged_id"], context="left_join_sample_features(random_sample)"
+    )
+
+    columns_to_use = ["merged_id"] + [
+        variable for variable in distinct_variables if variable in random_sample.columns
+    ]
+    if len(columns_to_use) == 1:
+        logger.warning(
+            "left_join_sample_features: none of distinct_variables present in random_sample."
+        )
+    sample_to_join = random_sample.loc[:, columns_to_use].copy()
+    sample_to_join = distinct_keep_first(sample_to_join, "merged_id")
+
+    inventory_copy = inventory.copy()
+    if "id" in inventory_copy.columns and "merged_id" not in inventory_copy.columns:
+        inventory_copy = inventory_copy.rename(columns={"id": "merged_id"})
+    if "merged_id" not in inventory_copy.columns:
+        raise ValueError("Inventory dataframe must contain 'merged_id' after rename.")
+
+    output = inventory_copy.merge(sample_to_join, on="merged_id", how="left")
+    return output
+
+
+def join_evaluation_and_scores(
+    inventory: pd.DataFrame,
+    thermal_evaluation: pd.DataFrame,
+    roof_scoring_table: pd.DataFrame,
+    age_scoring_table: pd.DataFrame,
+) -> pd.DataFrame:
+    """
+    Join inventory with thermal_evaluation by
+    ('Ocieplenie_ścian','Okna','Rodzaj_budynku').
+
+    Args :
+        inventory : DataFrame with inventory.
+        thermal_evaloution : DatFrame with thermal evaluation.
+
+    Returns:
+        DataFrame, merged inventory and thermal evalution.
+    """
+    required_inventory_columns = [
+        "Rodzaj_budynku",
+        "Ocieplenie_ścian",
+        "Okna",
+    ]
+    _require_columns(
+        inventory,
+        required_inventory_columns,
+        context="join_evaluation_and_scores(inventory)",
+    )
+
+    _require_columns(
+        thermal_evaluation,
+        ["Ocieplenie_ścian", "Okna", "Rodzaj_budynku"],
+        context="join_evaluation_and_scores(thermal_evaluation)",
+    )
+
+    output = inventory.merge(
+        thermal_evaluation,
+        on=["Ocieplenie_ścian", "Okna", "Rodzaj_budynku"],
+        how="left",
+    )
+    return output
+
+
+def apply_termo_scoring(
+    inventory: pd.DataFrame,
+    thermal_evaluation: pd.DataFrame,
+    roof_scoring_table: pd.DataFrame,
+    age_scoring_table: pd.DataFrame,
+    *,
+    building_type_column: str = "Rodzaj_budynku",
+    roof_column: str = "Dach",
+    age_column: str = "Wiek_budynku_p_modern",
+    promotion_column: str = "Awans",
+    score_column: str = "Punktacja_termo",
+) -> pd.DataFrame:
+    """
+    Compute add_points from 'Scoring*' columns and final_points based on Awans.
+    Map final_points (1..6) to classes F..A.
+
+    Args :
+        inventory : DataFrame with inventory.
+        roof_scoring_table : table with roof scoring.
+        age_scoring_table : table with age scoring.
+        building_type_column : name of buliding type column.
+        roof_column : name of type of roof column.
+        age_column :  name of age column.
+        promotion_column : name of promotion column.
+        score_column : name of score column.
+
+    Returns:
+        DataFrame with termo score.
+    """
+    dataframe = inventory.copy()
+
+    _require_columns(
+        dataframe,
+        [promotion_column, building_type_column, roof_column, age_column],
+        context="apply_termo_scoring(inventory)",
+    )
+
+    if score_column not in dataframe.columns:
+        raise KeyError(
+            f"Missing column '{score_column}' required for scoring in inventory."
+        )
+
+    dataframe[promotion_column] = dataframe[promotion_column].astype(object)
+
+    left = dataframe[[building_type_column, roof_column, age_column]].copy()
+
+    if not roof_scoring_table.empty:
+        roof_scoring_temp = roof_scoring_table.copy()
+        first_column = roof_scoring_temp.columns[0]
+        if first_column != roof_column:
+            roof_scoring_temp = roof_scoring_temp.rename(
+                columns={first_column: roof_column}
+            )
+        left = left.merge(
+            roof_scoring_temp,
+            on=[building_type_column, roof_column],
+            how="left",
+            suffixes=("", "_roof"),
+        )
+
+    if not age_scoring_table.empty:
+        age_scoring_temp = age_scoring_table.copy()
+        first_column = age_scoring_temp.columns[0]
+        if first_column != age_column:
+            age_scoring_temp = age_scoring_temp.rename(
+                columns={first_column: age_column}
+            )
+        left = left.merge(
+            age_scoring_temp,
+            on=[building_type_column, age_column],
+            how="left",
+            suffixes=("", "_age"),
+        )
+
+    scoring_columns = [
+        column for column in left.columns if str(column).startswith("Scoring")
+    ]
+    if scoring_columns:
+        dataframe["add_points"] = left[scoring_columns].sum(axis=1, skipna=False)
+    else:
+        dataframe["add_points"] = pd.NA
+
+    score_numeric = pd.to_numeric(dataframe.get(score_column), errors="coerce")
+
+    dataframe["final_points"] = np.where(
+        dataframe[promotion_column] == "nie",
+        score_numeric,
+        np.floor(score_numeric + dataframe["add_points"]),
+    )
+
+    final_points_integer = pd.to_numeric(
+        dataframe["final_points"], errors="coerce"
+    ).astype("Int64")
+    mapping = {1: "F", 2: "E", 3: "D", 4: "C", 5: "B", 6: "A"}
+    dataframe["Klasa_termo"] = final_points_integer.map(mapping)
+
+    return dataframe
+
+
+def post_adjustments_and_join_demand(
+    inventory: pd.DataFrame,
+    demand: pd.DataFrame,
+) -> pd.DataFrame:
+    """
+    Adjust Klasa_termo for newer buildings and join the demand table.
+    Map 'skos' -> 'jednorodzinny' in Rodzaj_budynku.
+    """
+    if (
+        "Wiek_budynku_p_modern" in inventory.columns
+        and "Klasa_termo" in inventory.columns
+    ):
+        mask_new_2010 = (
+            inventory["Wiek_budynku_p_modern"] == "Nowy po 2010r"
+        ) & inventory["Klasa_termo"].isin(list("FED"))
+        inventory.loc[mask_new_2010, "Klasa_termo"] = "C"
+
+        mask_1990 = (inventory["Wiek_budynku_p_modern"] == "po 1990r.") & (
+            inventory["Klasa_termo"] == "F"
+        )
+        inventory.loc[mask_1990, "Klasa_termo"] = "E"
+
+    if "Rodzaj_budynku" in inventory.columns:
+        inventory.loc[inventory["Rodzaj_budynku"] == "skos", "Rodzaj_budynku"] = (
+            "jednorodzinny"
+        )
+
+    required_columns = ["Rodzaj_budynku", "Klasa_termo"]
+    if not set(required_columns).issubset(inventory.columns):
+        logger.warning(
+            "Cannot join demand (missing columns in inventory: %s).",
+            [column for column in required_columns if column not in inventory.columns],
+        )
+        return inventory
+
+    if demand.empty:
+        logger.warning("Demand DataFrame is empty – skip join.")
+        return inventory
+
+    if not set(required_columns).issubset(demand.columns):
+        logger.warning(
+            "Cannot join demand (missing columns in demand: %s).",
+            [column for column in required_columns if column not in demand.columns],
+        )
+        return inventory
+
+    inventory = inventory.merge(demand, on=required_columns, how="left")
+    return inventory
+
+
+def attach_termo_flags(inventory: pd.DataFrame) -> pd.DataFrame:
+    """klima = 'tak' if 'klim' in Uwagi (case-insensitive), otherwise 'nie'."""
+    if "Uwagi" in inventory.columns:
+        notes_series = inventory["Uwagi"].astype(str)
+        has_air_conditioning = (
+            notes_series.str.contains("klim", case=False, na=False)
+            & inventory["Uwagi"].notna()
+        )
+        inventory["klima"] = np.where(has_air_conditioning, "tak", "nie")
+    else:
+        inventory["klima"] = "nie"
+    return inventory
+
+
+def log_termo_summary(inventory: pd.DataFrame) -> None:
+    """Count(Rodzaj_budynku, Klasa_termo) after mapping AB/EF."""
+    needed_columns = {"Rodzaj_budynku", "Klasa_termo"}
+    if not needed_columns.issubset(inventory.columns):
+        logger.warning("Cannot logger termo summary — missing columns.")
+        return
+    temporary = inventory.copy()
+    temporary["Klasa_termo"] = np.where(
+        temporary["Klasa_termo"].isin(["E", "F"]),
+        "EF",
+        np.where(
+            temporary["Klasa_termo"].isin(["A", "B"]),
+            "AB",
+            temporary["Klasa_termo"],
+        ),
+    )
+    table = temporary.value_counts(["Rodzaj_budynku", "Klasa_termo"]).reset_index(
+        name="n"
+    )
+    logger.info(
+        "Thermal class summary (bucketed AB/EF):\n%s",
+        table.to_string(index=False),
+    )
+
+
+def log_missing_patterns(inventory: pd.DataFrame) -> None:
+    """
+    Log the number of rows with 0/1/2/3/4 missing values across the following columns:
+    'Dach', 'Ocieplenie_ścian', 'Wiek_budynku_p_modern', 'Okna'.
+    """
+    columns = ["Dach", "Ocieplenie_ścian", "Wiek_budynku_p_modern", "Okna"]
+    present = [column for column in columns if column in inventory.columns]
+    if not present:
+        logger.warning("Missingness logger skipped — none of %s present.", columns)
+        return
+
+    missing_matrix = inventory[present].isna()
+    missing_counts_per_row = missing_matrix.sum(axis=1)
+    counts = missing_counts_per_row.value_counts().sort_index()
+    text = "\n".join(
+        f"missing {i}: {int(counts.get(i, 0))}" for i in range(0, len(present) + 1)
+    )
+    logger.info("Missingness (Dach/Ocieplenie/Wiek/Okna):\n%s", text)

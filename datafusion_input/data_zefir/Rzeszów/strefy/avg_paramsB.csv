@@ -1,0 +1,19 @@
+Rodzaj_budynku,centralne,avg_param
+biuro,boiler_new,175.57
+biuro,boiler_old,198.03057241762403
+biuro,Kocioł gazowy,124.03598905604117
+biuro,Miejska sieć ciepłownicza,144.2784939614878
+biuro,Ogrzewanie elektryczne,111.03969558717186
+biuro,Pompa ciepła,87.77610455432993
+handlowy,boiler_new,142.1431101511879
+handlowy,boiler_old,145.4493344200365
+handlowy,Kocioł gazowy,144.90801963650978
+handlowy,Miejska sieć ciepłownicza,115.59248705511634
+handlowy,Ogrzewanie elektryczne,146.37419584324357
+handlowy,Pompa ciepła,222.19999999999996
+inny,boiler_new,95.31015008463417
+inny,boiler_old,149.41184431413072
+inny,Kocioł gazowy,116.65878548819964
+inny,Miejska sieć ciepłownicza,130.21382414673408
+inny,Ogrzewanie elektryczne,160.25259493670887
+inny,Pompa ciepła,131.27524343647124

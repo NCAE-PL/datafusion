@@ -35,7 +35,8 @@ AIRFLOW__WEBSERVER__SHOW_TRIGGER_FORM_IF_NO_PARAMS=true
 AIRFLOW__CORE__LOAD_EXAMPLES=false
 DATAFUSION_HOME=
 LOCAL_INPUT_DIR=
-DATAFUSION_INPUT_DIR=
+DATAFUSION_INPUT_DIR=/home/bgus/Work/DataFusion_moje/datafusion/datafusion_input
+MIASTO=Rzeszów
 EOL
 echo "Environment variables have been written to $ENV_FILE"
 
@@ -57,5 +58,6 @@ source $VENV_ACTIVATE && pvgis -c config.yml
 source $VENV_ACTIVATE && pvgis_merger -c config.yml
 source $VENV_ACTIVATE && report -c config.yml
 source $VENV_ACTIVATE && merge -c config.yml
+source $VENV_ACTIVATE && postprocessing -c datafusion/postprocessing/config_postprocessing.yml
 
 echo "Report and merged data files saved to output folder"
