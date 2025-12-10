@@ -16,6 +16,7 @@ from datafusion.ceeb_bdot_merger.clean_address_functions import (
     address_flag_list,
     remove_street_abbreviations,
 )
+from datafusion.ceeb_bdot_merger.heat_source_analyzer import HeatSourceAnalyzer
 from datafusion.ceeb_bdot_merger.joining_functions import magic_join
 from datafusion.configs.merge_config import MergeConfig
 from datafusion.configs.report_config import ReportConfig
@@ -133,6 +134,7 @@ class MergeReader:
             config=self.config,
         )
         pyszny_bdot = bdot_pipeline.run(clean_buildings_report)
+        self._save_result_to_database(pyszny_bdot, "pyszny_bdot")
 
         """ Join CEEB data with BDOT """
         merged_ceeb_bdot = magic_join(
@@ -147,12 +149,12 @@ class MergeReader:
             similarity_threshold=self.config.string_param,
         )
 
-        # TODO: divice dimension
+        # Heat source analysis
+        heat_analyzer = HeatSourceAnalyzer(self.config.heat_source_analysis_params)
+        heat_source_result = heat_analyzer.run(merged_ceeb_bdot["merged_data"])
 
         # Persist results
-        self._save_result_to_database(
-            merged_ceeb_bdot["merged_data"], "merged_ceeb_bdot_v3"
-        )
+        self._save_result_to_database(heat_source_result, "heat_source_result")
         # self._save_result_to_excel(pyszny_bdot, f"pyszny_bdot_{self.config.terc}.xlsx")
 
         _logger.info("MergeReader done.")

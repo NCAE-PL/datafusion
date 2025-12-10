@@ -1,7 +1,26 @@
 from pathlib import Path
-from typing import List, Self
+from typing import Dict, List, Self
 
 from pydantic import BaseModel, Field, model_validator
+
+from datafusion.ceeb_bdot_merger.heat_source_defaults import (
+    DEFAULT_AVG_APARTMENT_AREA,
+    DEFAULT_BOILER_NEW,
+    DEFAULT_BOILER_OLD,
+    DEFAULT_CENTRAL_HIERARCHY,
+    DEFAULT_CWU_HIERARCHY,
+    DEFAULT_FINAL_MAPPING,
+    DEFAULT_GUS_MULTIPLICATOR,
+    DEFAULT_MAX_WEIGHT,
+    DEFAULT_MIN_APARTMENT_COUNT,
+    DEFAULT_MIN_SOURCE_PROPORTION,
+    DEFAULT_MULTIFAMILY_BUILDING_TYPE,
+    DEFAULT_SINGLE_FAMILY_MAX_HEAT_SOURCES,
+    DEFAULT_SOLID_FUEL_AUTO,
+    DEFAULT_SOLID_FUEL_MANUAL,
+    DEFAULT_SOURCE_TRANSLATION,
+    DEFAULT_TRASH_THRESHOLD,
+)
 
 
 class CeebParams(BaseModel):
@@ -69,6 +88,93 @@ class JoiningParams(BaseModel):
     nonliving_order: List[str] = Field(default_factory=list)
 
 
+class HeatSourceAnalysisParams(BaseModel):
+    """Represents the 'heat_source_analysis_params' section for heat analysis.
+
+    This configuration is passed to HeatSourceAnalyzer and mirrors its
+    available keyword parameters.
+    """
+
+    source_translation: Dict[str, str] = Field(
+        default_factory=lambda: DEFAULT_SOURCE_TRANSLATION.copy()
+    )
+    central_hierarchy: List[str] = Field(
+        default_factory=lambda: DEFAULT_CENTRAL_HIERARCHY.copy()
+    )
+    cwu_hierarchy: List[str] = Field(
+        default_factory=lambda: DEFAULT_CWU_HIERARCHY.copy()
+    )
+    final_mapping: Dict[str, str] = Field(
+        default_factory=lambda: DEFAULT_FINAL_MAPPING.copy()
+    )
+    avg_apartment_area: float = Field(
+        default=DEFAULT_AVG_APARTMENT_AREA,
+        gt=0,
+        description="Average apartment area in m2 used for apartment count estimation.",
+    )
+    gus_multiplicator: float = Field(
+        default=DEFAULT_GUS_MULTIPLICATOR,
+        gt=0,
+        description="GUS multiplicator for apartment count estimation.",
+    )
+    floor_area_ratio_column: str = Field(
+        default="wspolczynnik_powierzchni_uzytkowej_do_powierzchni_zabudowy",
+        description="Name of floor-area-ratio column used when estimating apartments.",
+    )
+    min_source_proportion: float = Field(
+        default=DEFAULT_MIN_SOURCE_PROPORTION,
+        ge=0,
+        le=1,
+        description=(
+            "Minimum proportion of a heat source in multi-family buildings; "
+            "sources below the threshold are discarded before renormalization."
+        ),
+    )
+    trash_threshold: float = Field(
+        default=DEFAULT_TRASH_THRESHOLD,
+        gt=0,
+        le=1,
+        description=(
+            "Threshold used when iteratively pruning low-weight heat source pairs."
+        ),
+    )
+    multifamily_building_type: str = Field(
+        default=DEFAULT_MULTIFAMILY_BUILDING_TYPE,
+        description="String identifier for multi-family buildings.",
+    )
+    single_family_max_heat_sources: int = Field(
+        default=DEFAULT_SINGLE_FAMILY_MAX_HEAT_SOURCES,
+        ge=1,
+        description="Maximum number of heat sources for single-family buildings.",
+    )
+    min_apartment_count: int = Field(
+        default=DEFAULT_MIN_APARTMENT_COUNT,
+        ge=1,
+        description="Minimum number of apartments per building.",
+    )
+    max_weight: float = Field(
+        default=DEFAULT_MAX_WEIGHT,
+        gt=0,
+        description="Maximum weight for heat source pairs.",
+    )
+    solid_fuel_auto: str = Field(
+        default=DEFAULT_SOLID_FUEL_AUTO,
+        description="Classification string for automatic solid fuel boilers.",
+    )
+    solid_fuel_manual: str = Field(
+        default=DEFAULT_SOLID_FUEL_MANUAL,
+        description="Classification string for manual solid fuel boilers.",
+    )
+    boiler_new: str = Field(
+        default=DEFAULT_BOILER_NEW,
+        description="Classification string for new boilers (Class 5/Ekoprojekt).",
+    )
+    boiler_old: str = Field(
+        default=DEFAULT_BOILER_OLD,
+        description="Classification string for old boilers (Class 4 or below).",
+    )
+
+
 class MergeConfig(BaseModel):
     """
     Configuration class for the final merge runner.
@@ -89,19 +195,18 @@ class MergeConfig(BaseModel):
     string_max_distance: float = 0.1
     string_param: float = 1.0
     complex_distance: float = 10.0
-    trash_threshold: float = 0.25
+    trash_threshold: float = DEFAULT_TRASH_THRESHOLD
     gini_in_topsis: bool = False
     gini_lorenz: bool = False
     gini_method: str = "trapz"
     classification_method: str = "topsis"
-    avg_flat: float = 68.3
-    gus_multiplicator: int = 1
-    heat_threshold: float = 0.5
-    heat_development: str = "h3"
 
     ceeb_params: CeebParams = Field(default_factory=CeebParams)
     bdot_params: BdotParams = Field(default_factory=BdotParams)
     joining_params: JoiningParams = Field(default_factory=JoiningParams)
+    heat_source_analysis_params: HeatSourceAnalysisParams = Field(
+        default_factory=HeatSourceAnalysisParams
+    )
 
     @model_validator(mode="after")
     def validate_model(self) -> Self:
@@ -135,9 +240,6 @@ class MergeConfig(BaseModel):
             errors.append(
                 "classification_method must be one of: average, volatility, distance, topsis"
             )
-        # heat_development allowed values
-        if self.heat_development not in {"h3", "none", "distance"}:
-            errors.append("heat_development must be one of: 'h3', 'none', 'distance'")
 
         # numeric bounds
         if not (self.complex_distance > 1):
