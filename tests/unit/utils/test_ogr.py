@@ -43,6 +43,7 @@ _EXPECTED_COLUMNS: list[str] = [
     "kodkst",
     "zabytek",
     "egib|bt_referencjadoobiektu|idiip|bt_identyfikator|lokalnyid",
+    "egib|bt_referencjadoobiektu|idiip|bt_identyfikator|prz_af18461e",
     "egib|bt_referencjadoobiektu|idiip|bt_identyfikator|przestrzenna",
     "x_informdodatkowa",
     "nazwa",
@@ -55,7 +56,7 @@ _EXPECTED_N_ROWS: int = 40009
 @pytest.fixture
 def ogr(mock_config: Config) -> OgrCaller:
     table_name = (
-        f"{mock_config.bdot.tmp_table_schema}." f"{mock_config.bdot.tmp_table_name}"
+        f"{mock_config.bdot.tmp_table_schema}.{mock_config.bdot.tmp_table_name}"
     )
     return OgrCaller(
         table_name=table_name,
@@ -70,7 +71,6 @@ def test_ogr_caller(
     ogr: OgrCaller,
     mock_database_settings: DBSettings,
 ) -> None:
-
     test_engine = get_test_engine(mock_database_settings)
     with TemporaryDirectory() as tmp_dir:
         content = BytesIO(bdot_reader.read(bdot_reader.config.url))

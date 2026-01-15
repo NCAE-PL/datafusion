@@ -11,16 +11,18 @@ class OgrCaller:
     def __init__(
         self,
         table_name: str,
-        layer_name: str,
+        layer_name: str | None = None,
         layer_type: str = "PROMOTE_TO_MULTI",
         replace: bool = True,
         fixed_axis_order: bool = False,
+        use_layer_name: bool = True,
     ) -> None:
         self.table_name = table_name
         self.layer_name = layer_name
         self.layer_type = layer_type
         self.replace = replace
         self.fixed_axis_order = fixed_axis_order
+        self.use_layer_name = use_layer_name
 
     def __call__(
         self, file: Path, db_settings: DBSettings, replace: bool = True
@@ -43,10 +45,13 @@ class OgrCaller:
             "-forceNullable",
             "-lco",
             "PRECISION=no",
-            self.layer_name,
             "-oo",
             "FORCE_SRS_DETECTION=YES",
         ]
+
+        # Only add layer name if explicitly requested and provided
+        if self.use_layer_name and self.layer_name:
+            cmd.append(self.layer_name)
         if self.layer_type:
             cmd += ["-nlt", self.layer_type]
         if self.replace:
