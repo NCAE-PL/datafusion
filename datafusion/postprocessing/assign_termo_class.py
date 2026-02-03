@@ -2,31 +2,32 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Dict, Tuple, List, Sequence
+from typing import List, Tuple
 
-import numpy as np
 import pandas as pd
+from sqlalchemy.engine import Engine
 
+from datafusion.postprocessing.helpers.helpers_assign_termo import (
+    apply_termo_scoring,
+    attach_termo_flags,
+    distinct_keep_first,
+    ensure_all_blank_ids_done,
+    join_evaluation_and_scores,
+    left_join_sample_features,
+    log_missing_patterns,
+    log_termo_summary,
+    normalize_colnames,
+    normalize_merged_id,
+    post_adjustments_and_join_demand,
+    trim_whitespace,
+)
 from datafusion.postprocessing.helpers.helpers_global import (
     _require_columns,
     load_config,
+    load_data_from_database,
+    save_data_to_database,
 )
-
 from datafusion.postprocessing.helpers.vim_knn import vim_knn_impute
-
-from datafusion.postprocessing.helpers.helpers_assign_termo import (
-    trim_whitespace,
-    ensure_all_blank_ids_done,
-    distinct_keep_first,
-    log_termo_summary,
-    left_join_sample_features,
-    join_evaluation_and_scores,
-    apply_termo_scoring,
-    post_adjustments_and_join_demand,
-    attach_termo_flags,
-    log_missing_patterns,
-)
-
 
 logger = logging.getLogger(__name__)
 
@@ -36,54 +37,43 @@ logger = logging.getLogger(__name__)
 # ---------------------------
 
 
-def read_inputs_assign(
-    base_directory: Path,
-) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame, Path, Path]:
+def read_inputs_assign(base_directory: Path, engine: Engine) -> Tuple[
+    pd.DataFrame,
+    pd.DataFrame,
+    pd.DataFrame,
+    pd.DataFrame,
+]:
     """
     Reads input needed in assign_termo part.
-    Reads:
-      - blank inventory:     base/sampling/inwentaryzacja.xlsx
-      - random sample:       base/sampling/wylosowane.xlsx
-      - demand:              base/nowe_zapotrzebowanie.xlsx
-      - inventory folder:    base/inwentaryzacja/*.xlsx (merged)
     Returns:
-      inventory_df, random_sample_df, demand_df, blank_inventory_df,
-      estimation_output_path, inventory_output_path
+      inventory_df, random_sample_df, demand_df, blank_inventory_df
     """
-    blank_inventory_path = (
-        base_directory / "sampling" / "inwentaryzacja.xlsx"
-    ).resolve()
-    random_sample_path = (base_directory / "sampling" / "wylosowane.xlsx").resolve()
+
     demand_path = (base_directory / "nowe_zapotrzebowanie.xlsx").resolve()
     inventory_directory = (base_directory / "inwentaryzacja").resolve()
 
-    if not blank_inventory_path.exists():
-        raise FileNotFoundError(
-            f"Blank inventory file not found: {blank_inventory_path}"
-        )
-    if not random_sample_path.exists():
-        raise FileNotFoundError(f"Sample file not found: {random_sample_path}")
     if not demand_path.exists():
         raise FileNotFoundError(f"Demand file not found: {demand_path}")
     if not inventory_directory.exists() or not inventory_directory.is_dir():
         raise FileNotFoundError(f"Inventory folder not found: {inventory_directory}")
 
     logger.info(
-        "Inputs: blank=%s, randomly selected=%s, demand=%s, inventory_folder=%s",
-        blank_inventory_path,
-        random_sample_path,
+        "Inputs: demand=%s, inventory_folder=%s",
         demand_path,
         inventory_directory,
     )
 
-    blank_inventory = pd.read_excel(blank_inventory_path, engine="openpyxl")
-    random_sample = pd.read_excel(random_sample_path, engine="openpyxl")
     demand = pd.read_excel(demand_path, engine="openpyxl")
 
+    blank_inventory = load_data_from_database(engine, "inwentaryzacja3")
+    random_sample = load_data_from_database(engine, "wylosowane3")
+
     if blank_inventory.empty:
-        raise ValueError(f"Blank inventory file is empty: {blank_inventory_path}")
+        raise ValueError(f"Inventory is empty")
+
     if random_sample.empty:
-        raise ValueError(f"Random sample file is empty: {random_sample_path}")
+        raise ValueError(f"Wylosowane is empty")
+
     if demand.empty:
         logger.warning("Demand file is empty: %s", demand_path)
 
@@ -151,23 +141,44 @@ def read_inputs_assign(
             f"Merged inventory is empty after cleaning in folder: {inventory_directory}"
         )
 
-    estimation_output_path = (
-        base_directory / "estimation" / "data_to_estimation.xlsx"
-    ).resolve()
-    inventory_output_path = (
-        base_directory / "estimation" / "termo_inwentaryzacja.xlsx"
-    ).resolve()
-    estimation_output_path.parent.mkdir(parents=True, exist_ok=True)
-    inventory_output_path.parent.mkdir(parents=True, exist_ok=True)
-
-    return (
-        inventory,
-        random_sample,
-        demand,
-        blank_inventory,
-        estimation_output_path,
-        inventory_output_path,
+    rs = set(random_sample["merged_id"].dropna().astype(str))
+    bi = (
+        set(blank_inventory["merged_id"].dropna().astype(str))
+        if "merged_id" in blank_inventory.columns
+        else set(blank_inventory["id"].dropna().astype(str))
     )
+    inv = (
+        set(inventory["id"].dropna().astype(str))
+        if "id" in inventory.columns
+        else set(inventory["merged_id"].dropna().astype(str))
+    )
+
+    logger.warning(
+        "Unique merged_id counts: blank_inventory=%d, random_sample=%d, inventory_folder=%d",
+        len(bi),
+        len(rs),
+        len(inv),
+    )
+    logger.warning("Overlap: random_sample ∩ blank_inventory = %d", len(rs & bi))
+    logger.warning("Overlap: random_sample ∩ inventory_folder = %d", len(rs & inv))
+    logger.warning(
+        "Done coverage (inventory_folder vs random_sample): %.2f%%",
+        100.0 * len(rs & inv) / max(1, len(rs)),
+    )
+
+    if "rodzaj_budynku" in random_sample.columns:
+        random_sample = random_sample.rename(
+            columns={"rodzaj_budynku": "Rodzaj_budynku"}
+        )
+
+    if "rodzaj_budynku" in inventory.columns:
+        inventory = inventory.rename(columns={"rodzaj_budynku": "Rodzaj_budynku"})
+
+    blank_inventory = normalize_colnames(blank_inventory)
+    random_sample = normalize_colnames(random_sample)
+    demand = normalize_colnames(demand)
+
+    return (inventory, random_sample, demand, blank_inventory)
 
 
 # ---------------------------
@@ -296,6 +307,7 @@ def load_evaluation_tables(
 
 def run_assign_termo_class(
     base_city_directory: Path,
+    engine: Engine,
     config_path: str | Path = "config_postprocessing.yaml",
 ) -> None:
     """
@@ -328,9 +340,7 @@ def run_assign_termo_class(
         random_sample,
         demand,
         blank_inventory,
-        estimation_output_path,
-        inventory_output_path,
-    ) = read_inputs_assign(base_city_directory)
+    ) = read_inputs_assign(base_city_directory, engine)
 
     ensure_all_blank_ids_done(blank_inventory, inventory)
 
@@ -414,10 +424,10 @@ def run_assign_termo_class(
         how="left",
     )
 
-    sample_for_estimation.to_excel(estimation_output_path, index=False)
-    inventory.to_excel(inventory_output_path, index=False)
-    logger.info("Saved estimation: %s", estimation_output_path)
-    logger.info("Saved termo_inwentaryzacja: %s", inventory_output_path)
+    save_data_to_database(engine, sample_for_estimation, "data_to_estimation")
+    save_data_to_database(engine, inventory, "termo_inwentaryzacja")
+    logger.info("Saved estimation to database")
+    logger.info("Saved termo_inwentaryzacja to database")
 
     log_termo_summary(inventory)
     log_missing_patterns(inventory)

@@ -1,67 +1,88 @@
-import pandas as pd
-import numpy as np
-from typing import Dict, Iterable, Tuple, Callable, Optional
-
 import logging
 from pathlib import Path
+from typing import Callable, Dict, Iterable, Optional, Tuple
+
 import matplotlib.pyplot as plt
-import yaml
+import numpy as np
+import pandas as pd
+from sqlalchemy.engine import Engine
 
 logger = logging.getLogger(__name__)
 
-from datafusion.postprocessing.helpers.helpers_global import _require_columns, load_config
+from datafusion.postprocessing.helpers.helpers_global import (
+    _require_columns,
+    load_config,
+    load_data_from_database,
+    save_data_to_database,
+)
 
 # ---------------------------
 # Inputs
 # ---------------------------
 
 
-def read_estimations_inputs(base: Path) -> tuple[dict[str, pd.DataFrame], dict[str, Path]]:
+def read_estimations_inputs(
+    engine: Engine,
+) -> tuple[dict[str, pd.DataFrame], dict[str, Path]]:
     """Reads inputs for estimations parts."""
-    base = Path(base).expanduser().resolve()
 
-    paths: dict[str, Path] = {
-        "operat": (base / "postprocessing" / "operat_losowania.xlsx").resolve(),
-        "estimation": (base / "estimation" / "data_to_estimation.xlsx").resolve(),
-        "global": (base / "global_values.csv").resolve(),
-        "save": (base / "strefy" / "proto_strefyA.xlsx").resolve(),
-        "log": (base / "strefy" / "log_estimation_A.txt").resolve(),
-        "plots_dir": (base / "strefy" / "plots_A").resolve(),
-    }
+    operat_dataframe = load_data_from_database(engine, "operat_losowania")
+    global_values_dataframe = load_data_from_database(engine, "find_global_values")
 
-    if not paths["operat"].exists():
-        raise FileNotFoundError(f"Missing operat file: {paths['operat']}")
-    if not paths["global"].exists():
-        raise FileNotFoundError(f"Missing global_values.csv file: {paths['global']}")
+    estimation_dataframe = load_data_from_database(engine, "data_to_estimation")
 
-    operat_dataframe = pd.read_excel(paths["operat"])
-    global_values_dataframe = pd.read_csv(paths["global"])
-
-    if paths["estimation"].exists():
-        estimation_dataframe = pd.read_excel(paths["estimation"])
-    else:
+    if estimation_dataframe.empty:
         logging.info(
-            "Optional estimation file not found: %s — creating empty DataFrame.",
-            paths["estimation"],
+            "Optional estimation file not found: %s — creating empty DataFrame."
         )
         estimation_dataframe = pd.DataFrame()
 
-    if operat_dataframe.empty:
-        raise ValueError("read_estimations_inputs: operat_losowania.xlsx is empty.")
-    if global_values_dataframe.empty:
-        raise ValueError("read_estimations_inputs: global_values.csv is empty.")
+    if not operat_dataframe.empty:
+        _normalize_bool_cols(
+            operat_dataframe, ["heat_connected", "gas_connected", "h3_connectivity"]
+        )
+
+    if not estimation_dataframe.empty:
+        _normalize_bool_cols(
+            estimation_dataframe, ["heat_connected", "gas_connected", "h3_connectivity"]
+        )
 
     data = {
         "operat": operat_dataframe,
         "estimation": estimation_dataframe,
         "global": global_values_dataframe,
     }
-    return data, paths
+    return data
 
 
 # ---------------------------
 # Helpers
 # ---------------------------
+
+
+def _normalize_bool_cols(df: pd.DataFrame, cols: Iterable[str]) -> None:
+    mapping = {
+        True: True,
+        False: False,
+        "PRAWDA": True,
+        "FAŁSZ": False,
+        "TAK": True,
+        "NIE": False,
+        "TRUE": True,
+        "FALSE": False,
+        "1": True,
+        "0": False,
+        1: True,
+        0: False,
+    }
+    for col in cols:
+        if col not in df.columns:
+            continue
+        s = df[col]
+        mask_str = s.map(lambda x: isinstance(x, str))
+        s2 = s.copy()
+        s2.loc[mask_str] = s2.loc[mask_str].str.strip().str.upper()
+        df[col] = s2.map(lambda x: mapping.get(x, pd.NA)).astype("boolean")
 
 
 def _ensure_directory(path: Path) -> None:
@@ -83,13 +104,26 @@ def _save_histogram(
     plt.savefig(output_path, dpi=160)
     plt.close()
 
+
 try:
     import h3
+    import pandas as pd
 
     def h3_get_parent(h3_index: str, resolution: int) -> str:
-        return h3.h3_to_parent(h3_index, resolution)
+        if (
+            h3_index is None
+            or (isinstance(h3_index, float) and np.isnan(h3_index))
+            or pd.isna(h3_index)
+        ):
+            return h3_index
 
-except Exception:  # h3 nie jest dostępne
+        fn = getattr(h3, "h3_to_parent", None) or getattr(h3, "cell_to_parent", None)
+        if fn is None:
+            raise AttributeError("h3: missing both h3_to_parent and cell_to_parent")
+
+        return fn(str(h3_index), int(resolution))
+
+except Exception:
 
     def h3_get_parent(h3_index: str, resolution: int) -> str:
         return h3_index
@@ -185,7 +219,7 @@ def survey_ratio_point(
 ) -> float:
     """
     Pure point ratio estimator on weights.
-    
+
     Args:
         dataframe : input data.
         numerator_mask : rows included in the numerator.

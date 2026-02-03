@@ -1,19 +1,19 @@
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Dict, Any, List
-
 import logging
+from pathlib import Path
+
 import pandas as pd
+from sqlalchemy.engine import Engine
 
 from datafusion.postprocessing.helpers.helpers_estimations import (
     _ensure_directory,
     load_config,
 )
-
 from datafusion.postprocessing.helpers.helpers_global import (
     _require_columns,
     load_config,
+    load_data_from_database,
 )
 
 logger = logging.getLogger(__name__)
@@ -86,6 +86,7 @@ def divide_living_energy(
 
 def run_protostrefy(
     base_city_directory: Path,
+    engine: Engine,
     config_path: str | Path = "config_postprocessing.yaml",
 ) -> pd.DataFrame:
     """
@@ -128,8 +129,6 @@ def run_protostrefy(
             "protostrefy.expected_cols and protostrefy.new_cols must be lists in YAML."
         )
 
-    zones_a_path = base / "strefy" / "proto_strefyA.xlsx"
-    zones_b_path = base / "strefy" / "proto_strefyB.xlsx"
     output_path = base / "strefy" / "protostrefy.xlsx"
 
     living_electricity_config = protozones_config.get("ee_living", {}) or {}
@@ -159,18 +158,20 @@ def run_protostrefy(
     electricity_monument = float(electricity_intensity_config.get("zabytek", 0.0))
     electricity_tenement = float(electricity_intensity_config.get("kamienica", 0.0))
 
-    if not zones_a_path.exists():
-        raise FileNotFoundError(f"Missing proto_strefyA.xlsx: {zones_a_path}")
-    if not zones_b_path.exists():
-        raise FileNotFoundError(f"Missing proto_strefyB.xlsx: {zones_b_path}")
+    # if not zones_a_path.exists():
+    #     raise FileNotFoundError(f"Missing proto_strefyA.xlsx: {zones_a_path}")
+    # if not zones_b_path.exists():
+    #     raise FileNotFoundError(f"Missing proto_strefyB.xlsx: {zones_b_path}")
 
-    zones_a = pd.read_excel(zones_a_path)
-    zones_b = pd.read_excel(zones_b_path)
+    zones_a = load_data_from_database(engine, "protostrefy_a")
+    zones_b = load_data_from_database(engine, "protostrefy_b")
+
+    logger.info(zones_a.columns.to_list())
 
     if zones_a.empty:
-        raise ValueError(f"proto_strefyA.xlsx is empty: {zones_a_path}")
+        raise ValueError(f"protostrefy_A.xlsx is empty.")
     if zones_b.empty:
-        raise ValueError(f"proto_strefyB.xlsx is empty: {zones_b_path}")
+        raise ValueError(f"protostrefy_B.xlsx is empty.")
 
     required_cols_common = [
         "Rodzaj_budynku",
@@ -200,8 +201,6 @@ def run_protostrefy(
         )
     except Exception:
         logging.warning("The sum of areas A/B could not be calculated.")
-
-    # ───────── A: houses ─────────
 
     zones_a = zones_a.copy()
 
@@ -250,8 +249,6 @@ def run_protostrefy(
 
     zones_a["ee_demand"] = zones_a.apply(_electricity_demand_residential, axis=1)
 
-    # ───────── B: office, shops etc. ─────────
-
     zones_b = zones_b.copy()
 
     for col in share_cols:
@@ -294,8 +291,6 @@ def run_protostrefy(
         return factor * area
 
     zones_b["ee_demand"] = zones_b.apply(_electricity_demand_non_residential, axis=1)
-
-    # ───────── Connecting A + B ─────────
 
     combined_zones = pd.concat([zones_b, zones_a], ignore_index=True)
 

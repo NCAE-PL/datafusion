@@ -1,25 +1,25 @@
 from __future__ import annotations
 
+import logging
 from pathlib import Path
-from typing import Dict, Set, Iterable, Tuple
+from typing import Dict, Iterable, Set
 
 import numpy as np
 import pandas as pd
-import yaml
-import logging
+from sqlalchemy.engine import Engine
 
 logger = logging.getLogger(__name__)
-
-from datafusion.postprocessing.helpers.helpers_global import (
-    _require_columns,
-    load_config,
-)
 
 from datafusion.postprocessing.helpers.helpers_creating_operat_losowania import (
     equal_or_nan_with_tolerance,
     print_summary_statistics,
 )
-
+from datafusion.postprocessing.helpers.helpers_global import (
+    _require_columns,
+    load_config,
+    load_data_from_database,
+    save_data_to_database,
+)
 
 # ---------------------------
 # Config & I/O
@@ -27,23 +27,12 @@ from datafusion.postprocessing.helpers.helpers_creating_operat_losowania import 
 
 
 def read_inputs(
-    base_city_directory: Path,
-) -> tuple[pd.DataFrame, pd.DataFrame, Path, Path, Path]:
+    base_city_directory: Path, engine: Engine
+) -> tuple[pd.DataFrame, pd.DataFrame, Path, Path]:
     """
-    Read inputs for creating_operat_losowania.
-
-    Reads:
-      - ready_to_operat:     base/postprocessing/ready_to_operat.xlsx
-      - non_merged_bdot_path:       base/postprocessing/operat_losowania.xlsx
-
-    Returns:
-        revised_inventory,non_merged_bdot,input_operat_path,
-        output_operat_path,non_merged_bdot_path
-
+    Read inputs for creating_operat_losowania from database.
     """
-    input_operat_path = (
-        base_city_directory / "postprocessing" / "ready_to_operat.xlsx"
-    ).resolve()
+
     output_operat_path = (
         base_city_directory / "postprocessing" / "operat_losowania.xlsx"
     ).resolve()
@@ -51,35 +40,26 @@ def read_inputs(
         base_city_directory / "merged" / "non_merged_bdot.xlsx"
     ).resolve()
 
-    if not input_operat_path.exists():
-        raise FileNotFoundError(
-            f"Input 'ready_to_operat' does not exist: {input_operat_path}"
-        )
-    if not non_merged_bdot_path.exists():
-        raise FileNotFoundError(
-            f"Input 'non_merged_bdot' does not exist: {non_merged_bdot_path}"
-        )
     output_operat_path.parent.mkdir(parents=True, exist_ok=True)
 
-    logger.info(
-        "Input: ready_to_operat=%s, non_merged_bdot=%s",
-        input_operat_path,
-        non_merged_bdot_path,
-    )
     logger.info("Output: operat_losowania=%s", output_operat_path)
 
-    revised_inventory = pd.read_excel(input_operat_path)
-    non_merged_bdot = pd.read_excel(non_merged_bdot_path)
+    revised_inventory = load_data_from_database(engine, "ready_to_operat")
+    non_merged_bdot = load_data_from_database(engine, "non_merged_bdot")
+
+    Path(non_merged_bdot_path).parent.mkdir(parents=True, exist_ok=True)
+
+    non_merged_bdot.to_excel(non_merged_bdot_path, index=False)
 
     if revised_inventory.empty:
-        raise ValueError("read_inputs: 'ready_to_operat.xlsx' is empty.")
+        raise ValueError("Read_to_operat is empty.")
     if non_merged_bdot.empty:
-        logger.warning("read_inputs: 'non_merged_bdot.xlsx' is empty.")
+        logger.warning("Non merged bdot is empty.")
 
     return (
         revised_inventory,
         non_merged_bdot,
-        input_operat_path,
+        # input_operat_path,
         output_operat_path,
         non_merged_bdot_path,
     )
@@ -107,23 +87,17 @@ def normalize_string(
 
 
 def apply_connectivity_flags(dataframe: pd.DataFrame) -> None:
-    """Setting heat_connected / h3_connectivity / gas_connected — globally."""
     if dataframe.empty:
         logger.warning("apply_connectivity_flags: dataframe is empty – nothing to do.")
         return
 
     _require_columns(
-        dataframe,
-        ["centralne", "cwu"],
-        context="apply_connectivity_flags",
+        dataframe, ["centralne", "cwu"], context="apply_connectivity_flags"
     )
 
-    if "heat_connected" not in dataframe.columns:
-        dataframe["heat_connected"] = False
-    if "gas_connected" not in dataframe.columns:
-        dataframe["gas_connected"] = False
-    if "h3_connectivity" not in dataframe.columns:
-        dataframe["h3_connectivity"] = False
+    dataframe["heat_connected"] = False
+    dataframe["gas_connected"] = False
+    dataframe["h3_connectivity"] = False
 
     heat_mask = dataframe["centralne"].notna() & (
         (dataframe["centralne"] == "Miejska sieć ciepłownicza")
@@ -155,12 +129,12 @@ def make_A_subset_with_optional_solar_swap(
 
     _require_columns(
         revised_inventory,
-        ["Typ_deklaracji", "kategoria_funkcjonalna_top_down", "centralne", "cwu"],
+        ["typ_deklaracji", "kategoria_funkcjonalna_top_down", "centralne", "cwu"],
         context="make_A_subset_with_optional_solar_swap",
     )
 
     subset_A = revised_inventory[
-        (revised_inventory["Typ_deklaracji"] == "A")
+        (revised_inventory["typ_deklaracji"] == "A")
         & (revised_inventory["kategoria_funkcjonalna_top_down"] != "Budynki publiczne")
     ].copy()
 
@@ -186,7 +160,7 @@ def build_operat_A(
 ) -> pd.DataFrame:
     """
     Remove trash zones in A according to share threshold (ratio_threshold_A). Logs number of zones and hot water replacements.
-    
+
     Args:
         operat_A_with_trash_input : input operat A with weights and grouping vars.
         ratio_threshold_A : maximum share threshold for marking groups as trash.
@@ -322,7 +296,7 @@ def build_operat_B(
         revised_inventory,
         [
             "merged_id",
-            "Typ_deklaracji",
+            "typ_deklaracji",
             "pow_obrysu_m2",
             "pow_uzytkowa_m2",
             "kategoria_funkcjonalna_top_down",
@@ -337,7 +311,7 @@ def build_operat_B(
 
     ceeb = revised_inventory.copy()
 
-    declaration_type_sets = ceeb.groupby("merged_id")["Typ_deklaracji"].agg(
+    declaration_type_sets = ceeb.groupby("merged_id")["typ_deklaracji"].agg(
         lambda series: set(series)
     )
     only_B_ids = [
@@ -362,14 +336,14 @@ def build_operat_B(
 
     second_part = ceeb[
         (ceeb["funkcja_szczegolowa_budynku"].isin(tourism_functions))
-        & (ceeb["Typ_deklaracji"] == "A")
+        & (ceeb["typ_deklaracji"] == "A")
     ].copy()
 
     group_types = (
         ceeb.groupby("merged_id")
         .agg(
             number_of_declaration_types=(
-                "Typ_deklaracji",
+                "typ_deklaracji",
                 lambda series: len(set(series)),
             ),
             category=(
@@ -385,7 +359,7 @@ def build_operat_B(
         & (group_types["category"] != "Budynki publiczne")
     ]["merged_id"].tolist()
     third_part = ceeb[
-        (ceeb["merged_id"].isin(third_ids)) & (ceeb["Typ_deklaracji"] == "B")
+        (ceeb["merged_id"].isin(third_ids)) & (ceeb["typ_deklaracji"] == "B")
     ].copy()
     equal_mask_third = equal_or_nan_with_tolerance(
         third_part["pow_obrysu_m2"], third_part["pow_uzytkowa_m2"], float_tolerance
@@ -402,7 +376,7 @@ def build_operat_B(
         & (group_types["category"] == "Budynki publiczne")
     ]["merged_id"].tolist()
     fourth_part = ceeb[
-        (ceeb["merged_id"].isin(fourth_ids)) & (ceeb["Typ_deklaracji"] == "B")
+        (ceeb["merged_id"].isin(fourth_ids)) & (ceeb["typ_deklaracji"] == "B")
     ].copy()
 
     excluded_ids = set(fourth_part["id"].tolist())
@@ -576,6 +550,7 @@ def apply_kamienica_rules(
 
 def run_creating_operat_losowania(
     base_city_dir: Path,
+    engine: Engine,
     cfg_path: str = "config_postprocessing.yaml",
 ) -> None:
     """
@@ -598,8 +573,8 @@ def run_creating_operat_losowania(
                 f"Missing '{key}' in 'thresholds' section of YAML config ({cfg_path})."
             )
 
-    revised_inventory, non_merged_bdot, _, output_operat_path, _ = read_inputs(
-        base_city_dir
+    revised_inventory, non_merged_bdot, output_operat_path, _ = read_inputs(
+        base_city_dir, engine
     )
 
     normalization_config = config.get("normalize", {})
@@ -683,5 +658,7 @@ def run_creating_operat_losowania(
 
     Path(output_operat_path).parent.mkdir(parents=True, exist_ok=True)
     operat_losowania.to_excel(output_operat_path, index=False)
+    save_data_to_database(engine, operat_losowania, "operat_losowania")
+    logger.info("Saved operat_losowania to database.")
     logger.info("Saved: %s", output_operat_path)
     logger.info("Ended part Creating_operat_losowania.")

@@ -1,27 +1,24 @@
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Dict, Iterable, Tuple, Callable, Optional
-
 import logging
+from pathlib import Path
+from typing import Dict
+
 import numpy as np
 import pandas as pd
-import yaml
+from sqlalchemy.engine import Engine
 
+from datafusion.postprocessing.helpers.helpers_estimations import (
+    pps_systematic,
+    raking_calibration,
+    read_estimations_inputs,
+    survey_ratio_point,
+    survey_weighted_sum_table,
+)
 from datafusion.postprocessing.helpers.helpers_global import (
     _require_columns,
     load_config,
-)
-
-from datafusion.postprocessing.helpers.helpers_estimations import (
-    _ensure_directory,
-    _save_histogram,
-    survey_weighted_sum_table,
-    survey_ratio_point,
-    survey_ratio_jackknife,
-    raking_calibration,
-    pps_systematic,
-    read_estimations_inputs,
+    save_data_to_database,
 )
 
 # ---------------------------
@@ -31,8 +28,9 @@ from datafusion.postprocessing.helpers.helpers_estimations import (
 
 class EstimationB:
 
-    def __init__(self, base_city_dir: Path, config_yaml: Dict):
+    def __init__(self, base_city_dir: Path, engine: Engine, config_yaml: Dict):
         self.base = Path(base_city_dir).expanduser().resolve()
+        self.engine = engine
         self.config = config_yaml
 
         columns_config = config_yaml.get("columns") or {}
@@ -79,10 +77,7 @@ class EstimationB:
 
     def load_inputs(self) -> None:
         """Load inputs"""
-        data, paths = read_estimations_inputs(self.base)
-        self.paths = paths
-        self.paths["plots_dir"] = (self.base / "strefy" / "plots_B").resolve()
-        self.paths["plots_dir"].mkdir(parents=True, exist_ok=True)
+        data = read_estimations_inputs(self.engine)
 
         self.operat_raw = data["operat"].copy()
         self.termo_raw = data["estimation"].copy()
@@ -112,7 +107,6 @@ class EstimationB:
         operat_dataframe = self.operat_raw.copy()
         termo_dataframe = self.termo_raw.copy()
 
-        # walidacja kolumn wejściowych
         _require_columns(
             operat_dataframe,
             [self.usable_area_column, self.building_type_column],
@@ -407,7 +401,7 @@ class EstimationB:
             context="EstimationB.calibrate_operat_and_build_super_global – operat",
         )
 
-        # stałe wagi niestosowności ;)
+        # stałe wagi niestosowności
         operat_dataframe["non_random_weight"] = 3024.0 / 2340.0
         operat_dataframe["non_random_prob"] = 2340.0 / 3024.0
 
@@ -446,12 +440,6 @@ class EstimationB:
             bounds=bounds,
         )
 
-        plots_dir = self.paths["plots_dir"]
-        _save_histogram(
-            sample_dataframe["calib_weight_operat_B"],
-            "calib_weight_operat_B",
-            Path(plots_dir) / "calib_weight_operat_B.png",
-        )
         logging.info(
             "Calibration of B (operat) – weights: min=%.6f, q1=%.6f, med=%.6f, q3=%.6f, max=%.6f",
             float(sample_dataframe["calib_weight_operat_B"].min()),
@@ -489,7 +477,7 @@ class EstimationB:
     # ───────── Final calibration termo + estimation ─────────
 
     def final_estimation(self) -> tuple[pd.DataFrame, pd.DataFrame]:
-        """    
+        """
         Perform final B-estimation: calibrate thermo sample, derive energy and PV
         indicators, and aggregate domain-level results.
         """
@@ -653,12 +641,6 @@ class EstimationB:
             bounds=bounds,
         )
 
-        plots_dir = self.paths["plots_dir"]
-        _save_histogram(
-            termo_dataframe["calib_weight_B"],
-            "calib_weight_B_B",
-            Path(plots_dir) / "calib_weight_B_B.png",
-        )
         logging.info(
             "Calibration of thermo B – weights: min=%.6f, q1=%.6f, med=%.6f, q3=%.6f, max=%.6f",
             float(termo_dataframe["calib_weight_B"].min()),
@@ -876,11 +858,12 @@ class EstimationB:
 
 def run_estimation_B(
     base_city_dir: Path,
+    engine: Engine,
     cfg_path: str | Path = "config_postprocessing.yaml",
-) -> pd.DataFrame:
+) -> None:
     """
     Run full Estimation B workflow: load inputs, calibrate, aggregate results,
-    and save outputs to Excel/CSV.
+    and save outputs to database.
 
     Returns:
         Final domain-level B estimation results.
@@ -889,24 +872,15 @@ def run_estimation_B(
 
     base = Path(base_city_dir).expanduser().resolve()
 
-    estimation = EstimationB(base, config)
+    estimation = EstimationB(base, engine, config)
     estimation.load_inputs()
     estimation.compute_latent_area()
     estimation.build_global_calibration_vectors()
     estimation.calibrate_operat_and_build_super_global()
     result, avg_params = estimation.final_estimation()
 
-    save_path = (base / "strefy" / "proto_strefyB.xlsx").resolve()
-    _ensure_directory(save_path)
-    with pd.ExcelWriter(save_path, engine="openpyxl") as writer:
-        result.to_excel(writer, index=False, sheet_name="wynik_B")
-        avg_params.to_excel(writer, index=False, sheet_name="avg_paramsB")
+    save_data_to_database(estimation.engine, result, "protostrefy_b")
+    save_data_to_database(estimation.engine, avg_params, "avg_paramsb")
 
-    avg_csv_path = (base / "strefy" / "avg_paramsB.csv").resolve()
-    _ensure_directory(avg_csv_path)
-    avg_params.to_csv(avg_csv_path, index=False)
-
-    logging.info("B: Saved to: %s", save_path)
-    logging.info("B: Saved avg_params to: %s", avg_csv_path)
+    logging.info("B: Saved results to database.")
     logging.info("End of Estimation B.")
-    return result

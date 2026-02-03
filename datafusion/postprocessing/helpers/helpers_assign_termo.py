@@ -1,8 +1,8 @@
-import pandas as pd
-import numpy as np
-from typing import Dict, Tuple, List, Sequence
-
 import logging
+from typing import List
+
+import numpy as np
+import pandas as pd
 
 logger = logging.getLogger(__name__)
 
@@ -409,3 +409,19 @@ def log_missing_patterns(inventory: pd.DataFrame) -> None:
         f"missing {i}: {int(counts.get(i, 0))}" for i in range(0, len(present) + 1)
     )
     logger.info("Missingness (Dach/Ocieplenie/Wiek/Okna):\n%s", text)
+
+
+def normalize_merged_id(series: pd.Series) -> pd.Series:
+    s = series.astype("string")
+    s = s.str.replace("\u00A0", " ", regex=False).str.strip()
+    s = s.str.replace(r"\.0$", "", regex=True)
+    s = s.where(s.ne(""), pd.NA)
+    return s
+
+
+def normalize_colnames(df: pd.DataFrame) -> pd.DataFrame:
+    df = df.copy()
+    df.columns = pd.Index(df.columns).map(
+        lambda c: str(c).replace("\u00A0", " ").strip()
+    )
+    return df

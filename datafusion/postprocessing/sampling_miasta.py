@@ -1,26 +1,27 @@
 from __future__ import annotations
-import re
-from pathlib import Path
-from typing import Dict, List, Tuple
+
 import logging
 import traceback
+from pathlib import Path
+from typing import Dict
 
 import numpy as np
 import pandas as pd
-import yaml
+from sqlalchemy.engine import Engine
 
 _logger = logging.getLogger(__name__)
 
 from datafusion.postprocessing.helpers.helpers_global import (
     _require_columns,
     load_config,
+    load_data_from_database,
+    save_data_to_database,
 )
-
 from datafusion.postprocessing.helpers.helpers_sampling_miasta import (
-    apply_filters,
-    fill_power_columns,
     add_latent_area,
     add_strata_label,
+    apply_filters,
+    fill_power_columns,
     normalize_size_map,
     pps_multiway,
     strata_multiway_cubeish,
@@ -31,43 +32,17 @@ from datafusion.postprocessing.helpers.helpers_sampling_miasta import (
 # ---------------------------
 
 
-def read_inputs_sampling(base_directory: Path) -> tuple[pd.DataFrame, Path, Path, Path]:
+def read_inputs_sampling(base_directory: Path, engine: Engine) -> tuple[pd.DataFrame]:
     """
     Returns: sampling_frame, sampling_input_path, inventory_output_path, sample_output_path.
     """
-    sampling_input_path = (
-        base_directory / "postprocessing" / "operat_losowania.xlsx"
-    ).resolve()
-    inventory_output_path = (
-        base_directory / "sampling" / "inwentaryzacja_biurowce.xlsx"
-    ).resolve()
-    sample_output_path = (
-        base_directory / "sampling" / "wylosowane_biurowce.xlsx"
-    ).resolve()
 
-    if not sampling_input_path.exists():
-        raise FileNotFoundError(f"Operat not found: {sampling_input_path}")
-
-    inventory_output_path.parent.mkdir(parents=True, exist_ok=True)
-    sample_output_path.parent.mkdir(parents=True, exist_ok=True)
-
-    _logger.info("Input operat: %s", sampling_input_path)
-    _logger.info("Output inventory: %s", inventory_output_path)
-    _logger.info("Randomized output: %s", sample_output_path)
-
-    sampling_frame = pd.read_excel(sampling_input_path)
+    sampling_frame = load_data_from_database(engine, "operat_losowania")
 
     if sampling_frame.empty:
-        raise ValueError(
-            f"read_inputs_sampling: input operat_losowania.xlsx is empty: {sampling_input_path}"
-        )
+        raise ValueError(f"read_inputs_sampling: input operat_losowania.xlsx is empty")
 
-    return (
-        sampling_frame,
-        sampling_input_path,
-        inventory_output_path,
-        sample_output_path,
-    )
+    return sampling_frame
 
 
 # ---------------------------
@@ -272,7 +247,9 @@ def balance_quality(
 
 
 def run_sampling_miasta(
-    base_city_directory: Path, cfg_path: str | Path = "config_postprocessing.yaml"
+    base_city_directory: Path,
+    engine: Engine,
+    cfg_path: str | Path = "config_postprocessing.yaml",
 ) -> None:
     _logger.info("Starting sampling_miasta part.")
     try:
@@ -286,12 +263,7 @@ def run_sampling_miasta(
         columns = config["columns"]
         sampling_config = config["sampling"]
 
-        (
-            sampling_frame,
-            sampling_input_path,
-            inventory_output_path,
-            sample_output_path,
-        ) = read_inputs_sampling(base_city_directory)
+        sampling_frame = read_inputs_sampling(base_city_directory, engine)
         _logger.info("Number of lines in the input file: %d", len(sampling_frame))
 
         sampling_frame = apply_filters(sampling_frame, config, columns)
@@ -448,32 +420,11 @@ def run_sampling_miasta(
         inventory_frame = make_inventory_df(sampled_frame.copy(), config, columns)
         inventory_frame = assign_surveyors_by_street(inventory_frame, config, columns)
 
-        rows = len(inventory_frame)
-        merged_column = columns.get("merged_id")
-        unique_merged = (
-            inventory_frame[merged_column].nunique()
-            if merged_column in inventory_frame.columns
-            else "N/A"
-        )
-        _logger.info(
-            "inwentaryzacja rows: %d, unique merged_id: %s", rows, unique_merged
-        )
+        save_data_to_database(engine, inventory_frame, "inwentaryzacja")
+        save_data_to_database(engine, sampled_frame, "wylosowane")
 
-        inventory_frame.to_excel(inventory_output_path, index=False, engine="openpyxl")
-        sampled_frame.to_excel(sample_output_path, index=False, engine="openpyxl")
-
-        report_dir = sample_output_path.parent
-        by_building_kind_sample.to_excel(
-            report_dir / "report_by_kind.xlsx", index=False
-        )
-        df_marg_ratio.to_excel(
-            report_dir / "report_balance_marginals.xlsx", index=False
-        )
-        df_aux_ratio.to_excel(report_dir / "report_balance_aux.xlsx", index=False)
-        _logger.info("Saved reports to: %s", report_dir)
-
-        _logger.info("Saved inwentaryzacja: %s", inventory_output_path)
-        _logger.info("Saved wylosowane: %s", sample_output_path)
+        _logger.info("Saved inwentaryzacja to database")
+        _logger.info("Saved wylosowane to database")
         _logger.info("Ended part of sampling_miasta.")
 
     except Exception:

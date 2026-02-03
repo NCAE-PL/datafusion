@@ -1,19 +1,21 @@
 from __future__ import annotations
 
+import logging
 from pathlib import Path
-from typing import Dict, Any, Iterable
+from typing import Any, Dict
+
 import numpy as np
 import pandas as pd
-import yaml
-import logging
+from sqlalchemy.engine import Engine
 
 _logger = logging.getLogger(__name__)
 
 from datafusion.postprocessing.helpers.helpers_global import (
     _require_columns,
     load_config,
+    load_data_from_database,
+    save_data_to_database,
 )
-
 
 # ---------------------------
 # Inputs
@@ -22,41 +24,21 @@ from datafusion.postprocessing.helpers.helpers_global import (
 
 def read_global_inputs(
     base_directory: Path,
-) -> tuple[pd.DataFrame, pd.DataFrame, Path, Path, Path]:
+    engine: Engine,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
-    Read inputs.
-    Reads:
-      - delicous_bdot:       base/bdot/delicous_bdot.xlsx
-      - random sample:       base/postprocessing/operat_losowania.xlsx
-    Returns: bdot_frame, sampling_frame, bdot_path, sampling_path, csv_path.
-    Based solely on base_directory.
+    Read inputs from database.
     """
-    bdot_path = (base_directory / "bdot" / "delicious_bdot.xlsx").resolve()
-    sampling_path = (
-        base_directory / "postprocessing" / "operat_losowania.xlsx"
-    ).resolve()
-    csv_path = (base_directory / "global_values.csv").resolve()
 
-    if not bdot_path.exists():
-        raise FileNotFoundError(f"Input ‘delicious_bdot’ does not exist: {bdot_path}")
-    if not sampling_path.exists():
-        raise FileNotFoundError(
-            f"Input ‘operat_losowania’ does not exist: {sampling_path}"
-        )
-    csv_path.parent.mkdir(parents=True, exist_ok=True)
-
-    _logger.info("Entrances: bdot=%s, operat=%s", bdot_path, sampling_path)
-    _logger.info("Exit CSV: %s", csv_path)
-
-    bdot_frame = pd.read_excel(bdot_path)
-    sampling_frame = pd.read_excel(sampling_path)
+    bdot_frame = load_data_from_database(engine, "delicious_bdot")
+    sampling_frame = load_data_from_database(engine, "operat_losowania")
 
     if bdot_frame.empty:
-        raise ValueError("read_global_inputs: 'delicious_bdot.xlsx' is empty.")
+        raise ValueError("Delicious bdot is empty.")
     if sampling_frame.empty:
-        _logger.warning("read_global_inputs: 'operat_losowania.xlsx' is empty.")
+        _logger.warning("Operat losowania is empty.")
 
-    return bdot_frame, sampling_frame, bdot_path, sampling_path, csv_path
+    return bdot_frame, sampling_frame
 
 
 # ---------------------------
@@ -400,8 +382,10 @@ def build_residential_area(
 
 
 def run_find_global_values(
-    base_directory: Path, cfg_path: str | Path = "config_postprocessing.yaml"
-) -> Path:
+    base_directory: Path,
+    engine: Engine,
+    cfg_path: str | Path = "config_postprocessing.yaml",
+) -> None:
     """
     Compute global residential-area values using BDOT and sampling frames,
     then save the results to a CSV file.
@@ -410,7 +394,7 @@ def run_find_global_values(
     params: Dict[str, Any] = dict(config.get("params", {}))
     gus_factor = float(params.get("gus_factor", 1.0))
 
-    bdot_frame, sampling_frame, _, _, csv_path = read_global_inputs(base_directory)
+    bdot_frame, sampling_frame = read_global_inputs(base_directory, engine)
 
     bdot_prepared = prepare_bdot_frame(bdot_frame, gus_factor=gus_factor)
     sampling_prepared = prepare_sampling_frame(sampling_frame)
@@ -429,7 +413,5 @@ def run_find_global_values(
         key_name=key_name,
     )
 
-    output.to_csv(csv_path, index=False)
-    _logger.info("Ending find global values")
-    _logger.info("Saved: %s", csv_path)
-    return csv_path
+    save_data_to_database(engine, output, "find_global_values")
+    _logger.info("Saved find_global_values to database.")

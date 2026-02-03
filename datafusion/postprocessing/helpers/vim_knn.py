@@ -1,6 +1,7 @@
-import pandas as pd
+from typing import Dict
+
 import numpy as np
-from typing import Dict, Tuple, List, Sequence
+import pandas as pd
 
 # ---------------------------
 # VIM::kNN
@@ -23,7 +24,7 @@ def vim_knn_impute(
     - Numerics: min–max scaling; imputation = weighted mean.
     - Categoricals: weighted majority vote.
     It imputes only the columns listed in variables.
-    
+
     Args:
         dataframe : input data.
         variables : columns to impute.

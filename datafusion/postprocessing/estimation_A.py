@@ -1,36 +1,34 @@
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Dict, Iterable, Tuple, Callable, Optional
-
 import logging
 import textwrap
-import yaml
+from pathlib import Path
+from typing import Dict
+
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
-
-from statsmodels.genmod.generalized_linear_model import GLM
+from sqlalchemy.engine import Engine
 from statsmodels.genmod import families
+from statsmodels.genmod.generalized_linear_model import GLM
 from statsmodels.tools import add_constant
-
-from datafusion.postprocessing.helpers.helpers_global import (
-    _require_columns,
-    load_config,
-)
 
 from datafusion.postprocessing.helpers.helpers_estimations import (
     _ensure_directory,
     _save_histogram,
-    survey_weighted_sum_table,
-    survey_ratio_point,
-    survey_ratio_jackknife,
-    raking_calibration,
-    pps_systematic,
-    read_estimations_inputs,
     h3_get_parent,
+    pps_systematic,
+    raking_calibration,
+    read_estimations_inputs,
+    survey_ratio_jackknife,
+    survey_ratio_point,
+    survey_weighted_sum_table,
 )
-
+from datafusion.postprocessing.helpers.helpers_global import (
+    _require_columns,
+    load_config,
+    load_data_from_database,
+    save_data_to_database,
+)
 
 # ---------------------------
 # Estimation_A
@@ -39,8 +37,9 @@ from datafusion.postprocessing.helpers.helpers_estimations import (
 
 class EstimationA:
 
-    def __init__(self, base_city_dir: Path, config_yaml: Dict):
+    def __init__(self, base_city_dir: Path, engine: Engine, config_yaml: Dict):
         self.base = Path(base_city_dir).expanduser().resolve()
+        self.engine = engine
         self.config = config_yaml
 
         columns_config = config_yaml.get("columns") or {}
@@ -101,8 +100,7 @@ class EstimationA:
 
     def load_inputs(self) -> None:
         """Loads inputs."""
-        data, paths = read_estimations_inputs(self.base)
-        self.paths = paths
+        data = read_estimations_inputs(self.engine)
 
         self.operat_raw = data["operat"].copy()
         self.termo_raw = data["estimation"].copy()
@@ -508,18 +506,6 @@ class EstimationA:
             summary_text = str(self._logit_model_.summary())
         logging.info("Logit model – summary:\n%s", textwrap.indent(summary_text, "  "))
 
-        plots_dir = self.paths["plots_dir"]
-        _save_histogram(
-            operat_dataframe["non_random_prob"],
-            "predicted_in_sample",
-            plots_dir / "predicted_in_sample.png",
-        )
-        _save_histogram(
-            1.0 / operat_dataframe["non_random_prob"],
-            "1/predicted_in_sample",
-            plots_dir / "inv_predicted_in_sample.png",
-        )
-
         logging.info(
             "Propensity: min=%.6f, q1=%.6f, med=%.6f, q3=%.6f, max=%.6f",
             float(operat_dataframe["non_random_prob"].min()),
@@ -619,13 +605,6 @@ class EstimationA:
             self.initial_heat_structure_long.head(10).to_string(index=False),
         )
 
-        plots_dir = self.paths.get("plots_dir", self.base / "strefy" / "plots_A")
-        _save_histogram(
-            self.initial_heat_structure_long["share_pct"],
-            "precalib_share_pct",
-            Path(plots_dir) / "precalib_share_pct.png",
-        )
-
     # ───────── Calibration A (operat) ─────────
 
     def calibrate_operat_and_build_super_global(self) -> None:
@@ -678,12 +657,6 @@ class EstimationA:
             bounds=bounds,
         )
 
-        plots_dir = self.paths["plots_dir"]
-        _save_histogram(
-            sample_dataframe["calib_weight_A"],
-            "calib_weight_A",
-            plots_dir / "calib_weight_A.png",
-        )
         logging.info(
             "Calibration A – weights: min=%.6f, q1=%.6f, med=%.6f, q3=%.6f, max=%.6f",
             float(sample_dataframe["calib_weight_A"].min()),
@@ -719,7 +692,7 @@ class EstimationA:
     # ───────── Final calibration and estimation ─────────
 
     def final_estimation(self) -> pd.DataFrame:
-        """    
+        """
         Perform final A-estimation: calibrate thermo sample, derive energy and PV
         indicators, and aggregate domain-level results.
         """
@@ -895,12 +868,6 @@ class EstimationA:
             bounds=bounds,
         )
 
-        plots_dir = self.paths["plots_dir"]
-        _save_histogram(
-            termo_dataframe["calib_weight_B"],
-            "calib_weight_B",
-            plots_dir / "calib_weight_B.png",
-        )
         logging.info(
             "Calibration B – weights: min=%.6f, q1=%.6f, med=%.6f, q3=%.6f, max=%.6f",
             float(termo_dataframe["calib_weight_B"].min()),
@@ -943,8 +910,6 @@ class EstimationA:
             )
             replica_weights.name = "calib_weight_B"
             return replica_weights
-
-        # --- Domeny: sumy ważone (tu poprawione group_by= zamiast by=) ---
 
         domain_area = survey_weighted_sum_table(
             termo_dataframe,
@@ -1170,8 +1135,9 @@ class EstimationA:
 
 def run_estimation_A(
     base_city_dir: Path,
+    engine: Engine,
     cfg_path: str | Path = "config_postprocessing.yaml",
-) -> pd.DataFrame:
+) -> None:
     """
     Run full Estimation A workflow: load inputs, calibrate, aggregate results,
     and save outputs to Excel/CSV.
@@ -1183,7 +1149,7 @@ def run_estimation_A(
 
     base = Path(base_city_dir).expanduser().resolve()
 
-    estimation = EstimationA(base, config)
+    estimation = EstimationA(base, engine, config)
     estimation.load_inputs()
     estimation.compute_latent_area()
     estimation.build_global_calibration_vectors()
@@ -1195,20 +1161,23 @@ def run_estimation_A(
     if "rodzaj_budynku2" in result.columns:
         result = result.rename(columns={"rodzaj_budynku2": "Rodzaj_budynku"})
 
-    save_path = (base / "strefy" / "proto_strefyA.xlsx").resolve()
-    _ensure_directory(save_path)
-    with pd.ExcelWriter(save_path, engine="openpyxl") as writer:
-        result.to_excel(writer, index=False, sheet_name="wynik_A")
+    print("DEBUG columns:", [c for c in result.columns if "kocio" in c.lower()])
 
-        if getattr(estimation, "initial_heat_structure_long", None) is not None:
-            estimation.initial_heat_structure_long.to_excel(
-                writer, index=False, sheet_name="precalib_heat_structure_long"
-            )
-        if getattr(estimation, "initial_heat_structure_wide", None) is not None:
-            estimation.initial_heat_structure_wide.to_excel(
-                writer, index=False, sheet_name="precalib_heat_structure_wide"
-            )
+    save_data_to_database(estimation.engine, result, "protostrefy_a")
 
-    logging.info("Results saved: %s", save_path)
+    if getattr(estimation, "initial_heat_structure_long", None) is not None:
+        save_data_to_database(
+            estimation.engine,
+            estimation.initial_heat_structure_long,
+            "protostrefy_a_precalib_heat_structure_long",
+        )
+
+    if getattr(estimation, "initial_heat_structure_wide", None) is not None:
+        save_data_to_database(
+            estimation.engine,
+            estimation.initial_heat_structure_wide,
+            "protostrefy_a_precalib_heat_structure_wide",
+        )
+
+    logging.info("Results saved to database.")
     logging.info("End of Estimation A.")
-    return result

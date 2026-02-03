@@ -1,11 +1,7 @@
-import pandas as pd
-import numpy as np
-from typing import Dict, Tuple, List, Sequence
-import yaml
-
-from pathlib import Path
-
 import logging
+
+import numpy as np
+import pandas as pd
 
 logger = logging.getLogger(__name__)
 
@@ -52,8 +48,7 @@ def print_summary_statistics(dataframe: pd.DataFrame) -> None:
         """
         if column not in dataframe.columns:
             logger.warning(
-                "weighted_share_by: column %s does not exist – skipping weighted stats.",
-                column,
+                "weighted_share_by: column %s does not exist – skipping.", column
             )
             return pd.Series(dtype=float)
         if weight not in dataframe.columns:
@@ -61,24 +56,49 @@ def print_summary_statistics(dataframe: pd.DataFrame) -> None:
                 "weighted_share_by: weight column %s does not exist – skipping.", weight
             )
             return pd.Series(dtype=float)
+
         total_weight = dataframe[weight].sum()
         if not np.isfinite(total_weight) or total_weight == 0:
             logger.warning(
                 "weighted_share_by: total weight in %s is 0/NaN – skipping.", weight
             )
             return pd.Series(dtype=float)
-        series = (
-            dataframe.groupby(column, dropna=False)[weight]
-            .sum()
-            .pipe(lambda s: s / total_weight)
-            .sort_index()
+
+        grouped = dataframe.groupby(column, dropna=False)[weight].sum()
+        shares = grouped / total_weight
+
+        idx = shares.index
+        type_counts = (
+            pd.Series([type(x).__name__ for x in idx]).value_counts().to_dict()
         )
-        return series
+        sample = list(idx[:20])
+        logger.error(
+            "DEBUG weighted_share_by: column=%s | index_types=%s | sample_index=%s",
+            column,
+            type_counts,
+            sample,
+        )
+
+        return shares.sort_index()
 
     def log_one(column: str) -> None:
-        """Logs info about share."""
-        ratio = share(column)
-        weighted_shares = weighted_share_by(column)
+        try:
+            ratio = share(column)
+            weighted_shares = weighted_share_by(column)
+        except Exception as e:
+            if column in dataframe.columns:
+                col = dataframe[column]
+                val_types = col.map(lambda x: type(x).__name__).value_counts().to_dict()
+                uniques = col.dropna().unique()[:30]
+                logger.exception(
+                    "CRASH for column=%s | dtype=%s | value_types=%s | sample_uniques=%s",
+                    column,
+                    col.dtype,
+                    val_types,
+                    list(uniques),
+                )
+            raise
+
         logger.info(
             "Share (in numbers) %s == True: %.2f%%",
             column,
