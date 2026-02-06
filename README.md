@@ -1,84 +1,94 @@
-# DataFusion (English version)
+# DataFusion
 
-## Make setup
-Check if make is already installed
+DataFusion is a Python-based data integration platform designed to gather, combine, and analyze Polish geospatial and complementary datasets. Its primary goal is to create a unified and comprehensive view of building data, heating sources, and solar potential to support climate data analysis and energy transition planning.
+
+## Quick Start
+
+### Prerequisites
+
+- Python 3.12+
+- GDAL (for geospatial processing)
+- Docker (for Airflow and database)
+- Optionally PostgreSQL 13+ with PostGIS 3+ if not using Docker
+
+### Installation
+
 ```bash
-make --version
-```
+# Clone the repository
+git clone <repository-url>
+cd datafusion
 
-If not, install make
-```bash
-sudo apt install make
-```
-
-## Make stages
-
-Install virtual environment and all dependencies
-```bash
+# Install dependencies
 make install
+
+# For development install development dependencies and pre-commit hooks
+make install-dev
 ```
-If you are developing DataFusion it is recommended to use editable mode.
+
+### Configuration
+
+1. Copy the environment template:
 ```bash
-make install EDITABLE=yes
-```
-which  allows you to install a package in such a way that any changes made to
-the source code are immediately reflected in the installed package without the
-need to reinstall it.
-
-Run linters check (black, pylama)
-```bash
-make lint
-```
-Remove temporary files such as .venv, .mypy_cache, .pytest_cache etc.
-```bash
-make clean
-```
-Build airflow environment in Docker. Firstly, it removes the containers if they exist, then build new ones
-```bash
-make build-airflow
-```
-Compose postgres database in Docker and do migrations
-```bash
-make build-database
+cp template.env .env
 ```
 
-## Creating project environment
-
-You can create virtual environment using make:
-
-```bash
-make install
+2. Configure your `.env` file with database and logging settings:
+```env
+POSTGRES_PORT=5432
+POSTGRES_HOST=localhost
+POSTGRES_DB="postgres"
+POSTGRES_USER="postgres"
+POSTGRES_PASSWORD="postgres"
+POSTGRES_DB_AIRFLOW=airflow
+LOG_CFG=logging.yml
 ```
 
-or manually:
-```bash
-# Create and source virtual Environment
-python -m venv .venv
-source .venv/bin/active
-
-# Install all requirements and dependencies
-pip install .
-pip install .[dev]
-
-# Init pre-commit hook
-pre-commit install
-```
-
-## Preparing `config.yml` file
-Create config.ini file from the template
+3. Copy and configure the config file:
 ```bash
 cp template_config.yml config.yml
 ```
 
-and fill it by your own parameters following the defined structure:
+4. Setup database:
+```bash
+make build-database
+```
 
-```yml
+See [Configuration](#configuration) for detailed config options.
+
 ---
+
+## Basic Usage
+
+### CLI Commands
+
+Import data to your database using the following commands (run in order):
+
+| Command | Description | Source |
+|---------|-------------|--------|
+| `bdot -c config.yml` | Topographic Objects Database | [Geoportal](https://www.geoportal.gov.pl/en/data/topographic-objects-database-bdot10k/) |
+| `borders -c config.yml` | Administrative Boundaries | [Geoportal](https://www.geoportal.gov.pl/en/data/national-register-of-boundaries/) |
+| `kiut -c config.yml` | Utilities Network (heating, gas) | [Geoportal](https://www.geoportal.gov.pl/en/data/utilities-network-gesut/) |
+| `ceeb -c config.yml` | Heating devices data | [GUNB](https://www.gunb.gov.pl/podmenu/1713) |
+| `prg -c config.yml` | National Register of Boundaries | [Geoportal](https://www.geoportal.gov.pl/en/data/national-register-of-boundaries/) |
+| `pvgis -c config.yml` | Solar potential data | [PVGIS](https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/) |
+| `pvgis_merger -c config.yml` | Merge address with PVGIS data | - |
+| `report -c config.yml` | Generate Excel report | - |
+| `merge -c config.yml` | Merge CEEB with BDOT data | - |
+
+> **Note:** Running commands out of order may cause errors due to dependencies.
+
+### Configuration
+
+The config file uses a global `terc` code that is automatically used across all sections.
+
+```yaml
+# Global configuration
+global:
+  terc: "2212011"
+
 bdot:
-  nr_powiatu: '2212'
-  nr_wojewodztwa: '22'
   layer_name: OT_BUBD_A
-  tmp_table_name: bdot
+  tmp_table_name: bdot10k
   tmp_table_schema: tmp
   geom_col_name: geometria
 
@@ -91,11 +101,10 @@ borders:
   tmp_table_schema: tmp
 
 kiut:
-  terc: '2212011'
   terc_urzedowy_xml_path: tests/resources/kiut/TERC_Urzedowy.xml
   layers:
-    - przewod_cieplowniczy
     - przewod_gazowy
+    - przewod_cieplowniczy
   polygonization:
     grid_existence_threshold: 0.005
     method: ANALYZE_COLORS_ON_MAP
@@ -109,418 +118,148 @@ kiut:
   number_of_slices_of_image_side: 50
 
 ceeb:
-  terc: "2212011"
-  ceeb_devices_file_path: datafusion_input/ceeb_devices.csv
-  ceeb_class_file_path: datafusion_input/ceeb_classes.csv
+  ceeb_devices_file_path: path/to/devices.csv
+  ceeb_class_file_path: path/to/classes.csv
   tmp_table_schema: tmp
-
-pvgis:
-#Latitude, in decimal degrees, south is negative.
-  lat: 52.403
-#Longitude, in decimal degrees, west is negative.
-  lon: 20.916
-#Nominal power of the PV system, in kW.
-  peakpower: 1.
-#Sum of system losses, in percent.
-  loss: 14
-# First year of the output of hourly averages.
-  startyear: 2023
-#Final year of the output of hourly averages.
-  endyear: 2023
-  radius: 500
-  output_path: pvgis_results
-
-report:
-  terc: '2212011'
-  output_path: datafusion/report/
 
 address:
-  teryt: "22"
-  url: https://opendata.geoportal.gov.pl/prg/adresy/
-  # url: file:///home/akartashov/projects/datafusion/22_Punkty_Adresowe.zip
-  layer_name: PRG_PunktAdresowy
-  tmp_table_name: tmp_address_point_22
+  url: https://mapy.geoportal.gov.pl/wss/ext/KrajowaIntegracjaNumeracjiAdresowej
+  layer_name: ms:prg-adresy
+  tmp_table_name: tmp_address_point_02
   tmp_table_schema: tmp
-  geometry_column_name: pozycja
-
-data_analyzer:
-  terc: '2212011'
-  output_path: report_output
-
-```
-
-## Prepare .env file
-To setup environment variables for the project:
-```bash
-
-  cp template.env .env
-```
-
-All fields are required, example below:
-```
-POSTGRES_PORT=5432
-POSTGRES_HOST=localhost
-POSTGRES_DB="postgres"
-POSTGRES_USER="postgres"
-POSTGRES_PASSWORD="postgres"
-POSTGRES_DB_AIRFLOW=airflow
-LOG_CFG=logging.yml
-```
-
-## Database migration
-
-1. Make changes to model class in `datafusion/database/models/` directory
-2. Setup up the project ROOT dir as your current working directory
-3. Setup environmental variables in your bash session properly. If you are
-    using .env file you can type the command bellow to have you env var set.
-    ```bash
-    export $(cat .env | xargs)
-    ```
-4. If you have not set up Alembic in the project, you need to initialize it
-    ```bash
-    alembic init alembic
-   ```
-   Otherwise, make sure that you are at the top of the migration tree
-    ```bash
-   alembic upgrade head
-   ```
-5. Create new migration script
-    ```bash
-   alembic revision --autogenerate -m "Brief description of your changes"
-   ```
-   This command add a new migration scirpt to `datafusion/alembic/versions` directory.
-   Please manually revieew the newly created file and make sure you add it to git repository
-6. Run the migration script
-```bash
-alembic upgrade head
-```
-
-
-## CLI
-
-You can use a CLI to run datafusion
-
-#### To import data to your database, run below commands in defined order:
-Read data from Topographic Objects Database ([source](https://www.geoportal.gov.pl/en/data/topographic-objects-database-bdot10k/)):
-```bash
-bdot -c config.yml
-```
-Read data from Administrative Boundaries - parts of National Register of Boundaries database ([source](https://www.geoportal.gov.pl/en/data/national-register-of-boundaries/))
-```bash
-borders -c config.yml
-```
-Read data from Utilities Network ([source](https://www.geoportal.gov.pl/en/data/utilities-network-gesut/))
-```bash
-kiut -c config.yml
-```
-Read data from xlsx file, prepared by user, which contains heating data ([source](https://www.gunb.gov.pl/podmenu/1713), available in polish only)
-```bash
-ceeb -c config.yml
-```
-Read data from National Register of Boundaries database ([source](https://www.geoportal.gov.pl/en/data/national-register-of-boundaries/))
-```bash
-prg -c config.yml
-```
-
-Read data from PVGIS ([source](https:https://https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/getting-started-pvgis/api-non-interactive-service_en))
-```bash
-pvgis -c config.yml
-```
-
-Merge address data with PVGIS data
-```bash
-pvgis_merger -c config.yml
-```
-
-Download data from a database and save it to excel
-```bash
-report -c config.yml
-```
-
-> **_NOTE:_**  Running commands in different order may invoke errors. Each script could be depended on the another one.
-
-# DataFusion (wersja polska)
-
-## Instalacja `make`
-
-Sprawdź, czy make jest już zainstalowany
-```bash
-make --version
-```
-Jeśli nie, zainstaluj go
-```bash
-sudo apt install make
-```
-
-## Komendy `make`
-Zainstaluj wirtualne środowisko oraz wszystkie zależności
-```bash
-make install
-```
-Jeśli rozwijasz DataFusion, zaleca się użycie trybu edytowalnego:
-```bash
-make install EDITABLE=yes
-```
-który pozwala na instalację pakietu w sposób umożliwiający natychmiastowe odzwierciedlenie
-wszelkich zmian w kodzie źródłowym w zainstalowanym pakiecie, bez konieczności ponownej instalacji.
-
-Uruchom sprawdzanie stylu kodu (`black`, `pylama`)
-```bash
-make lint
-```
-
-Usuń pliki tymczasowe, takie jak `.venv`, `.mypy_cache`, `.pytest_cache` itp.
-```bash
-make clean
-```
-
-Zbuduj środowisko airflow w Dockerze. Najpierw usuwa istniejące kontenery, jeśli istnieją, a następnie buduje nowe
-```bash
-make build-airflow
-```
-
-Skonfiguruj bazę danych Postgres w Dockerze i wykonaj migracje
-```bash
-make build-database
-```
-
-## Tworzenie środowiska projektu
-Możesz utworzyć środowisko wirtualne za pomocą `make`:
-```bash
-make install
-```
-lub ręcznie:
-```bash
-# Utwórz i aktywuj wirtualne środowisko
-python -m venv .venv
-source .venv/bin/activate
-
-# Zainstaluj wszystkie wymagania i zależności
-pip install .
-pip install .[dev]
-
-# Zainicjuj hook pre-commit
-pre-commit install
-```
-
-
-## Przygotowanie pliku config.yml
-
-Utwórz plik `config.yml` z szablonu
-```bash
-cp template_config.yml config.yml
-```
-i wypełnij go własnymi parametrami, zgodnie z poniższą strukturą:
-
-```bash
----
-bdot:
-  nr_powiatu: '2212'
-  nr_wojewodztwa: '22'
-  layer_name: OT_BUBD_A
-  tmp_table_name: bdot
-  tmp_table_schema: tmp
-  geom_col_name: geometria
-
-teryt:
-  terc_urzedowy_xml_path: tests/resources/kiut/TERC_Urzedowy.xml
-
-borders:
-  url: https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WFS/AdministrativeBoundaries
-  layer_name: A05_Granice_jednostek_ewidencyjnych
-  tmp_table_name: tmp_administative_boundaries
-  wfs_version: 1.1.0
+  geometry_column_name: msgeometry
+  wfs_version: 2.0.0
   timeout: 600
-  tmp_table_schema: tmp
+  srid: 2180
 
-kiut:
-  terc: '2212011'
-  layers:
-    - przewod_cieplowniczy
-    - przewod_gazowy
-  polygonization:
-    grid_existence_threshold: 0.005
-    method: ANALYZE_COLORS_ON_MAP
-    background_rgba: 0, 0, 0, 0
-  wms:
-    bbox_size: 500
-    image_size: 1000
-    url: https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaUzbrojeniaTerenu
-    version: 1.3.0
-    srid: 2180
-  number_of_slices_of_image_side: 50
-
-ceeb:
-  terc: "2212011"
-  ceeb_devices_file_path: datafusion_input/ceeb_devices.csv
-  ceeb_class_file_path: datafusion_input/ceeb_classes.csv
-  tmp_table_schema: tmp
+report:
+  output_path: path/to/report
 
 pvgis:
-  lat: 52.403
-  lon: 20.916
+  lat: 54.577803833671275
+  lon: 16.853082386620372
   peakpower: 1.
   loss: 14
   startyear: 2023
   endyear: 2023
-  radius: 500
-
-report:
-  terc: '2212011'
-  output_path: datafusion/report/
-
-address:
-  teryt: "22"
-  url: https://opendata.geoportal.gov.pl/prg/adresy/
-  # url: file:///home/akartashov/projects/datafusion/22_Punkty_Adresowe.zip
-  layer_name: PRG_PunktAdresowy
-  tmp_table_name: tmp_address_point_22
+  radius: 500.
   tmp_table_schema: tmp
-  geometry_column_name: pozycja
+  output_path: path/to/pvgis
 
-data_analyzer:
-  terc: '2212011'
-  output_path: report_output
+merge_config:
+  h3_resolution: 7
+  gini_in_topsis: FALSE
+  gini_lorenz: FALSE
+  gini_method: "trapz"
+  classification_method: "topsis"
+  coord_system: "EPSG:2180"
+  complex_distance: 10
+  string_max_distance: 0.1
+  string_param: 1
+  string_method: "cosine"
+  expanded_logs: TRUE
+  trash_threshold: 0.25
+  h3_name: "h3_index"
+  avg_flat: 68.3
+  output_path: path/to/merge/output
 ```
 
-## Przygotowanie pliku.env
-Aby utworzyć plik .env można posłużyć się template w repozytorium:
-```bash
+---
 
-  cp template.env .env
-```
+## Development
 
-Wszystkie pola są wymagane, przykład poniżej:
-```
-POSTGRES_PORT=5432
-POSTGRES_HOST=localhost
-POSTGRES_DB="postgres"
-POSTGRES_USER="postgres"
-POSTGRES_PASSWORD="postgres"
-POSTGRES_DB_AIRFLOW=airflow
-LOG_CFG=logging.yml
-```
+### Available Make Targets
 
+| Target | Description |
+|--------|-------------|
+| `make help` | Show available targets |
+| `make check-tools` | Verify GDAL tools (ogr2ogr, gdalinfo) are available |
+| `make install` | Create venv and install main dependencies |
+| `make install-dev` | Install dev dependencies and pre-commit hooks |
+| `make lint` | Run ruff formatter and linter |
+| `make test` | Run tests with coverage |
+| `make clean` | Remove temporary files and venv |
+| `make build-airflow` | Build and start Airflow services |
+| `make build-database` | Build database and run migrations |
+| `make docs` | Build Sphinx documentation |
 
-## Migracja bazy danych
+### Database Migrations
 
-1. Jeśli potrzebujesz, wprowadź zmiany do klasy modelu w katalogu `datafusion/database/models/`,
-2. Ustaw katalog główny projektu jako aktualny katalog roboczy,
-3. Ustaw zmienne środowiskowe w swojej sesji bash. Jeśli używasz pliku `.env`, wpisz poniższą komendę, aby ustawić zmienne:
+1. Make changes to models in `datafusion/database/models/`
+2. Ensure your `.env` is loaded:
 ```bash
 export $(cat .env | xargs)
 ```
-4. Jeśli nie skonfigurowano `Alembic` w projekcie, należy go zainicjować:
+3. Create a new migration:
 ```bash
-alembic init alembic
+alembic revision --autogenerate -m "Brief description"
 ```
-W przeciwnym razie upewnij się, że jesteś na szczycie drzewa migracji:
-```bash
-alembic upgrade head
-```
-5. Utwórz nowy skrypt migracji:
-```bash
-alembic revision --autogenerate -m "Krótki opis wprowadzonych zmian"
-```
-Ta komenda dodaje nowy skrypt migracji w katalogu datafusion/alembic/versions.
-Przejrzyj nowo utworzony plik ręcznie i upewnij się, że dodałeś go do repozytorium git.
-6. Uruchom skrypt migracji
-
+4. Apply migrations:
 ```bash
 alembic upgrade head
 ```
 
-## CLI
+### Building Documentation
 
-Możesz użyć interfejsu wiersza poleceń (CLI) do uruchomienia `datafusion`
-#### Aby zaimportować dane do swojej bazy danych, uruchom poniższe polecenia w określonej kolejności:
-
-Wczytaj dane z Bazy Danych Obiektów Topograficznych ([źródło](https://www.geoportal.gov.pl/pl/dane/baza-danych-obiektow-topograficznych-bdot10k/)):
 ```bash
-bdot -c config.yml
+make docs
 ```
 
-Wczytaj dane z Granic Administracyjnych — część Państwowego Rejestru Granic ([źródło](https://www.geoportal.gov.pl/pl/dane/panstwowy-rejestr-granic-prg/))
-```bash
-borders -c config.yml
-```
+Documentation will be available at `docs/build/index.html`.
 
-Wczytaj dane z Sieci Uzbrojenia Terenu ([źródło](https://www.geoportal.gov.pl/pl/dane/uzbrojenie-terenu-gesut/))
-```bash
-kiut -c config.yml
-```
-
-Wczytaj dane z pliku xlsx, przygotowanego przez użytkownika, który zawiera dane o ogrzewaniu ([źródło](https://www.gunb.gov.pl/podmenu/1713))
-```bash
-ceeb -c config.yml
+### Project Structure
 
 ```
-
-Wczytaj dane z Krajowego Rejestru Granic ([źródło](https://www.geoportal.gov.pl/pl/dane/panstwowy-rejestr-granic-prg/))
-```bash
-prg -c config.yml
+datafusion/
+├── runners/           # CLI entry points
+├── readers/           # Data extraction logic
+├── database/          # SQLAlchemy models and sessions
+├── configs/           # Pydantic configuration schemas
+├── utils/             # Helper functions
+├── alembic/           # Database migrations
+├── reporting/         # Excel report generation
+├── kiut/              # Utilities network processing
+├── pvgis/             # Solar potential data processing
+├── postprocessing/    # Data post-processing
+└── ceeb_bdot_merger/  # CEEB and BDOT merging
 ```
 
+### Running Tests
 
-Pobierz dane z PVGIS ([źródło](https:https://https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/getting-started-pvgis/api-non-interactive-service_en))
 ```bash
-pvgis -c config.yml
-```
-Połącz dane adresowe z danymi PVGIS
-```bash
-pvgis_merger -c config.yml
+make test
 ```
 
-Pobierz dane z bazy i zapisz je do pliku
+### Code Style
+
+This project uses [ruff](https://docs.astral.sh/ruff/) for linting and formatting:
+
 ```bash
-report -c config.yml
+make lint
 ```
 
-> **_UWAGA:_** Uruchamianie komend w innej kolejności może powodować błędy. Każdy skrypt może być zależny od poprzedniego.
+---
 
-## Tworzenie dokumentacji
-Do tworzenia dokumentacji korzystamy ze sphinxa i rozszerzenia sphinx-intl
-Makefile w katalogu `docs` jest stworzony automatycznie przez narzędzie sphinx
-i dlatego jest w oddzielnym katalogu, aby nie powodować konfliktów z głównym Makefilem.
+## Docker Services
 
-Przykłady
-   * https://www.sphinx-doc.org/en/master/usage/advanced/intl.html
-   * https://www.codingwiththomas.com/blog/my-sphinx-best-practice-for-a-multiversion-documentation-in-different-languages
+### Database
 
-Zainstaluj wymagania opcjonalne docs:
 ```bash
-pip install -e ".[docs]"
+make build-database
 ```
 
-Przejdź do katalogu docs
+This creates a PostgreSQL database with PostGIS extension.
+
+### Airflow
+
 ```bash
-cd docs
+make build-airflow
 ```
 
-Uruchom tworzenie tekstu do tłumaczeń:
-```bash
-make gettext
-```
+Starts Airflow webserver, scheduler, triggerer, and CLI services.
 
-Uruchom aktualizacje plików po z tłumaczeniami:
-```bash
-sphinx-intl update -p _build/gettext -l pl
-```
+---
 
-W katalogu `docs/locales/pl/LC_MESSAGES` znajdziesz pliki po które trzeba przetłumaczyć, zaktualizować.
+## License
 
-Po ich zapisaniu uruchom:
-aby mieć dokumentacje po polsku
-```bash
-make -e SPHINXOPTS="-D language='pl'" html
-```
-lub aby mieć dokumentacje po angielsku
-```bash
-make -e SPHINXOPTS="-D language='en'" html
-```
-Dokumentajca utworzy się w katalogu `docs/_build`
-
-Czasem sphinx się zacina i trzeba wyczyścić build
-```bash
-make clean
-```
+IDEA NCBJ

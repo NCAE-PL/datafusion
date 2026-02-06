@@ -83,8 +83,7 @@ class BDOTReader(Reader):
         jsonized_cols = [
             column(col.name)
             for col in raw_table.columns
-            if col.name != self.config.geom_col_name
-            and col.name not in self.config.source_column_map
+            if col.name != self.config.geom_col_name and col.name not in self.config.source_column_map
         ]
 
         geom = column(self.config.geom_col_name)
@@ -97,30 +96,17 @@ class BDOTReader(Reader):
             geom.label(BDOT10k.geom.name),
             build_json_column(jsonized_cols).label(BDOT10k.other.name),
         ]
-        columns.extend(
-            [
-                column(col).label(label)
-                for col, label in self.config.source_column_map.items()
-            ]
-        )
+        columns.extend([column(col).label(label) for col, label in self.config.source_column_map.items()])
         _logger.debug("Inserting bdot data")
-        ins = build_insert(
-            columns=columns, source=raw_table, destination=BDOT10k.__table__
-        )
+        ins = build_insert(columns=columns, source=raw_table, destination=BDOT10k.__table__)
         session.execute(ins, {placeholder: import_id})
 
     def _fetch_layer(self, content: BinaryIO, tmp_dir: Path) -> Path | None:
         _logger.info("Fetching layer from %s", tmp_dir)
         with ZipFile(content) as _zip:
-            building_xmls = [
-                file
-                for file in _zip.infolist()
-                if self.config.layer_name in file.filename
-            ]
+            building_xmls = [file for file in _zip.infolist() if self.config.layer_name in file.filename]
             if len(building_xmls) != 1:
-                raise ValueError(
-                    f"Layer name {self.config.layer_name} not found config"
-                )
+                raise ValueError(f"Layer name {self.config.layer_name} not found config")
             # TODO: Print all available layers in xml
             building_xml = building_xmls[0]
             filepath = _zip.extract(building_xml.filename, path=tmp_dir)

@@ -26,9 +26,7 @@ class BDOTConfig(BaseModel):
     def _set_url(self) -> str:
         nr_wojewodztwa = self.terc[:2]
         nr_powiatu = self.terc[2:4]
-        return urljoin(
-            BDOT_BASE_URL, f"{nr_wojewodztwa}/{nr_wojewodztwa}{nr_powiatu}_GML.zip"
-        )
+        return urljoin(BDOT_BASE_URL, f"{nr_wojewodztwa}/{nr_wojewodztwa}{nr_powiatu}_GML.zip")
 
     @staticmethod
     def _get_map_from_json(file: Path) -> dict[str, str]:

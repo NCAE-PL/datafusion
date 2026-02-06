@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import List, Tuple
 
 import pandas as pd
 from sqlalchemy.engine import Engine
@@ -10,14 +9,12 @@ from sqlalchemy.engine import Engine
 from datafusion.postprocessing.helpers.helpers_assign_termo import (
     apply_termo_scoring,
     attach_termo_flags,
-    distinct_keep_first,
     ensure_all_blank_ids_done,
     join_evaluation_and_scores,
     left_join_sample_features,
     log_missing_patterns,
     log_termo_summary,
     normalize_colnames,
-    normalize_merged_id,
     post_adjustments_and_join_demand,
     trim_whitespace,
 )
@@ -37,7 +34,9 @@ logger = logging.getLogger(__name__)
 # ---------------------------
 
 
-def read_inputs_assign(base_directory: Path, engine: Engine) -> Tuple[
+def read_inputs_assign(
+    base_directory: Path, engine: Engine
+) -> tuple[
     pd.DataFrame,
     pd.DataFrame,
     pd.DataFrame,
@@ -69,10 +68,10 @@ def read_inputs_assign(base_directory: Path, engine: Engine) -> Tuple[
     random_sample = load_data_from_database(engine, "wylosowane3")
 
     if blank_inventory.empty:
-        raise ValueError(f"Inventory is empty")
+        raise ValueError("Inventory is empty")
 
     if random_sample.empty:
-        raise ValueError(f"Wylosowane is empty")
+        raise ValueError("Wylosowane is empty")
 
     if demand.empty:
         logger.warning("Demand file is empty: %s", demand_path)
@@ -99,16 +98,14 @@ def read_inputs_assign(base_directory: Path, engine: Engine) -> Tuple[
         [column for column in key_columns if column in demand.columns],
     )
 
-    inventory_files: List[Path] = sorted(
+    inventory_files: list[Path] = sorted(
         (path for path in inventory_directory.glob("*.xlsx") if path.is_file()),
         key=lambda path: path.name.lower(),
     )
     if not inventory_files:
-        raise FileNotFoundError(
-            f"No personal inventory files (*.xlsx) in: {inventory_directory}"
-        )
+        raise FileNotFoundError(f"No personal inventory files (*.xlsx) in: {inventory_directory}")
 
-    inventory_parts: List[pd.DataFrame] = []
+    inventory_parts: list[pd.DataFrame] = []
     for file_path in inventory_files:
         part_dataframe = pd.read_excel(file_path, engine="openpyxl")
         part_dataframe = trim_whitespace(
@@ -123,13 +120,9 @@ def read_inputs_assign(base_directory: Path, engine: Engine) -> Tuple[
     if inventory_parts:
         inventory = pd.concat(inventory_parts, ignore_index=True, copy=False)
     else:
-        raise ValueError(
-            f"All personal inventory files in {inventory_directory} are empty or have no 'Zrobione' rows."
-        )
+        raise ValueError(f"All personal inventory files in {inventory_directory} are empty or have no 'Zrobione' rows.")
 
-    inventory = trim_whitespace(
-        inventory, [column for column in key_columns if column in inventory.columns]
-    )
+    inventory = trim_whitespace(inventory, [column for column in key_columns if column in inventory.columns])
 
     if "id" in inventory.columns:
         inventory = inventory.drop_duplicates(subset=["id"], keep="first").copy()
@@ -137,9 +130,7 @@ def read_inputs_assign(base_directory: Path, engine: Engine) -> Tuple[
     inventory = inventory.drop(columns=["street_view"], errors="ignore")
 
     if inventory.empty:
-        raise ValueError(
-            f"Merged inventory is empty after cleaning in folder: {inventory_directory}"
-        )
+        raise ValueError(f"Merged inventory is empty after cleaning in folder: {inventory_directory}")
 
     rs = set(random_sample["merged_id"].dropna().astype(str))
     bi = (
@@ -167,9 +158,7 @@ def read_inputs_assign(base_directory: Path, engine: Engine) -> Tuple[
     )
 
     if "rodzaj_budynku" in random_sample.columns:
-        random_sample = random_sample.rename(
-            columns={"rodzaj_budynku": "Rodzaj_budynku"}
-        )
+        random_sample = random_sample.rename(columns={"rodzaj_budynku": "Rodzaj_budynku"})
 
     if "rodzaj_budynku" in inventory.columns:
         inventory = inventory.rename(columns={"rodzaj_budynku": "Rodzaj_budynku"})
@@ -189,7 +178,7 @@ def read_inputs_assign(base_directory: Path, engine: Engine) -> Tuple[
 def load_evaluation_tables(
     base_directory: Path,
     inventory_type: str,
-) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """
     Load Excel sheets from (base_directory.parent)/'termo_data/punktacja_termo.xlsx'
 
@@ -198,27 +187,17 @@ def load_evaluation_tables(
     - roof_scoring_table: filtered + first column renamed to 'Dach'
     - age_scoring_table : filtered + first column renamed to 'Wiek_budynku_p_modern'
     """
-    evaluation_workbook_path = (
-        base_directory.parent / "termo_data" / "punktacja_termo.xlsx"
-    ).resolve()
+    evaluation_workbook_path = (base_directory.parent / "termo_data" / "punktacja_termo.xlsx").resolve()
     if not evaluation_workbook_path.exists():
-        raise FileNotFoundError(
-            f"Evaluation workbook not found: {evaluation_workbook_path}"
-        )
+        raise FileNotFoundError(f"Evaluation workbook not found: {evaluation_workbook_path}")
 
     logger.info("Reading evaluation workbook: %s", evaluation_workbook_path)
 
-    thermal_evaluation = pd.read_excel(
-        evaluation_workbook_path, sheet_name=inventory_type, engine="openpyxl"
-    )
-    scoring = pd.read_excel(
-        evaluation_workbook_path, sheet_name="punktacja", engine="openpyxl"
-    )
+    thermal_evaluation = pd.read_excel(evaluation_workbook_path, sheet_name=inventory_type, engine="openpyxl")
+    scoring = pd.read_excel(evaluation_workbook_path, sheet_name="punktacja", engine="openpyxl")
 
     if thermal_evaluation.empty:
-        raise ValueError(
-            f"Thermal evaluation sheet '{inventory_type}' is empty in: {evaluation_workbook_path}"
-        )
+        raise ValueError(f"Thermal evaluation sheet '{inventory_type}' is empty in: {evaluation_workbook_path}")
     if scoring.empty:
         raise ValueError(f"Sheet 'punktacja' is empty in: {evaluation_workbook_path}")
 
@@ -232,11 +211,7 @@ def load_evaluation_tables(
     ]
     thermal_evaluation = trim_whitespace(
         thermal_evaluation,
-        [
-            column
-            for column in evaluation_columns
-            if column in thermal_evaluation.columns
-        ],
+        [column for column in evaluation_columns if column in thermal_evaluation.columns],
     )
     scoring = trim_whitespace(
         scoring,
@@ -251,40 +226,26 @@ def load_evaluation_tables(
     roof_scoring_table = scoring.loc[scoring["Parameter"] == "Dach"].copy()
     roof_scoring_table = roof_scoring_table.drop(columns=["Parameter"], errors="ignore")
     if roof_scoring_table.empty:
-        raise ValueError(
-            "Table 'roof_scoring_table' is empty (no rows with Parameter == 'Dach')."
-        )
+        raise ValueError("Table 'roof_scoring_table' is empty (no rows with Parameter == 'Dach').")
     first_column = roof_scoring_table.columns[0]
     roof_scoring_table = roof_scoring_table.rename(columns={first_column: "Dach"})
 
-    age_scoring_table = scoring.loc[
-        scoring["Parameter"] == "Wiek_budynku_p_modern"
-    ].copy()
+    age_scoring_table = scoring.loc[scoring["Parameter"] == "Wiek_budynku_p_modern"].copy()
     age_scoring_table = age_scoring_table.drop(columns=["Parameter"], errors="ignore")
     if age_scoring_table.empty:
-        raise ValueError(
-            "Table 'age_scoring_table' is empty (no rows with Parameter == 'Wiek_budynku_p_modern')."
-        )
+        raise ValueError("Table 'age_scoring_table' is empty (no rows with Parameter == 'Wiek_budynku_p_modern').")
     first_column = age_scoring_table.columns[0]
-    age_scoring_table = age_scoring_table.rename(
-        columns={first_column: "Wiek_budynku_p_modern"}
-    )
+    age_scoring_table = age_scoring_table.rename(columns={first_column: "Wiek_budynku_p_modern"})
 
     roof_scoring_table = trim_whitespace(
         roof_scoring_table,
-        (
-            ["Rodzaj_budynku", "Dach"]
-            if {"Rodzaj_budynku", "Dach"}.issubset(roof_scoring_table.columns)
-            else None
-        ),
+        (["Rodzaj_budynku", "Dach"] if {"Rodzaj_budynku", "Dach"}.issubset(roof_scoring_table.columns) else None),
     )
     age_scoring_table = trim_whitespace(
         age_scoring_table,
         (
             ["Rodzaj_budynku", "Wiek_budynku_p_modern"]
-            if {"Rodzaj_budynku", "Wiek_budynku_p_modern"}.issubset(
-                age_scoring_table.columns
-            )
+            if {"Rodzaj_budynku", "Wiek_budynku_p_modern"}.issubset(age_scoring_table.columns)
             else None
         ),
     )
@@ -372,9 +333,7 @@ def run_assign_termo_class(
         age_scoring_table,
     ) = load_evaluation_tables(base_city_directory, inventory_type)
 
-    inventory = join_evaluation_and_scores(
-        inventory, thermal_evaluation, roof_scoring_table, age_scoring_table
-    )
+    inventory = join_evaluation_and_scores(inventory, thermal_evaluation, roof_scoring_table, age_scoring_table)
 
     inventory = apply_termo_scoring(
         inventory,
@@ -400,12 +359,8 @@ def run_assign_termo_class(
         "heat_water",
         "klima",
     ]
-    columns_to_join = [
-        column for column in selected_columns if column in inventory.columns
-    ]
-    missing_inventory_columns = [
-        column for column in selected_columns if column not in inventory.columns
-    ]
+    columns_to_join = [column for column in selected_columns if column in inventory.columns]
+    missing_inventory_columns = [column for column in selected_columns if column not in inventory.columns]
     if missing_inventory_columns:
         logger.warning(
             "Some columns for estimation are missing in inventory: %s",

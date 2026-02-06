@@ -9,9 +9,7 @@ class GeomapRGBAArray:
     Class for representing a geomap with RGBA data.
     """
 
-    def __init__(
-        self, array: np.ndarray, min_x: float, min_y: float, max_x: float, max_y: float
-    ) -> None:
+    def __init__(self, array: np.ndarray, min_x: float, min_y: float, max_x: float, max_y: float) -> None:
         """
         Constructor of GeomapRGBAArray class.
 
@@ -51,10 +49,7 @@ class GeomapRGBAArray:
             msg = "self.array should be 3 dimension array"
             raise ValueError(msg)
         if arr.shape[2] == 4:
-            msg = (
-                "self.array should be 3 dimension array that represents R,G,B and alpha"
-                " channel"
-            )
+            msg = "self.array should be 3 dimension array that represents R,G,B and alpha channel"
             raise ValueError(msg)
         self._array = arr
 

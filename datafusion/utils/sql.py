@@ -16,9 +16,7 @@ def build_json_column(
     tmp_alias = "d"
     json_ = func.json_strip_nulls(
         func.row_to_json(
-            select(column(tmp_alias))
-            .select_from(select(*jsonized_columns).alias(tmp_alias))
-            .scalar_subquery()
+            select(column(tmp_alias)).select_from(select(*jsonized_columns).alias(tmp_alias)).scalar_subquery()
         )
     )
     return json_

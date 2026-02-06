@@ -9,9 +9,7 @@ from datafusion.database.models.mapping_import_to_terc import MappingImportToTer
 from datafusion.database.session import SessionContext
 
 
-def create_import_metadata(
-    db_engine: Engine, table_name: str, metadata: dict[str, Any]
-) -> ImportMetadata:
+def create_import_metadata(db_engine: Engine, table_name: str, metadata: dict[str, Any]) -> ImportMetadata:
     with SessionContext(db_engine) as session:
         obj = ImportMetadata(table_name=table_name, meta=metadata)
         session.add(obj)
@@ -19,9 +17,7 @@ def create_import_metadata(
     return obj
 
 
-def create_import_to_terc_mapping(
-    db_engine: Engine, import_id: int, terc: str
-) -> MappingImportToTerc:
+def create_import_to_terc_mapping(db_engine: Engine, import_id: int, terc: str) -> MappingImportToTerc:
     with SessionContext(db_engine) as session:
         obj = MappingImportToTerc(import_id=import_id, terc=terc)
         session.add(obj)

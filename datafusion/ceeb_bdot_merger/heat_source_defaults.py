@@ -1,29 +1,17 @@
 """Default configuration values and mappings for heat source analysis."""
 
-from typing import Dict, List
-
 # Default numeric constants for heat source analysis
 DEFAULT_AVG_APARTMENT_AREA: float = 68.3  # Average apartment area in m2
-DEFAULT_GUS_MULTIPLICATOR: float = (
-    1.0  # GUS multiplicator for apartment count estimation
-)
-DEFAULT_MIN_SOURCE_PROPORTION: float = (
-    0.10  # Minimum source proportion threshold for multi-family buildings
-)
-DEFAULT_TRASH_THRESHOLD: float = (
-    0.25  # Threshold for removing low-weight heat source pairs
-)
+DEFAULT_GUS_MULTIPLICATOR: float = 1.0  # GUS multiplicator for apartment count estimation
+DEFAULT_MIN_SOURCE_PROPORTION: float = 0.10  # Minimum source proportion threshold for multi-family buildings
+DEFAULT_TRASH_THRESHOLD: float = 0.25  # Threshold for removing low-weight heat source pairs
 DEFAULT_FLOOR_AREA_RATIO: float = 1.0  # Default floor-to-footprint ratio fallback
 DEFAULT_MIN_APARTMENT_COUNT: int = 1  # Minimum apartment count
 DEFAULT_MAX_WEIGHT: float = 1.0  # Default max weight for heat source pairs
-DEFAULT_SINGLE_FAMILY_MAX_HEAT_SOURCES: int = (
-    1  # Max heat sources for single-family buildings
-)
+DEFAULT_SINGLE_FAMILY_MAX_HEAT_SOURCES: int = 1  # Max heat sources for single-family buildings
 
 # Default building type strings
-DEFAULT_MULTIFAMILY_BUILDING_TYPE: str = (
-    "Budynek wielorodzinny"  # Multi-family building type
-)
+DEFAULT_MULTIFAMILY_BUILDING_TYPE: str = "Budynek wielorodzinny"  # Multi-family building type
 
 # Default heat source classification strings
 DEFAULT_SOLID_FUEL_AUTO: str = "solid_fuel_auto"  # Automatic feeder solid fuel boiler
@@ -32,7 +20,7 @@ DEFAULT_BOILER_NEW: str = "boiler_new"  # New boiler classification
 DEFAULT_BOILER_OLD: str = "boiler_old"  # Old boiler classification
 
 # Default source translation map (ported from One_big_script.R)
-DEFAULT_SOURCE_TRANSLATION: Dict[str, str] = {
+DEFAULT_SOURCE_TRANSLATION: dict[str, str] = {
     "Miejska sieć ciepłownicza / ciepło systemowe / lokalna sieć ciepłownicza": "district_heating",
     "Miejska sieć ciepłownicza": "district_heating",
     "Kocioł gazowy / bojler gazowy / podgrzewacz gazowy przepływowy / kominek gazowy": "gas_boiler",
@@ -62,7 +50,7 @@ DEFAULT_SOURCE_TRANSLATION: Dict[str, str] = {
 }
 
 # Default central heating hierarchy (ported from divice_dimension.R)
-DEFAULT_CENTRAL_HIERARCHY: List[str] = [
+DEFAULT_CENTRAL_HIERARCHY: list[str] = [
     "district_heating",
     "boiler_new",
     "gas_boiler",
@@ -78,7 +66,7 @@ DEFAULT_CENTRAL_HIERARCHY: List[str] = [
 ]
 
 # Default CWU (domestic hot water) hierarchy (ported from divice_dimension.R)
-DEFAULT_CWU_HIERARCHY: List[str] = [
+DEFAULT_CWU_HIERARCHY: list[str] = [
     "district_heating",
     "boiler_new",
     "gas_boiler",
@@ -94,7 +82,7 @@ DEFAULT_CWU_HIERARCHY: List[str] = [
 ]
 
 # Default final mapping to canonical names
-DEFAULT_FINAL_MAPPING: Dict[str, str] = {
+DEFAULT_FINAL_MAPPING: dict[str, str] = {
     "gas_boiler": "Gas boiler",
     "oil_boiler": "Oil boiler",
     "boiler_new": "New solid fuel boiler (Class 5/Ekoprojekt)",

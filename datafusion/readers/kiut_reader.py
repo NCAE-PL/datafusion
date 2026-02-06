@@ -80,12 +80,8 @@ class KIUTReader(Reader):
             "layer_name": layer_name,
             CONFIG_KEY: self.config.model_dump(),
         }
-        meta_obj = create_import_metadata(
-            db_engine=self.engine, table_name=Map.__tablename__, metadata=metadata
-        )
-        create_import_to_terc_mapping(
-            db_engine=self.engine, import_id=meta_obj.id, terc=self.config.terc
-        )
+        meta_obj = create_import_metadata(db_engine=self.engine, table_name=Map.__tablename__, metadata=metadata)
+        create_import_to_terc_mapping(db_engine=self.engine, import_id=meta_obj.id, terc=self.config.terc)
         import_maps(
             db_engine=self.engine,
             layer_name=layer_name,

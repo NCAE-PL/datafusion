@@ -1,5 +1,4 @@
 from pathlib import Path
-from typing import Dict, List
 
 import pandas as pd
 import yaml
@@ -10,7 +9,7 @@ from sqlalchemy import inspect
 # ---------------------------
 
 
-def _require_columns(df: pd.DataFrame, cols: List[str], context: str = "") -> None:
+def _require_columns(df: pd.DataFrame, cols: list[str], context: str = "") -> None:
     """
     Checks if DataFrame contains required columns.
 
@@ -24,9 +23,7 @@ def _require_columns(df: pd.DataFrame, cols: List[str], context: str = "") -> No
     missing = [c for c in cols if c not in df.columns]
     if missing:
         ctx = f" ({context})" if context else ""
-        raise KeyError(
-            f"Missing columns{ctx}: {missing}. Present columns: {list(df.columns)}"
-        )
+        raise KeyError(f"Missing columns{ctx}: {missing}. Present columns: {list(df.columns)}")
 
 
 # ---------------------------
@@ -34,7 +31,7 @@ def _require_columns(df: pd.DataFrame, cols: List[str], context: str = "") -> No
 # ---------------------------
 
 
-def load_config(path: Path | str) -> Dict:
+def load_config(path: Path | str) -> dict:
     """
     Load YAML configuration.
 
@@ -45,7 +42,7 @@ def load_config(path: Path | str) -> Dict:
         Dict : yaml config
     """
     config_path = Path(path).expanduser().resolve()
-    with open(config_path, "r", encoding="utf-8") as file:
+    with open(config_path, encoding="utf-8") as file:
         return yaml.safe_load(file) or {}
 
 
@@ -98,7 +95,5 @@ def save_data_to_database(
 
 def normalize_colnames_lower(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
-    df.columns = pd.Index(df.columns).map(
-        lambda c: str(c).replace("\u00A0", " ").strip().lower()
-    )
+    df.columns = pd.Index(df.columns).map(lambda c: str(c).replace("\u00a0", " ").strip().lower())
     return df

@@ -24,7 +24,6 @@ class IPolygonizationMethodConfig(BaseModel):
 
 
 class NotBlankMapConfig(IPolygonizationMethodConfig):
-
     @property
     def name(self) -> str:
         return str(PolygonizationMethodNames.NOT_BLANK_MAP.value)

@@ -1880,7 +1880,7 @@ msgstr ""
 
 #: ../../autoapi/datafusion/utils/utils/index.rst:32
 msgid ""
-"df (pd.DataFrame): The DataFrame to validate. expected_schema (Dict[str, "
+"df (pd.DataFrame): The DataFrame to validate. expected_schema (dict[str, "
 "List[str]]): A dictionary where each key is a data type"
 msgstr ""
 
@@ -2727,7 +2727,7 @@ msgstr ""
 #~ msgid ":py:obj:`_logger <datafusion.report.report._logger>`\\"
 #~ msgstr ""
 
-#~ msgid ":py:obj:`ReportException <datafusion.report.report.ReportException>`\\"
+#~ msgid ":py:obj:`ReportError <datafusion.report.report.ReportError>`\\"
 #~ msgstr ""
 
 #~ msgid ":py:obj:`Report <datafusion.report.report.Report>`\\"

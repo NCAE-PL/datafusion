@@ -30,11 +30,4 @@ with DAG(
         trigger_dag_id="pvgis_runner_dag",
     )
 
-    (
-        trigger_bdot
-        >> trigger_borders
-        >> trigger_kiut
-        >> trigger_ceeb
-        >> trigger_address
-        >> trigger_pvgis
-    )
+    (trigger_bdot >> trigger_borders >> trigger_kiut >> trigger_ceeb >> trigger_address >> trigger_pvgis)

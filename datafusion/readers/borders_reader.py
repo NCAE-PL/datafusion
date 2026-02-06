@@ -145,9 +145,7 @@ class BordersReader(Reader):
             _logger.debug("Finishing saving results to database")
 
     @staticmethod
-    def _process_boundaries_normalization(
-        db: Session, raw_table: Table, import_id: int
-    ) -> None:
+    def _process_boundaries_normalization(db: Session, raw_table: Table, import_id: int) -> None:
         """
         This function performs boundaries normalization
         Args:
@@ -159,7 +157,7 @@ class BordersReader(Reader):
         stm = select(
             text(
                 ":import_id, left(jpt_kod_je, 6) || right(jpt_kod_je, 1) terc,"
-                " lower(jpt_nazwa_) as name, \"msgeometry\" as geom"
+                ' lower(jpt_nazwa_) as name, "msgeometry" as geom'
             )
         ).select_from(raw_table)
         # fmt: on

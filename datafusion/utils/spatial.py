@@ -1,7 +1,8 @@
-from typing import NamedTuple, Optional, Tuple
+from typing import NamedTuple
 
-from sqlalchemy.engine import Engine
 from sqlalchemy import text
+from sqlalchemy.engine import Engine
+
 from datafusion.database.session import SessionContext
 
 
@@ -27,7 +28,7 @@ class BBOX(NamedTuple):
         srsname = f"urn:ogc:def:crs:EPSG::{self.srid}"
         return f"{self.minx},{self.miny},{self.maxx},{self.maxy},{srsname}"
 
-    def to_tuple(self) -> Tuple[float, float, float, float, str]:
+    def to_tuple(self) -> tuple[float, float, float, float, str]:
         """Convert BBOX to OWSLib tuple format: (minx, miny, maxx, maxy, srsname)."""
         srsname = f"urn:ogc:def:crs:EPSG::{self.srid}"
         return (self.minx, self.miny, self.maxx, self.maxy, srsname)
@@ -37,7 +38,7 @@ class BBOX(NamedTuple):
         return self.to_string()
 
 
-def get_wfs_bbox(db_engine: Engine, terc: str, srid: int = 2180) -> Optional[BBOX]:
+def get_wfs_bbox(db_engine: Engine, terc: str, srid: int = 2180) -> BBOX | None:
     """Generate BBOX for WFS requests based on TERC code.
 
     Queries the administrative_boundary table to get the geometry bounds
@@ -84,9 +85,7 @@ def get_wfs_bbox(db_engine: Engine, terc: str, srid: int = 2180) -> Optional[BBO
     return None
 
 
-def get_wfs_bbox_tuple(
-    db_engine: Engine, terc: str, srid: int = 2180
-) -> Optional[Tuple[float, float, float, float, str]]:
+def get_wfs_bbox_tuple(db_engine: Engine, terc: str, srid: int = 2180) -> tuple[float, float, float, float, str] | None:
     """Get BBOX as tuple for OWSLib compatibility.
 
     Returns BBOX in format: (minx, miny, maxx, maxy, srsname)

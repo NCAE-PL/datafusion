@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Dict, List, Self
+from typing import Self
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -26,15 +26,13 @@ from datafusion.ceeb_bdot_merger.heat_source_defaults import (
 class CeebParams(BaseModel):
     """Represents the 'ceeb_params' section of the config."""
 
-    ceeb_merger: List[str] = Field(
-        default_factory=lambda: ["Typ_deklaracji", "ulica", "numer_porzadkowy"]
-    )
-    ceeb_boiler: List[str] = Field(default_factory=list)
-    ceeb_summary: List[str] = Field(default_factory=list)
-    ceeb_living: List[str] = Field(default_factory=list)
-    ceeb_non_living: List[str] = Field(default_factory=list)
+    ceeb_merger: list[str] = Field(default_factory=lambda: ["Typ_deklaracji", "ulica", "numer_porzadkowy"])
+    ceeb_boiler: list[str] = Field(default_factory=list)
+    ceeb_summary: list[str] = Field(default_factory=list)
+    ceeb_living: list[str] = Field(default_factory=list)
+    ceeb_non_living: list[str] = Field(default_factory=list)
     ceeb_diverge: str = "Numer_domu"
-    ceeb_important_col: List[str] = Field(default_factory=list)
+    ceeb_important_col: list[str] = Field(default_factory=list)
     ceeb_device_col: str = "Źródło_ciepła"
     ceeb_street_param: str = "Ulica"
     ceeb_number_param: str = "Numer_budynku"
@@ -45,7 +43,7 @@ class CeebParams(BaseModel):
     ceeb_lokal_col: str = "Numer_lokalu"
     ceeb_cwu: str = "C.W.U."
     ceeb_co: str = "C.O."
-    ind_var: List[str] = Field(default_factory=list)
+    ind_var: list[str] = Field(default_factory=list)
 
 
 class BdotParams(BaseModel):
@@ -60,32 +58,30 @@ class BdotParams(BaseModel):
     bdot_detail: str = "funkcja_szczegolowa_budynku"
     bdot_heat: str = "heat_connected"
     heat_distance: str = "heat_distance"
-    h3_excluded_type: List[str] = Field(default_factory=list)
-    bdot_col_output: List[str] = Field(default_factory=list)
-    bdot_addr_var: List[str] = Field(default_factory=list)
+    h3_excluded_type: list[str] = Field(default_factory=list)
+    bdot_col_output: list[str] = Field(default_factory=list)
+    bdot_addr_var: list[str] = Field(default_factory=list)
     bdot_addr_distance: str = "addr_distance"
     bdot_id: str = "id"
     bdot_merge_var: str = "nazwa_funkcji_ogolnej"
-    bdot_binary_var: List[str] = Field(default_factory=list)
-    bdot_sum_var: List[str] = Field(default_factory=list)
-    living_bdot: List[str] = Field(default_factory=list)
-    multifamily_bdot: List[str] = Field(default_factory=list)
-    non_inventory_build: List[str] = Field(default_factory=list)
+    bdot_binary_var: list[str] = Field(default_factory=list)
+    bdot_sum_var: list[str] = Field(default_factory=list)
+    living_bdot: list[str] = Field(default_factory=list)
+    multifamily_bdot: list[str] = Field(default_factory=list)
+    non_inventory_build: list[str] = Field(default_factory=list)
 
 
 class JoiningParams(BaseModel):
     """Represents the 'joining_params' section of the config."""
 
     var_ceeb: str = "Rodzaj_budynku_A"
-    ceeb_single: str = (
-        "Budynek jednorodzinny (w tym w zabudowie bliźniaczej i szeregowej)"
-    )
+    ceeb_single: str = "Budynek jednorodzinny (w tym w zabudowie bliźniaczej i szeregowej)"
     ceeb_multi: str = "Budynek wielorodzinny"
     ceeb_other: str = "Budynek zbiorowego zamieszkania"
-    single_order: List[str] = Field(default_factory=list)
-    multi_order: List[str] = Field(default_factory=list)
-    other_order: List[str] = Field(default_factory=list)
-    nonliving_order: List[str] = Field(default_factory=list)
+    single_order: list[str] = Field(default_factory=list)
+    multi_order: list[str] = Field(default_factory=list)
+    other_order: list[str] = Field(default_factory=list)
+    nonliving_order: list[str] = Field(default_factory=list)
 
 
 class HeatSourceAnalysisParams(BaseModel):
@@ -95,18 +91,10 @@ class HeatSourceAnalysisParams(BaseModel):
     available keyword parameters.
     """
 
-    source_translation: Dict[str, str] = Field(
-        default_factory=lambda: DEFAULT_SOURCE_TRANSLATION.copy()
-    )
-    central_hierarchy: List[str] = Field(
-        default_factory=lambda: DEFAULT_CENTRAL_HIERARCHY.copy()
-    )
-    cwu_hierarchy: List[str] = Field(
-        default_factory=lambda: DEFAULT_CWU_HIERARCHY.copy()
-    )
-    final_mapping: Dict[str, str] = Field(
-        default_factory=lambda: DEFAULT_FINAL_MAPPING.copy()
-    )
+    source_translation: dict[str, str] = Field(default_factory=lambda: DEFAULT_SOURCE_TRANSLATION.copy())
+    central_hierarchy: list[str] = Field(default_factory=lambda: DEFAULT_CENTRAL_HIERARCHY.copy())
+    cwu_hierarchy: list[str] = Field(default_factory=lambda: DEFAULT_CWU_HIERARCHY.copy())
+    final_mapping: dict[str, str] = Field(default_factory=lambda: DEFAULT_FINAL_MAPPING.copy())
     avg_apartment_area: float = Field(
         default=DEFAULT_AVG_APARTMENT_AREA,
         gt=0,
@@ -134,9 +122,7 @@ class HeatSourceAnalysisParams(BaseModel):
         default=DEFAULT_TRASH_THRESHOLD,
         gt=0,
         le=1,
-        description=(
-            "Threshold used when iteratively pruning low-weight heat source pairs."
-        ),
+        description=("Threshold used when iteratively pruning low-weight heat source pairs."),
     )
     multifamily_building_type: str = Field(
         default=DEFAULT_MULTIFAMILY_BUILDING_TYPE,
@@ -204,9 +190,7 @@ class MergeConfig(BaseModel):
     ceeb_params: CeebParams = Field(default_factory=CeebParams)
     bdot_params: BdotParams = Field(default_factory=BdotParams)
     joining_params: JoiningParams = Field(default_factory=JoiningParams)
-    heat_source_analysis_params: HeatSourceAnalysisParams = Field(
-        default_factory=HeatSourceAnalysisParams
-    )
+    heat_source_analysis_params: HeatSourceAnalysisParams = Field(default_factory=HeatSourceAnalysisParams)
 
     @model_validator(mode="after")
     def validate_model(self) -> Self:
@@ -237,9 +221,7 @@ class MergeConfig(BaseModel):
             "distance",
             "topsis",
         }:
-            errors.append(
-                "classification_method must be one of: average, volatility, distance, topsis"
-            )
+            errors.append("classification_method must be one of: average, volatility, distance, topsis")
 
         # numeric bounds
         if not (self.complex_distance > 1):
@@ -261,15 +243,11 @@ class MergeConfig(BaseModel):
             "soundex",
         }
         if self.string_method not in allowed_string_methods:
-            errors.append(
-                "string_method must be one of: sa, lv, dl, hamming, lcs, qgram, cosine, jaccard, jw, soundex"
-            )
+            errors.append("string_method must be one of: sa, lv, dl, hamming, lcs, qgram, cosine, jaccard, jw, soundex")
 
         # special-case: if using 'jw' method, require smaller max distance (<= 0.25)
         if self.string_method == "jw" and not (0 < self.string_max_distance <= 0.25):
-            errors.append(
-                "for 'jw' string_method, string_max_distance must be > 0 and <= 0.25"
-            )
+            errors.append("for 'jw' string_method, string_max_distance must be > 0 and <= 0.25")
 
         if errors:
             raise ValueError("; ".join(errors))

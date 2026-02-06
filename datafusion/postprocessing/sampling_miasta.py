@@ -3,13 +3,10 @@ from __future__ import annotations
 import logging
 import traceback
 from pathlib import Path
-from typing import Dict
 
 import numpy as np
 import pandas as pd
 from sqlalchemy.engine import Engine
-
-_logger = logging.getLogger(__name__)
 
 from datafusion.postprocessing.helpers.helpers_global import (
     _require_columns,
@@ -27,6 +24,8 @@ from datafusion.postprocessing.helpers.helpers_sampling_miasta import (
     strata_multiway_cubeish,
 )
 
+_logger = logging.getLogger(__name__)
+
 # ---------------------------
 # Config I/O + Inputs
 # ---------------------------
@@ -40,7 +39,7 @@ def read_inputs_sampling(base_directory: Path, engine: Engine) -> tuple[pd.DataF
     sampling_frame = load_data_from_database(engine, "operat_losowania")
 
     if sampling_frame.empty:
-        raise ValueError(f"read_inputs_sampling: input operat_losowania.xlsx is empty")
+        raise ValueError("read_inputs_sampling: input operat_losowania.xlsx is empty")
 
     return sampling_frame
 
@@ -50,9 +49,7 @@ def read_inputs_sampling(base_directory: Path, engine: Engine) -> tuple[pd.DataF
 # ---------------------------
 
 
-def make_inventory_df(
-    sample_frame: pd.DataFrame, config: Dict, columns: Dict[str, str]
-) -> pd.DataFrame:
+def make_inventory_df(sample_frame: pd.DataFrame, config: dict, columns: dict[str, str]) -> pd.DataFrame:
     """One row per merged_id, choose max pow_uzytkowa_m2 within id."""
     if sample_frame.empty:
         _logger.warning("make_inventory_df: sample_frame is empty.")
@@ -84,16 +81,12 @@ def make_inventory_df(
 
     area_column = config["columns"].get("pow_uzytkowa")
     if area_column and area_column in dataframe.columns:
-        dataframe = dataframe.sort_values(
-            [columns["merged_id"], area_column], ascending=[True, False]
-        )
+        dataframe = dataframe.sort_values([columns["merged_id"], area_column], ascending=[True, False])
     else:
         dataframe = dataframe.sort_values([columns["merged_id"]])
 
     dataframe = dataframe.drop_duplicates(subset=[columns["merged_id"]], keep="first")
-    dataframe = dataframe.loc[
-        :, [c for c in keep_columns if c in dataframe.columns]
-    ].copy()
+    dataframe = dataframe.loc[:, [c for c in keep_columns if c in dataframe.columns]].copy()
 
     for new_column in config.get("output", {}).get("add_empty_inventory_cols", []):
         if new_column not in dataframe.columns:
@@ -101,32 +94,22 @@ def make_inventory_df(
     return dataframe
 
 
-def assign_surveyors_by_street(
-    inventory_frame: pd.DataFrame, config: dict, columns: dict
-) -> pd.DataFrame:
+def assign_surveyors_by_street(inventory_frame: pd.DataFrame, config: dict, columns: dict) -> pd.DataFrame:
     """Round-robin within each street."""
     if inventory_frame.empty:
         _logger.warning("assign_surveyors_by_street: inventory_frame is empty.")
         return inventory_frame.copy()
 
     street_column = columns["street"]
-    _require_columns(
-        inventory_frame, [street_column], context="assign_surveyors_by_street"
-    )
+    _require_columns(inventory_frame, [street_column], context="assign_surveyors_by_street")
 
     num_surveyors = int(config.get("inventory_assignment", {}).get("num_surveyors", 6))
-    label_prefix = str(
-        config.get("inventory_assignment", {}).get("label_prefix", "Osoba_")
-    )
+    label_prefix = str(config.get("inventory_assignment", {}).get("label_prefix", "Osoba_"))
     start_label = int(config.get("inventory_assignment", {}).get("start_label", 1))
-    labels = [
-        f"{label_prefix}{i}" for i in range(start_label, start_label + num_surveyors)
-    ]
+    labels = [f"{label_prefix}{i}" for i in range(start_label, start_label + num_surveyors)]
     output = inventory_frame.copy()
     output["__row_index_within_street"] = output.groupby(street_column).cumcount()
-    output["przydzial"] = output["__row_index_within_street"].map(
-        lambda k: labels[k % num_surveyors]
-    )
+    output["przydzial"] = output["__row_index_within_street"].map(lambda k: labels[k % num_surveyors])
     output = output.drop(columns="__row_index_within_street")
     return output
 
@@ -147,15 +130,11 @@ def summarize_sample_by_kind(
     )
 
     grouped = (
-        sample_frame.groupby(kind_col, dropna=False)
-        .agg(n=(kind_col, "size"), w_sum=(weight_col, "sum"))
-        .reset_index()
+        sample_frame.groupby(kind_col, dropna=False).agg(n=(kind_col, "size"), w_sum=(weight_col, "sum")).reset_index()
     )
     total_weight = grouped["w_sum"].sum()
     grouped["w_share"] = (grouped["w_sum"] / total_weight) if total_weight else 0.0
-    return grouped.sort_values(
-        ["w_share", "w_sum", "n"], ascending=False, ignore_index=True
-    )
+    return grouped.sort_values(["w_share", "w_sum", "n"], ascending=False, ignore_index=True)
 
 
 def balance_quality(
@@ -193,11 +172,7 @@ def balance_quality(
     marginal_rows = []
     for variable in marginal_strata or []:
         pop = pop_df.groupby(variable, dropna=False)[weight_col].sum().rename("pop_w")
-        smp = (
-            sample_df.groupby(variable, dropna=False)[weight_col]
-            .sum()
-            .rename("sample_w")
-        )
+        smp = sample_df.groupby(variable, dropna=False)[weight_col].sum().rename("sample_w")
         both = pd.concat([pop, smp], axis=1).fillna(0.0).reset_index()
         both["variable"] = variable
         both["ratio"] = both.apply(
@@ -214,19 +189,9 @@ def balance_quality(
 
     aux_rows = []
     for variable in aux_vars or []:
-        pop_wx = float(
-            (pop_df.get(variable, pd.Series(0.0)) * pop_df[weight_col]).sum(skipna=True)
-        )
-        smp_wx = float(
-            (sample_df.get(variable, pd.Series(0.0)) * sample_df[weight_col]).sum(
-                skipna=True
-            )
-        )
-        ratio = (
-            (smp_wx / pop_wx)
-            if pop_wx not in (0.0, None) and pd.notna(pop_wx)
-            else np.nan
-        )
+        pop_wx = float((pop_df.get(variable, pd.Series(0.0)) * pop_df[weight_col]).sum(skipna=True))
+        smp_wx = float((sample_df.get(variable, pd.Series(0.0)) * sample_df[weight_col]).sum(skipna=True))
+        ratio = (smp_wx / pop_wx) if pop_wx not in (0.0, None) and pd.notna(pop_wx) else np.nan
         aux_rows.append(
             {
                 "variable": variable,
@@ -235,9 +200,7 @@ def balance_quality(
                 "ratio": ratio,
             }
         )
-    df_aux = pd.DataFrame(
-        aux_rows, columns=["variable", "pop_wx", "sample_wx", "ratio"]
-    )
+    df_aux = pd.DataFrame(aux_rows, columns=["variable", "pop_wx", "sample_wx", "ratio"])
     return df_marginal, df_aux
 
 
@@ -256,9 +219,7 @@ def run_sampling_miasta(
         config = load_config(cfg_path)
 
         if "columns" not in config or "sampling" not in config:
-            raise KeyError(
-                f"Config '{cfg_path}' must contain 'columns' and 'sampling' sections."
-            )
+            raise KeyError(f"Config '{cfg_path}' must contain 'columns' and 'sampling' sections.")
 
         columns = config["columns"]
         sampling_config = config["sampling"]
@@ -270,9 +231,7 @@ def run_sampling_miasta(
         _logger.info("Number of rows after filters: %d", len(sampling_frame))
 
         if sampling_frame.empty:
-            raise RuntimeError(
-                "run_sampling_miasta: no rows left after applying filters – aborting."
-            )
+            raise RuntimeError("run_sampling_miasta: no rows left after applying filters – aborting.")
 
         sampling_frame = fill_power_columns(sampling_frame, columns)
 
@@ -285,9 +244,7 @@ def run_sampling_miasta(
             context="run_sampling_miasta – base columns",
         )
 
-        levels_alpha = sorted(
-            sampling_frame[strata_column].dropna().astype(str).unique().tolist()
-        )
+        levels_alpha = sorted(sampling_frame[strata_column].dropna().astype(str).unique().tolist())
         _logger.info("Available building divisions (by filters): %s", levels_alpha)
 
         building_type_column = columns["rodzaj_budynku"]
@@ -327,39 +284,23 @@ def run_sampling_miasta(
             )
             .reset_index()
         )
-        _logger.info(
-            "Latent_area per stratum:\n%s", latent_summary.to_string(index=False)
-        )
+        _logger.info("Latent_area per stratum:\n%s", latent_summary.to_string(index=False))
 
         _logger.info("CFG path: %s", Path(cfg_path).resolve())
         _logger.info(
             "CFG sampling.size_by_stratum (raw): %s",
             config["sampling"].get("size_by_stratum"),
         )
-        _logger.info(
-            "CFG sampling.size_vector (raw): %s", config["sampling"].get("size_vector")
-        )
+        _logger.info("CFG sampling.size_vector (raw): %s", config["sampling"].get("size_vector"))
 
-        size_map = normalize_size_map(
-            sampling_frame, strata_column, config["sampling"]["size_by_stratum"]
-        )
+        size_map = normalize_size_map(sampling_frame, strata_column, config["sampling"]["size_by_stratum"])
         _logger.info("size_by_stratum used (normalized): %s", size_map)
 
-        levels = sorted(
-            sampling_frame[strata_column]
-            .dropna()
-            .astype(str)
-            .str.strip()
-            .str.lower()
-            .unique()
-            .tolist()
-        )
+        levels = sorted(sampling_frame[strata_column].dropna().astype(str).str.strip().str.lower().unique().tolist())
         level_fraction_pairs = {level: size_map.get(level, None) for level in levels}
         _logger.info("Levels → fractions: %s", level_fraction_pairs)
 
-        size_map = normalize_size_map(
-            sampling_frame, strata_column, sampling_config["size_by_stratum"]
-        )
+        size_map = normalize_size_map(sampling_frame, strata_column, sampling_config["size_by_stratum"])
         _logger.info("size_by_stratum used: %s", size_map)
 
         frame_for_sampling = pps_multiway(
@@ -384,12 +325,8 @@ def run_sampling_miasta(
         sample_flag_column = columns["sample_flag"]
         if sample_flag_column not in sampled_frame.columns:
             raise KeyError(f"Missing column '{sample_flag_column}' in sampling result.")
-        sampled_frame = sampled_frame.loc[
-            sampled_frame[sample_flag_column] > (1 - 1e-6)
-        ].copy()
-        _logger.info(
-            "Liczba wierszy pozostawiona (sample_ind≈1): %d", len(sampled_frame)
-        )
+        sampled_frame = sampled_frame.loc[sampled_frame[sample_flag_column] > (1 - 1e-6)].copy()
+        _logger.info("Liczba wierszy pozostawiona (sample_ind≈1): %d", len(sampled_frame))
 
         by_building_kind_sample = summarize_sample_by_kind(
             sampled_frame,

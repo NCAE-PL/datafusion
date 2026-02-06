@@ -3,7 +3,6 @@ from __future__ import annotations
 import logging
 import textwrap
 from pathlib import Path
-from typing import Dict
 
 import numpy as np
 import pandas as pd
@@ -13,8 +12,6 @@ from statsmodels.genmod.generalized_linear_model import GLM
 from statsmodels.tools import add_constant
 
 from datafusion.postprocessing.helpers.helpers_estimations import (
-    _ensure_directory,
-    _save_histogram,
     h3_get_parent,
     pps_systematic,
     raking_calibration,
@@ -26,7 +23,6 @@ from datafusion.postprocessing.helpers.helpers_estimations import (
 from datafusion.postprocessing.helpers.helpers_global import (
     _require_columns,
     load_config,
-    load_data_from_database,
     save_data_to_database,
 )
 
@@ -36,8 +32,7 @@ from datafusion.postprocessing.helpers.helpers_global import (
 
 
 class EstimationA:
-
-    def __init__(self, base_city_dir: Path, engine: Engine, config_yaml: Dict):
+    def __init__(self, base_city_dir: Path, engine: Engine, config_yaml: dict):
         self.base = Path(base_city_dir).expanduser().resolve()
         self.engine = engine
         self.config = config_yaml
@@ -46,38 +41,24 @@ class EstimationA:
         self.usable_area_column = columns_config.get("pow_uzytkowa", "pow_uzytkowa_m2")
         self.footprint_area_column = columns_config.get("pow_obrysu", "pow_obrysu_m2")
         self.weight_column = columns_config.get("weight", "weight")
-        self.building_type_column = columns_config.get(
-            "rodzaj_budynku", "Rodzaj_budynku"
-        )
+        self.building_type_column = columns_config.get("rodzaj_budynku", "Rodzaj_budynku")
         self.central_heating_column = columns_config.get("centralne", "centralne")
         self.hot_water_column = columns_config.get("cwu", "cwu")
-        self.general_function_column = columns_config.get(
-            "funk_ogolna", "nazwa_funkcji_ogolnej"
-        )
+        self.general_function_column = columns_config.get("funk_ogolna", "nazwa_funkcji_ogolnej")
         self.h3_sampling_column = columns_config.get("h3", "h3_7")
-        self.h3_estimation_column = columns_config.get(
-            "h3_estimation", self.h3_sampling_column
-        )
+        self.h3_estimation_column = columns_config.get("h3_estimation", self.h3_sampling_column)
 
         params_config = config_yaml.get("params") or {}
         self.gus_factor = float(params_config.get("gus_factor", 1.0))
         self.hex_size = float(params_config.get("hex_size", 0.65))
         self.heat_strat_column = params_config.get("heat_strat", "h3_connectivity")
         self.pv_power = float(params_config.get("pv_power", 0.21))
-        self.mieszkalne_pv = float(
-            params_config.get("mieszkalne_pv", params_config.get("mieszkalne_r", 0.0))
-        )
+        self.mieszkalne_pv = float(params_config.get("mieszkalne_pv", params_config.get("mieszkalne_r", 0.0)))
 
         self.seed_h3 = int(params_config.get("seed_h3", 598))
-        self.seed_lasso = int(
-            params_config.get("seed_lass", params_config.get("seed_lasso", 123))
-        )
-        self.seed_operat = int(
-            params_config.get("seed_open", params_config.get("seed_operat", 789))
-        )
-        self.seed_termo = int(
-            params_config.get("seed_term", params_config.get("seed_termo", 542))
-        )
+        self.seed_lasso = int(params_config.get("seed_lass", params_config.get("seed_lasso", 123)))
+        self.seed_operat = int(params_config.get("seed_open", params_config.get("seed_operat", 789)))
+        self.seed_termo = int(params_config.get("seed_term", params_config.get("seed_termo", 542)))
 
         self.raking_bounds_operat = params_config.get("raking_bounds_A")
         self.raking_bounds_termo = params_config.get("raking_bounds_B")
@@ -87,14 +68,12 @@ class EstimationA:
         self.calibrate_area = bool(params_config.get("calib_area", True))
         self.calibrate_heat = bool(params_config.get("calib_heat", True))
         self.calibrate_gas = bool(params_config.get("calib_gas", True))
-        self.calibrate_age = bool(
-            params_config.get("calib_wiek", params_config.get("calib_wiel", False))
-        )
+        self.calibrate_age = bool(params_config.get("calib_wiek", params_config.get("calib_wiel", False)))
 
         self.living_building_types = ("jednorodzinny", "wielorodzinny", "kamienica")
 
-        self.calibration_operat: Dict[str, float] = {}
-        self.calibration_termo: Dict[str, float] = {}
+        self.calibration_operat: dict[str, float] = {}
+        self.calibration_termo: dict[str, float] = {}
 
     # ───────── Read inputs ─────────
 
@@ -114,16 +93,12 @@ class EstimationA:
         if "h3_8" in self.operat_raw.columns:
             try:
                 target_resolution = (
-                    int(str(self.h3_estimation_column).split("_")[-1])
-                    if "h3_" in self.h3_estimation_column
-                    else 7
+                    int(str(self.h3_estimation_column).split("_")[-1]) if "h3_" in self.h3_estimation_column else 7
                 )
             except Exception:
                 target_resolution = 7
             self.operat_raw["h3_8"] = (
-                self.operat_raw["h3_8"]
-                .astype(str)
-                .map(lambda x: h3_get_parent(x, target_resolution))
+                self.operat_raw["h3_8"].astype(str).map(lambda x: h3_get_parent(x, target_resolution))
             )
 
     # ───────── Latent_area ─────────
@@ -151,9 +126,7 @@ class EstimationA:
                 context="compute_latent_area – termo",
             )
 
-        operat_dataframe[self.weight_column] = operat_dataframe[
-            self.weight_column
-        ].fillna(1.0)
+        operat_dataframe[self.weight_column] = operat_dataframe[self.weight_column].fillna(1.0)
 
         operat_dataframe = operat_dataframe[
             operat_dataframe[self.building_type_column].isin(self.living_building_types)
@@ -163,9 +136,7 @@ class EstimationA:
         ].copy()
 
         if operat_dataframe.empty:
-            raise ValueError(
-                "compute_latent_area: no rows in operat after filtering to living_building_types."
-            )
+            raise ValueError("compute_latent_area: no rows in operat after filtering to living_building_types.")
 
         ratio_column = "wspolczynnik_powierzchni_uzytkowej_do_powierzchni_zabudowy"
         for dataframe in (operat_dataframe, termo_dataframe):
@@ -212,9 +183,7 @@ class EstimationA:
             mask = global_values_dataframe["global_par"].isin(
                 ["stary", "po 1950r.", "po 1990r.", "Nowy po 2010r", "nieznany"]
             )
-            building_age = global_values_dataframe.loc[
-                mask, ["global_par", "global_value"]
-            ].copy()
+            building_age = global_values_dataframe.loc[mask, ["global_par", "global_value"]].copy()
             self.calibration_termo.update(
                 pd.Series(
                     building_age["global_value"].to_numpy(),
@@ -232,19 +201,13 @@ class EstimationA:
                     aggfunc="sum",
                     fill_value=0,
                 )
-                self.termo = pd.concat(
-                    [termo_dataframe.drop(columns=["latent_area2"]), wide_age], axis=1
-                )
+                self.termo = pd.concat([termo_dataframe.drop(columns=["latent_area2"]), wide_age], axis=1)
 
         if self.calibrate_area:
             indicator = global_values_dataframe["global_par"].astype(str).str.contains(
                 "_871"
-            ) & global_values_dataframe["global_par"].astype(str).str.contains(
-                "jednorodzinny|wielorodzinny|kamienica"
-            )
-            hex_dataframe = global_values_dataframe.loc[
-                indicator, ["global_par", "global_value"]
-            ].copy()
+            ) & global_values_dataframe["global_par"].astype(str).str.contains("jednorodzinny|wielorodzinny|kamienica")
+            hex_dataframe = global_values_dataframe.loc[indicator, ["global_par", "global_value"]].copy()
 
             def _strata_from_parameter(parameter: str) -> str:
                 if "jednorodzinny" in parameter:
@@ -253,15 +216,11 @@ class EstimationA:
                     return "wielorodzinny"
                 return "kamienica"
 
-            hex_dataframe["strata"] = hex_dataframe["global_par"].map(
-                _strata_from_parameter
-            )
+            hex_dataframe["strata"] = hex_dataframe["global_par"].map(_strata_from_parameter)
 
             chosen_indices: list[int] = []
             rng = np.random.default_rng(self.seed_h3)
-            for _, group in hex_dataframe.groupby(
-                "strata", observed=True, dropna=False
-            ):
+            for _, group in hex_dataframe.groupby("strata", observed=True, dropna=False):
                 group_size = max(1, int(np.floor(len(group) * self.hex_size)))
                 sizes = group["global_value"].to_numpy(dtype=float)
                 mask = pps_systematic(sizes, n=group_size, rng=rng)
@@ -298,11 +257,7 @@ class EstimationA:
                 )
 
             if h3_column is not None:
-                temp_key = (
-                    self.operat[self.building_type_column].astype(str)
-                    + "_"
-                    + self.operat[h3_column].astype(str)
-                )
+                temp_key = self.operat[self.building_type_column].astype(str) + "_" + self.operat[h3_column].astype(str)
                 operat_dataframe = self.operat.copy()
                 operat_dataframe["latent_area2"] = operat_dataframe["latent_area"]
                 wide_operat = pd.pivot_table(
@@ -321,12 +276,8 @@ class EstimationA:
         if self.calibrate_heat:
             mask = global_values_dataframe["global_par"].astype(str).str.contains(
                 r"heat_.+_area"
-            ) & global_values_dataframe["global_par"].astype(str).str.contains(
-                "jednorodzinny|wielorodzinny"
-            )
-            area_dataframe = global_values_dataframe.loc[
-                mask, ["global_par", "global_value"]
-            ].copy()
+            ) & global_values_dataframe["global_par"].astype(str).str.contains("jednorodzinny|wielorodzinny")
+            area_dataframe = global_values_dataframe.loc[mask, ["global_par", "global_value"]].copy()
             self.calibration_operat.update(
                 pd.Series(
                     area_dataframe["global_value"].to_numpy(),
@@ -355,9 +306,7 @@ class EstimationA:
                 aggfunc="sum",
                 fill_value=0,
             )
-            self.operat = pd.concat(
-                [operat_dataframe.drop(columns=["latent_area2"]), wide_operat], axis=1
-            )
+            self.operat = pd.concat([operat_dataframe.drop(columns=["latent_area2"]), wide_operat], axis=1)
 
             termo_dataframe = self.termo.copy()
             if not termo_dataframe.empty:
@@ -381,19 +330,13 @@ class EstimationA:
                     aggfunc="sum",
                     fill_value=0,
                 )
-                self.termo = pd.concat(
-                    [termo_dataframe.drop(columns=["latent_area2"]), wide_termo], axis=1
-                )
+                self.termo = pd.concat([termo_dataframe.drop(columns=["latent_area2"]), wide_termo], axis=1)
 
         if self.calibrate_gas:
             mask = global_values_dataframe["global_par"].astype(str).str.contains(
                 r"gas_.+_area"
-            ) & global_values_dataframe["global_par"].astype(str).str.contains(
-                "jednorodzinny|wielorodzinny"
-            )
-            area_dataframe = global_values_dataframe.loc[
-                mask, ["global_par", "global_value"]
-            ].copy()
+            ) & global_values_dataframe["global_par"].astype(str).str.contains("jednorodzinny|wielorodzinny")
+            area_dataframe = global_values_dataframe.loc[mask, ["global_par", "global_value"]].copy()
             self.calibration_operat.update(
                 pd.Series(
                     area_dataframe["global_value"].to_numpy(),
@@ -422,9 +365,7 @@ class EstimationA:
                 aggfunc="sum",
                 fill_value=0,
             )
-            self.operat = pd.concat(
-                [operat_dataframe.drop(columns=["latent_area2"]), wide_operat], axis=1
-            )
+            self.operat = pd.concat([operat_dataframe.drop(columns=["latent_area2"]), wide_operat], axis=1)
 
             termo_dataframe = self.termo.copy()
             if not termo_dataframe.empty:
@@ -448,9 +389,7 @@ class EstimationA:
                     aggfunc="sum",
                     fill_value=0,
                 )
-                self.termo = pd.concat(
-                    [termo_dataframe.drop(columns=["latent_area2"]), wide_termo], axis=1
-                )
+                self.termo = pd.concat([termo_dataframe.drop(columns=["latent_area2"]), wide_termo], axis=1)
 
     # ───────── Propensity (logit) ─────────
 
@@ -463,22 +402,14 @@ class EstimationA:
             context="estimate_propensity – operat",
         )
 
-        operat_dataframe["in_sample"] = (
-            ~operat_dataframe[self.central_heating_column].isna()
-        ).astype(int)
+        operat_dataframe["in_sample"] = (~operat_dataframe[self.central_heating_column].isna()).astype(int)
 
         if operat_dataframe["in_sample"].sum() == 0:
-            raise ValueError(
-                "estimate_propensity: no rows with non-NA central heating info."
-            )
+            raise ValueError("estimate_propensity: no rows with non-NA central heating info.")
 
         predictors = pd.DataFrame(index=operat_dataframe.index)
         for col in ["gas_connected", "heat_connected"]:
-            predictors[col] = (
-                operat_dataframe[col].astype(int)
-                if col in operat_dataframe.columns
-                else 0
-            )
+            predictors[col] = operat_dataframe[col].astype(int) if col in operat_dataframe.columns else 0
         if self.general_function_column in operat_dataframe.columns:
             dummies = pd.get_dummies(
                 operat_dataframe[self.general_function_column].astype(str),
@@ -525,19 +456,16 @@ class EstimationA:
 
     def build_initial_heat_structure(self) -> None:
         """
-        Heated area structure by building type and heat source (BEFORE weight calibration), calculated on a sample with ‘central’ propensity weights.
+        Heated area structure by building type and heat source (BEFORE weight calibration),
+        calculated on a sample with ‘central’ propensity weights.
         Creates:
         - self.initial_heat_structure_long
         - self.initial_heat_structure_wide and saves the histogram of shares.
         """
-        sample_dataframe = self.operat.loc[
-            ~self.operat[self.central_heating_column].isna()
-        ].copy()
+        sample_dataframe = self.operat.loc[~self.operat[self.central_heating_column].isna()].copy()
 
         if sample_dataframe.empty:
-            logging.warning(
-                "No records from the central database != NA – omitting the initial structure."
-            )
+            logging.warning("No records from the central database != NA – omitting the initial structure.")
             self.initial_heat_structure_long = pd.DataFrame()
             self.initial_heat_structure_wide = pd.DataFrame()
             return
@@ -548,20 +476,12 @@ class EstimationA:
             context="build_initial_heat_structure – sample",
         )
 
-        sample_dataframe[self.building_type_column] = sample_dataframe[
-            self.building_type_column
-        ].astype(str)
-        sample_dataframe[self.central_heating_column] = sample_dataframe[
-            self.central_heating_column
-        ].astype(str)
-        sample_dataframe["latent_area_use"] = sample_dataframe["latent_area"].astype(
-            float
-        )
+        sample_dataframe[self.building_type_column] = sample_dataframe[self.building_type_column].astype(str)
+        sample_dataframe[self.central_heating_column] = sample_dataframe[self.central_heating_column].astype(str)
+        sample_dataframe["latent_area_use"] = sample_dataframe["latent_area"].astype(float)
         weight_column = "non_random_weight"
         if weight_column not in sample_dataframe.columns:
-            logging.warning(
-                "The non_random_weight column is missing – assuming weights = 1.0."
-            )
+            logging.warning("The non_random_weight column is missing – assuming weights = 1.0.")
             sample_dataframe[weight_column] = 1.0
 
         heat_structure_long = (
@@ -576,9 +496,9 @@ class EstimationA:
         )
 
         heat_structure_long["area"] = heat_structure_long["area"].astype(float)
-        by_building_type = heat_structure_long.groupby(
-            self.building_type_column, observed=True, dropna=False
-        )["area"].transform("sum")
+        by_building_type = heat_structure_long.groupby(self.building_type_column, observed=True, dropna=False)[
+            "area"
+        ].transform("sum")
         heat_structure_long["share_pct"] = np.where(
             by_building_type > 0,
             100.0 * heat_structure_long["area"] / by_building_type,
@@ -612,14 +532,10 @@ class EstimationA:
         Calibrate operat weights by raking and build super-global central-heating
         area totals.
         """
-        sample_dataframe = self.operat.loc[
-            ~self.operat[self.central_heating_column].isna()
-        ].copy()
+        sample_dataframe = self.operat.loc[~self.operat[self.central_heating_column].isna()].copy()
 
         if sample_dataframe.empty:
-            raise ValueError(
-                "calibrate_operat_and_build_super_global: no rows with central heating info."
-            )
+            raise ValueError("calibrate_operat_and_build_super_global: no rows with central heating info.")
 
         _require_columns(
             sample_dataframe,
@@ -677,13 +593,9 @@ class EstimationA:
                 "centralne_"
                 + central_heating_area[self.building_type_column].astype(str)
                 + "_"
-                + central_heating_area[self.central_heating_column]
-                .astype(str)
-                .str.replace(" ", "_", regex=False)
+                + central_heating_area[self.central_heating_column].astype(str).str.replace(" ", "_", regex=False)
             )
-            super_global = central_heating_area.loc[
-                central_heating_area["Freq"] != 0, ["calib_par", "Freq"]
-            ].copy()
+            super_global = central_heating_area.loc[central_heating_area["Freq"] != 0, ["calib_par", "Freq"]].copy()
         else:
             super_global = pd.DataFrame({"calib_par": [], "Freq": []})
 
@@ -726,35 +638,27 @@ class EstimationA:
                 return "D"
             return "Brak"
 
-        termo_dataframe["zefir_termo"] = (
-            termo_dataframe["Klasa_termo"].astype(str).map(map_termo)
-        )
+        termo_dataframe["zefir_termo"] = termo_dataframe["Klasa_termo"].astype(str).map(map_termo)
 
         for new_column, source_column in [
             ("yearly_heat_demand", "heat"),
             ("yearly_heat_water_demand", "heat_water"),
             ("yearly_cooling_demand", "cold"),
         ]:
-            termo_dataframe[new_column] = termo_dataframe[
-                "latent_area"
-            ] * termo_dataframe.get(source_column, 0.0)
+            termo_dataframe[new_column] = termo_dataframe["latent_area"] * termo_dataframe.get(source_column, 0.0)
 
         final_calibration = pd.Series(
             self.super_global["Freq"].to_numpy(),
             index=self.super_global["calib_par"].astype(str),
         ).to_dict()
         final_calibration.update(self.calibration_termo)
-        final_calibration = {
-            key.replace(" ", "_"): float(value)
-            for key, value in final_calibration.items()
-        }
+        final_calibration = {key.replace(" ", "_"): float(value) for key, value in final_calibration.items()}
 
         termo_dataframe["rodzaj_budynku2"] = np.where(
             termo_dataframe[self.building_type_column] != "kamienica",
             termo_dataframe[self.building_type_column],
             np.where(
-                termo_dataframe.get("funkcja_szczegolowa_budynku", "")
-                == "budynek jednorodzinny",
+                termo_dataframe.get("funkcja_szczegolowa_budynku", "") == "budynek jednorodzinny",
                 "jednorodzinny",
                 "wielorodzinny",
             ),
@@ -790,18 +694,14 @@ class EstimationA:
             + "_"
             + termo_dataframe["zefir_termo"].astype(str)
             + "_"
-            + termo_dataframe[self.central_heating_column]
-            .astype(str)
-            .str.replace(" ", "_", regex=False)
+            + termo_dataframe[self.central_heating_column].astype(str).str.replace(" ", "_", regex=False)
         )
         termo_dataframe["cwu_nominator"] = (
             termo_dataframe["rodzaj_budynku2"].astype(str)
             + "_"
             + termo_dataframe["zefir_termo"].astype(str)
             + "_"
-            + termo_dataframe[self.hot_water_column]
-            .astype(str)
-            .str.replace(" ", "_", regex=False)
+            + termo_dataframe[self.hot_water_column].astype(str).str.replace(" ", "_", regex=False)
         )
         if self.heat_strat_column not in termo_dataframe.columns:
             termo_dataframe[self.heat_strat_column] = ""
@@ -813,9 +713,7 @@ class EstimationA:
             + termo_dataframe[self.heat_strat_column].astype(str)
         )
         termo_dataframe["denominator"] = (
-            termo_dataframe["rodzaj_budynku2"].astype(str)
-            + "_"
-            + termo_dataframe["zefir_termo"].astype(str)
+            termo_dataframe["rodzaj_budynku2"].astype(str) + "_" + termo_dataframe["zefir_termo"].astype(str)
         )
 
         termo_dataframe["max_nominal_power_pv"] = (
@@ -831,15 +729,11 @@ class EstimationA:
             * float(self.mieszkalne_pv)
         )
         termo_dataframe["strata_avg"] = (
-            termo_dataframe["rodzaj_budynku2"].astype(str)
-            + "-"
-            + termo_dataframe["zefir_termo"].astype(str)
+            termo_dataframe["rodzaj_budynku2"].astype(str) + "-" + termo_dataframe["zefir_termo"].astype(str)
         )
 
         termo_dataframe["prob"] = (
-            termo_dataframe.get("prob", pd.Series(1.0, index=termo_dataframe.index))
-            .replace(0, np.nan)
-            .fillna(1.0)
+            termo_dataframe.get("prob", pd.Series(1.0, index=termo_dataframe.index)).replace(0, np.nan).fillna(1.0)
         )
         termo_dataframe["weight_sampling"] = 1.0 / termo_dataframe["prob"]
 
@@ -877,11 +771,7 @@ class EstimationA:
             float(termo_dataframe["calib_weight_B"].max()),
         )
 
-        ratio_psu_column = (
-            self.h3_estimation_column
-            if self.h3_estimation_column in termo_dataframe.columns
-            else None
-        )
+        ratio_psu_column = self.h3_estimation_column if self.h3_estimation_column in termo_dataframe.columns else None
 
         def _recalibrate_replica(replica_dataframe: pd.DataFrame) -> pd.Series:
             feature_columns_local = list(final_calibration.keys())
@@ -949,18 +839,14 @@ class EstimationA:
         ).rename(columns={"Freq": "base_nominal_power_pv"})
 
         combined_dataframe = (
-            domain_area.merge(
-                domain_heat, on=["zefir_termo", "rodzaj_budynku2"], how="left"
-            )
+            domain_area.merge(domain_heat, on=["zefir_termo", "rodzaj_budynku2"], how="left")
             .merge(domain_cool, on=["zefir_termo", "rodzaj_budynku2"], how="left")
             .merge(domain_heat_water, on=["zefir_termo", "rodzaj_budynku2"], how="left")
             .merge(domain_pv_max, on=["zefir_termo", "rodzaj_budynku2"], how="left")
             .merge(domain_pv_base, on=["zefir_termo", "rodzaj_budynku2"], how="left")
         )
         combined_dataframe["strata"] = (
-            combined_dataframe["rodzaj_budynku2"].astype(str)
-            + "_"
-            + combined_dataframe["zefir_termo"].astype(str)
+            combined_dataframe["rodzaj_budynku2"].astype(str) + "_" + combined_dataframe["zefir_termo"].astype(str)
         )
 
         proportion_columns = [
@@ -989,17 +875,11 @@ class EstimationA:
         heat_nominators = termo_dataframe["heat_nominator"].unique()
 
         for denominator_key in denominators:
-            matching_nominators = [
-                j for j in nominators if str(j).startswith(denominator_key + "_")
-            ]
+            matching_nominators = [j for j in nominators if str(j).startswith(denominator_key + "_")]
             for nominator_key in matching_nominators:
                 column_name = str(nominator_key).replace(denominator_key + "_", "")
-                numerator_mask = termo_dataframe["nominator"].astype(str) == str(
-                    nominator_key
-                )
-                denominator_mask = termo_dataframe["denominator"].astype(str) == str(
-                    denominator_key
-                )
+                numerator_mask = termo_dataframe["nominator"].astype(str) == str(nominator_key)
+                denominator_mask = termo_dataframe["denominator"].astype(str) == str(denominator_key)
 
                 theta_point = survey_ratio_point(
                     dataframe=termo_dataframe,
@@ -1019,9 +899,7 @@ class EstimationA:
                     cluster_column=ratio_psu_column,
                     recalibrate_function=_recalibrate_replica,
                 )
-                combined_dataframe.loc[
-                    combined_dataframe["strata"] == denominator_key, column_name
-                ] = theta_point
+                combined_dataframe.loc[combined_dataframe["strata"] == denominator_key, column_name] = theta_point
                 combined_dataframe.loc[
                     combined_dataframe["strata"] == denominator_key,
                     f"{column_name}_jk",
@@ -1031,22 +909,12 @@ class EstimationA:
                     f"{column_name}_jk_se",
                 ] = se_jk
 
-            matching_heat_nominators = [
-                k for k in heat_nominators if str(k).startswith(denominator_key + "_")
-            ]
+            matching_heat_nominators = [k for k in heat_nominators if str(k).startswith(denominator_key + "_")]
             for heat_key in matching_heat_nominators:
                 temp_column = str(heat_key).replace(denominator_key + "_", "")
-                output_column = (
-                    "heat_connect"
-                    if (temp_column in ("True", "1", "true", "TRUE"))
-                    else "heat_disconnect"
-                )
-                numerator_mask = termo_dataframe["heat_nominator"].astype(str) == str(
-                    heat_key
-                )
-                denominator_mask = termo_dataframe["denominator"].astype(str) == str(
-                    denominator_key
-                )
+                output_column = "heat_connect" if (temp_column in ("True", "1", "true", "TRUE")) else "heat_disconnect"
+                numerator_mask = termo_dataframe["heat_nominator"].astype(str) == str(heat_key)
+                denominator_mask = termo_dataframe["denominator"].astype(str) == str(denominator_key)
 
                 theta_point = survey_ratio_point(
                     dataframe=termo_dataframe,
@@ -1066,9 +934,7 @@ class EstimationA:
                     cluster_column=ratio_psu_column,
                     recalibrate_function=_recalibrate_replica,
                 )
-                combined_dataframe.loc[
-                    combined_dataframe["strata"] == denominator_key, output_column
-                ] = theta_point
+                combined_dataframe.loc[combined_dataframe["strata"] == denominator_key, output_column] = theta_point
                 combined_dataframe.loc[
                     combined_dataframe["strata"] == denominator_key,
                     f"{output_column}_jk",
@@ -1078,19 +944,11 @@ class EstimationA:
                     f"{output_column}_jk_se",
                 ] = se_jk
 
-            matching_cwu_nominators = [
-                j for j in cwu_nominators if str(j).startswith(denominator_key + "_")
-            ]
+            matching_cwu_nominators = [j for j in cwu_nominators if str(j).startswith(denominator_key + "_")]
             for cwu_key in matching_cwu_nominators:
-                temp_column_name = "cwu_" + str(cwu_key).replace(
-                    denominator_key + "_", ""
-                )
-                numerator_mask = termo_dataframe["cwu_nominator"].astype(str) == str(
-                    cwu_key
-                )
-                denominator_mask = termo_dataframe["denominator"].astype(str) == str(
-                    denominator_key
-                )
+                temp_column_name = "cwu_" + str(cwu_key).replace(denominator_key + "_", "")
+                numerator_mask = termo_dataframe["cwu_nominator"].astype(str) == str(cwu_key)
+                denominator_mask = termo_dataframe["denominator"].astype(str) == str(denominator_key)
 
                 theta_point = survey_ratio_point(
                     dataframe=termo_dataframe,
@@ -1110,9 +968,7 @@ class EstimationA:
                     cluster_column=ratio_psu_column,
                     recalibrate_function=_recalibrate_replica,
                 )
-                combined_dataframe.loc[
-                    combined_dataframe["strata"] == denominator_key, temp_column_name
-                ] = theta_point
+                combined_dataframe.loc[combined_dataframe["strata"] == denominator_key, temp_column_name] = theta_point
                 combined_dataframe.loc[
                     combined_dataframe["strata"] == denominator_key,
                     f"{temp_column_name}_jk",
@@ -1133,7 +989,7 @@ class EstimationA:
 # ---------------------------
 
 
-def run_estimation_A(
+def run_estimation_a(
     base_city_dir: Path,
     engine: Engine,
     cfg_path: str | Path = "config_postprocessing.yaml",

@@ -40,12 +40,8 @@ class ArraySlicer:
         Returns:
 
         """
-        x_idx = np.linspace(
-            0, obj.array.shape[1], self.number_of_slices_of_image_side + 1, dtype="int"
-        )
-        y_idx = np.linspace(
-            0, obj.array.shape[0], self.number_of_slices_of_image_side + 1, dtype="int"
-        )
+        x_idx = np.linspace(0, obj.array.shape[1], self.number_of_slices_of_image_side + 1, dtype="int")
+        y_idx = np.linspace(0, obj.array.shape[0], self.number_of_slices_of_image_side + 1, dtype="int")
         x_slices = zip(x_idx[:-1], x_idx[1:])
         y_slices = zip(y_idx[:-1], y_idx[1:])
         slices = list(product(y_slices, x_slices))

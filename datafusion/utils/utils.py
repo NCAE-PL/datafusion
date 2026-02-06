@@ -35,13 +35,11 @@ EXPECTED_CEEB_DATA_SCHEMA: dict[str, dict[str, list[str]]] = {
 
 
 def read_json(file: Path) -> dict[str, str]:
-    with open(file, "r") as f:
+    with open(file) as f:
         return json.load(f)
 
 
-def validate_dataframe_by_schema(
-    df: pd.DataFrame, expected_schema: dict[str, list[str]]
-) -> None:
+def validate_dataframe_by_schema(df: pd.DataFrame, expected_schema: dict[str, list[str]]) -> None:
     """
     Validates that the DataFrame contains the specified columns with the correct data types.
 
@@ -63,18 +61,14 @@ def validate_dataframe_by_schema(
             # Allow pandas nullable boolean dtype as well when 'bool' is expected
             if expected_type == "bool":
                 if not pd.api.types.is_bool_dtype(df[col].dtype):
-                    raise ValueError(
-                        f"Column '{col}' is not of type '{expected_type}' (found type: {df[col].dtype})"
-                    )
+                    raise ValueError(f"Column '{col}' is not of type '{expected_type}' (found type: {df[col].dtype})")
             else:
                 if not pd.api.types.is_dtype_equal(df[col].dtype, expected_type):
-                    raise ValueError(
-                        f"Column '{col}' is not of type '{expected_type}' (found type: {df[col].dtype})"
-                    )
+                    raise ValueError(f"Column '{col}' is not of type '{expected_type}' (found type: {df[col].dtype})")
 
 
 def find_delimiter(file_path: str):
-    with open(file_path, "r", newline="") as file:
+    with open(file_path, newline="") as file:
         # Read up to 10 lines safely; handle files with fewer lines without raising StopIteration
         sample_lines = []
         for _ in range(10):

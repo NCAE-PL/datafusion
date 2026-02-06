@@ -1,20 +1,18 @@
 import logging
+from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import Callable, Dict, Iterable, Optional, Tuple
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from sqlalchemy.engine import Engine
 
-logger = logging.getLogger(__name__)
-
 from datafusion.postprocessing.helpers.helpers_global import (
     _require_columns,
-    load_config,
     load_data_from_database,
-    save_data_to_database,
 )
+
+logger = logging.getLogger(__name__)
 
 # ---------------------------
 # Inputs
@@ -32,20 +30,14 @@ def read_estimations_inputs(
     estimation_dataframe = load_data_from_database(engine, "data_to_estimation")
 
     if estimation_dataframe.empty:
-        logging.info(
-            "Optional estimation file not found: %s — creating empty DataFrame."
-        )
+        logging.info("Optional estimation file not found: %s — creating empty DataFrame.")
         estimation_dataframe = pd.DataFrame()
 
     if not operat_dataframe.empty:
-        _normalize_bool_cols(
-            operat_dataframe, ["heat_connected", "gas_connected", "h3_connectivity"]
-        )
+        _normalize_bool_cols(operat_dataframe, ["heat_connected", "gas_connected", "h3_connectivity"])
 
     if not estimation_dataframe.empty:
-        _normalize_bool_cols(
-            estimation_dataframe, ["heat_connected", "gas_connected", "h3_connectivity"]
-        )
+        _normalize_bool_cols(estimation_dataframe, ["heat_connected", "gas_connected", "h3_connectivity"])
 
     data = {
         "operat": operat_dataframe,
@@ -72,8 +64,6 @@ def _normalize_bool_cols(df: pd.DataFrame, cols: Iterable[str]) -> None:
         "FALSE": False,
         "1": True,
         "0": False,
-        1: True,
-        0: False,
     }
     for col in cols:
         if col not in df.columns:
@@ -90,9 +80,7 @@ def _ensure_directory(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
 
 
-def _save_histogram(
-    series: pd.Series, title: str, output_path: Path, bins: int = 50
-) -> None:
+def _save_histogram(series: pd.Series, title: str, output_path: Path, bins: int = 50) -> None:
     """Saves histogram in given path."""
     _ensure_directory(output_path)
     plt.figure()
@@ -110,11 +98,7 @@ try:
     import pandas as pd
 
     def h3_get_parent(h3_index: str, resolution: int) -> str:
-        if (
-            h3_index is None
-            or (isinstance(h3_index, float) and np.isnan(h3_index))
-            or pd.isna(h3_index)
-        ):
+        if h3_index is None or (isinstance(h3_index, float) and np.isnan(h3_index)) or pd.isna(h3_index):
             return h3_index
 
         fn = getattr(h3, "h3_to_parent", None) or getattr(h3, "cell_to_parent", None)
@@ -155,9 +139,7 @@ def survey_weighted_sum_table(
     """
     group_by = list(group_by)
     if dataframe.empty:
-        logging.warning(
-            "survey_weighted_sum_table: empty dataframe – returning empty result."
-        )
+        logging.warning("survey_weighted_sum_table: empty dataframe – returning empty result.")
         return pd.DataFrame(columns=group_by + ["Freq"])
 
     _require_columns(
@@ -167,11 +149,7 @@ def survey_weighted_sum_table(
     )
 
     grouped = dataframe.groupby(list(group_by), dropna=False, observed=True)
-    result = (
-        grouped.apply(lambda d: np.sum(d[value_column] * d[weight_column]))
-        .rename("Freq")
-        .reset_index()
-    )
+    result = grouped.apply(lambda d: np.sum(d[value_column] * d[weight_column])).rename("Freq").reset_index()
     return result
 
 
@@ -199,12 +177,10 @@ def survey_ratio(
         weighted ratio (0.0 if denominator is zero).
     """
     numerator = np.sum(
-        dataframe.loc[numerator_mask, numerator_value_column]
-        * dataframe.loc[numerator_mask, weight_column]
+        dataframe.loc[numerator_mask, numerator_value_column] * dataframe.loc[numerator_mask, weight_column]
     )
     denominator = np.sum(
-        dataframe.loc[denominator_mask, denominator_value_column]
-        * dataframe.loc[denominator_mask, weight_column]
+        dataframe.loc[denominator_mask, denominator_value_column] * dataframe.loc[denominator_mask, weight_column]
     )
     return float(numerator / denominator) if denominator != 0 else 0.0
 
@@ -243,17 +219,9 @@ def survey_ratio_point(
     denominator_values = dataframe[denominator_value_column].astype(float)
     numerator_index = numerator_mask.fillna(False).to_numpy()
     denominator_index = denominator_mask.fillna(False).to_numpy()
-    numerator = float(
-        np.sum(
-            weights.to_numpy()[numerator_index]
-            * numerator_values.to_numpy()[numerator_index]
-        )
-    )
+    numerator = float(np.sum(weights.to_numpy()[numerator_index] * numerator_values.to_numpy()[numerator_index]))
     denominator = float(
-        np.sum(
-            weights.to_numpy()[denominator_index]
-            * denominator_values.to_numpy()[denominator_index]
-        )
+        np.sum(weights.to_numpy()[denominator_index] * denominator_values.to_numpy()[denominator_index])
     )
     return float(numerator / denominator) if denominator != 0 else 0.0
 
@@ -265,8 +233,8 @@ def survey_ratio_jackknife(
     numerator_value_column: str,
     denominator_value_column: str,
     weight_column: str,
-    cluster_column: Optional[str] = None,
-    recalibrate_function: Optional[Callable[[pd.DataFrame], pd.Series]] = None,
+    cluster_column: str | None = None,
+    recalibrate_function: Callable[[pd.DataFrame], pd.Series] | None = None,
 ) -> tuple[float, float]:
     """
     Compute a jackknife (JK1) standard error for a weighted ratio estimator.
@@ -325,8 +293,7 @@ def survey_ratio_jackknife(
 
         numerator_replica = float(
             np.sum(
-                dataframe.loc[numerator_keep, numerator_value_column].astype(float)
-                * weights_to_use.loc[numerator_keep]
+                dataframe.loc[numerator_keep, numerator_value_column].astype(float) * weights_to_use.loc[numerator_keep]
             )
         )
         denominator_replica = float(
@@ -335,19 +302,13 @@ def survey_ratio_jackknife(
                 * weights_to_use.loc[denominator_keep]
             )
         )
-        thetas.append(
-            float(numerator_replica / denominator_replica)
-            if denominator_replica != 0
-            else 0.0
-        )
+        thetas.append(float(numerator_replica / denominator_replica) if denominator_replica != 0 else 0.0)
 
     m = len(thetas)
     if m <= 1:
         return theta_full, 0.0
     theta_mean = float(np.mean(thetas))
-    variance_estimate = (
-        (m - 1) / m * float(np.sum((np.array(thetas) - theta_mean) ** 2))
-    )
+    variance_estimate = (m - 1) / m * float(np.sum((np.array(thetas) - theta_mean) ** 2))
     standard_error = float(np.sqrt(variance_estimate))
     return theta_full, standard_error
 
@@ -356,10 +317,10 @@ def raking_calibration(
     dataframe: pd.DataFrame,
     base_weight_column: str,
     feature_columns: Iterable[str],
-    targets: Dict[str, float],
+    targets: dict[str, float],
     max_iterations: int = 10_000,
     tolerance: float = 1e-8,
-    bounds: Tuple[float, float] | None = None,
+    bounds: tuple[float, float] | None = None,
 ) -> pd.Series:
     """
     Calibrate survey weights by raking (iterative proportional fitting) to match
@@ -388,9 +349,7 @@ def raking_calibration(
     weights = dataframe[base_weight_column].astype(float).to_numpy(copy=True)
     if feature_columns:
         feature_matrix = dataframe[feature_columns].astype(float).to_numpy(copy=False)
-        target_vector = np.array(
-            [targets.get(column, 0.0) for column in feature_columns], dtype=float
-        )
+        target_vector = np.array([targets.get(column, 0.0) for column in feature_columns], dtype=float)
 
         feature_matrix = np.nan_to_num(feature_matrix, nan=0.0, posinf=0.0, neginf=0.0)
 
@@ -424,9 +383,7 @@ def raking_calibration(
 # ---------------------------
 
 
-def pps_systematic(
-    sample_sizes: np.ndarray, n: int, rng: np.random.Generator
-) -> np.ndarray:
+def pps_systematic(sample_sizes: np.ndarray, n: int, rng: np.random.Generator) -> np.ndarray:
     """
     Systematic Propability Proportional Size.
     """

@@ -17,10 +17,10 @@ class Tile(Base):
     debug = Column(mutable_json_type(dbtype=JSONB, nested=True))
 
     @declared_attr
-    def __table_args__(cls) -> tuple[Index]:
+    def __table_args__(self) -> tuple[Index]:
         return (
             Index(
-                "idx_{}_geom".format(cls.__tablename__),
+                f"idx_{self.__tablename__}_geom",
                 "geom",
                 postgresql_using="gist",
             ),

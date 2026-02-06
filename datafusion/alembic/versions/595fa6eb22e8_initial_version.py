@@ -6,7 +6,7 @@ Create Date: 2024-10-29 09:17:57.289828
 
 """
 
-from typing import Sequence, Union
+from collections.abc import Sequence
 
 import geoalchemy2
 import sqlalchemy as sa
@@ -15,9 +15,9 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = "595fa6eb22e8"
-down_revision: Union[str, None] = None
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | None = None
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
@@ -106,9 +106,7 @@ def upgrade() -> None:
             name=op.f("fk_administrative_boundary_import_id_import_metadata"),
             ondelete="CASCADE",
         ),
-        sa.PrimaryKeyConstraint(
-            "terc", "import_id", name=op.f("pk_administrative_boundary")
-        ),
+        sa.PrimaryKeyConstraint("terc", "import_id", name=op.f("pk_administrative_boundary")),
     )
     op.create_index(
         "idx_administrative_boundary_geom",
@@ -199,9 +197,7 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_map")),
     )
-    op.create_index(
-        "idx_map_geom", "map", ["geom"], unique=False, postgresql_using="gist"
-    )
+    op.create_index("idx_map_geom", "map", ["geom"], unique=False, postgresql_using="gist")
     op.create_table(
         "tile",
         sa.Column("id", sa.Integer(), nullable=False),

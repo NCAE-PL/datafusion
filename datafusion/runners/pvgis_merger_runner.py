@@ -16,7 +16,7 @@ _logger = logging.getLogger(__name__)
 def run_pvgis_merger(config_path: Path) -> None:
     _logger.info("Starting PVGIS Merger")
 
-    config = Config.from_yml((config_path))
+    config = Config.from_yml(config_path)
 
     engine = get_engine()
     pvgis_merger = PVGISMerger(

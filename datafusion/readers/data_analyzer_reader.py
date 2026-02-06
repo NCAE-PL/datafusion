@@ -67,9 +67,7 @@ class DataAnalyzerReader:
         """
         inspector = inspect(self.engine)
         if table_name not in inspector.get_table_names():
-            raise DataAnalyzerReaderError(
-                f"Table '{table_name}' does not exist in the database."
-            )
+            raise DataAnalyzerReaderError(f"Table '{table_name}' does not exist in the database.")
 
         query = f"SELECT * FROM {table_name} WHERE terc = '{self.config.terc}'"
         df = pd.read_sql(query, self.engine)

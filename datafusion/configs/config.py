@@ -43,8 +43,7 @@ class Config(BaseModel):
         config = None
         if not path.exists or path.suffix not in _ALLOWED_EXTENSION:
             raise ConfigException(
-                f"File: {path} does not exist or it is not "
-                f"in expected extensions: {_ALLOWED_EXTENSION}"
+                f"File: {path} does not exist or it is not in expected extensions: {_ALLOWED_EXTENSION}"
             )
         if path.suffix == ".json":
             config = cls.from_json(path)
@@ -55,7 +54,7 @@ class Config(BaseModel):
     @classmethod
     def from_yml(cls, yml_path: Path):
         try:
-            with open(yml_path, "r") as f:
+            with open(yml_path) as f:
                 config = yaml.safe_load(f)
 
                 # Extract global config
@@ -91,7 +90,7 @@ class Config(BaseModel):
     @classmethod
     def from_json(cls, json_path: Path):
         try:
-            with open(json_path, "r") as f:
+            with open(json_path) as f:
                 config = json.load(f)
 
                 # Extract global config

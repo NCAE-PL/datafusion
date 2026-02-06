@@ -11,9 +11,7 @@ from datafusion.data_analyzer.structures import (
     RScriptsFunctionNames,
 )
 
-SCRIPT_SOURCES_PATH = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "sources"
-)
+SCRIPT_SOURCES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sources")
 MAIN_R_SCRIPT_NAME = "One_big_script.R"
 
 _logger = logging.getLogger(__name__)
@@ -30,13 +28,11 @@ def prepare_r_environment() -> str:
     """
     ro.r(f'setwd("{SCRIPT_SOURCES_PATH}")')
     main_script_path = os.path.join(SCRIPT_SOURCES_PATH, MAIN_R_SCRIPT_NAME)
-    with open(main_script_path, "r") as rfile:
+    with open(main_script_path) as rfile:
         return rfile.read()
 
 
-def execute_r_function(
-    function_name: str, input_structure: DataAnalyzerInputStructure
-) -> DataAnalyzerResult:
+def execute_r_function(function_name: str, input_structure: DataAnalyzerInputStructure) -> DataAnalyzerResult:
     """
     Executes an R function within the R environment and returns the result.
 
@@ -56,9 +52,7 @@ def execute_r_function(
     _logger.debug(f" Execution R function named: {function_name}")
     calculation = ro.globalenv[function_name]
     result = calculation(**input_structure.as_dict)
-    result = {
-        name: pandas2ri.rpy2py(df) for name, df in zip(result.names, list(result))
-    }
+    result = {name: pandas2ri.rpy2py(df) for name, df in zip(result.names, list(result))}
     _logger.debug(f" Function {function_name} has been executed")
     return DataAnalyzerResult(**result)
 

@@ -12,7 +12,6 @@ from datafusion.postprocessing.helpers.helpers_estimations import (
 )
 from datafusion.postprocessing.helpers.helpers_global import (
     _require_columns,
-    load_config,
     load_data_from_database,
 )
 
@@ -65,13 +64,9 @@ def divide_living_energy(
     electricity_multi_family = electricity_per_square_meter * multi_family_factor
 
     if single_family_area <= 0:
-        raise ValueError(
-            f"single_family_area must be > 0 for division. Got {single_family_area}."
-        )
+        raise ValueError(f"single_family_area must be > 0 for division. Got {single_family_area}.")
 
-    electricity_single_family = (
-        total_electricity - electricity_multi_family * multi_family_area
-    ) / single_family_area
+    electricity_single_family = (total_electricity - electricity_multi_family * multi_family_area) / single_family_area
 
     return {
         "ee_multi": electricity_multi_family,
@@ -122,12 +117,8 @@ def run_protostrefy(
             "The protostrefy.expected_cols or protostrefy.new_cols section is missing in the YAML config. "
             f"({config_path})."
         )
-    if not isinstance(expected_columns, (list, tuple)) or not isinstance(
-        new_columns, (list, tuple)
-    ):
-        raise TypeError(
-            "protostrefy.expected_cols and protostrefy.new_cols must be lists in YAML."
-        )
+    if not isinstance(expected_columns, (list, tuple)) or not isinstance(new_columns, (list, tuple)):
+        raise TypeError("protostrefy.expected_cols and protostrefy.new_cols must be lists in YAML.")
 
     output_path = base / "strefy" / "protostrefy.xlsx"
 
@@ -138,9 +129,7 @@ def run_protostrefy(
         single_family_living_area = float(living_electricity_config["single_area"])
         multi_family_factor = float(living_electricity_config.get("ee_factor", 1.0))
     except KeyError as exc:
-        raise RuntimeError(
-            f"Parameter missing {exc.args[0]} in protostrefy.ee_living in {config_path}"
-        ) from exc
+        raise RuntimeError(f"Parameter missing {exc.args[0]} in protostrefy.ee_living in {config_path}") from exc
 
     living_electricity = divide_living_energy(
         total_electricity=total_living_electricity,
@@ -169,9 +158,9 @@ def run_protostrefy(
     logger.info(zones_a.columns.to_list())
 
     if zones_a.empty:
-        raise ValueError(f"protostrefy_A.xlsx is empty.")
+        raise ValueError("protostrefy_A.xlsx is empty.")
     if zones_b.empty:
-        raise ValueError(f"protostrefy_B.xlsx is empty.")
+        raise ValueError("protostrefy_B.xlsx is empty.")
 
     required_cols_common = [
         "Rodzaj_budynku",
@@ -189,15 +178,11 @@ def run_protostrefy(
     try:
         logging.info(
             "Total area A by building type:\n%s",
-            zones_a.groupby("Rodzaj_budynku", dropna=False)["powierzchnia"]
-            .sum()
-            .to_string(),
+            zones_a.groupby("Rodzaj_budynku", dropna=False)["powierzchnia"].sum().to_string(),
         )
         logging.info(
             "Total area B by building type:\n%s",
-            zones_b.groupby("Rodzaj_budynku", dropna=False)["powierzchnia"]
-            .sum()
-            .to_string(),
+            zones_b.groupby("Rodzaj_budynku", dropna=False)["powierzchnia"].sum().to_string(),
         )
     except Exception:
         logging.warning("The sum of areas A/B could not be calculated.")
@@ -213,27 +198,17 @@ def run_protostrefy(
     for col in share_cols:
         zones_a[col] = pd.to_numeric(zones_a[col], errors="coerce").fillna(0.0)
 
-    zones_a["yearly_heat_demand"] = pd.to_numeric(
-        zones_a["yearly_heat_demand"], errors="coerce"
-    ).fillna(0.0)
-    zones_a["yearly_heat_water_demand"] = pd.to_numeric(
-        zones_a["yearly_heat_water_demand"], errors="coerce"
-    ).fillna(0.0)
-    zones_a["powierzchnia"] = pd.to_numeric(
-        zones_a["powierzchnia"], errors="coerce"
-    ).fillna(0.0)
+    zones_a["yearly_heat_demand"] = pd.to_numeric(zones_a["yearly_heat_demand"], errors="coerce").fillna(0.0)
+    zones_a["yearly_heat_water_demand"] = pd.to_numeric(zones_a["yearly_heat_water_demand"], errors="coerce").fillna(
+        0.0
+    )
+    zones_a["powierzchnia"] = pd.to_numeric(zones_a["powierzchnia"], errors="coerce").fillna(0.0)
 
     zones_a["ee_heat_demand"] = (
-        zones_a["yearly_heat_demand"]
-        * zones_a["Ogrzewanie_elektryczne"]
-        / electric_heater_efficiency
-        + zones_a["yearly_heat_water_demand"]
-        * zones_a["cwu_Ogrzewanie_elektryczne"]
-        / electric_heater_efficiency
+        zones_a["yearly_heat_demand"] * zones_a["Ogrzewanie_elektryczne"] / electric_heater_efficiency
+        + zones_a["yearly_heat_water_demand"] * zones_a["cwu_Ogrzewanie_elektryczne"] / electric_heater_efficiency
         + zones_a["yearly_heat_demand"] * zones_a["Pompa_ciepła"] / heat_pump_efficiency
-        + zones_a["yearly_heat_demand"]
-        * zones_a["cwu_Pompa_ciepła"]
-        / heat_pump_efficiency
+        + zones_a["yearly_heat_demand"] * zones_a["cwu_Pompa_ciepła"] / heat_pump_efficiency
     )
 
     def _electricity_demand_residential(row) -> float:
@@ -254,27 +229,17 @@ def run_protostrefy(
     for col in share_cols:
         zones_b[col] = pd.to_numeric(zones_b[col], errors="coerce").fillna(0.0)
 
-    zones_b["yearly_heat_demand"] = pd.to_numeric(
-        zones_b["yearly_heat_demand"], errors="coerce"
-    ).fillna(0.0)
-    zones_b["yearly_heat_water_demand"] = pd.to_numeric(
-        zones_b["yearly_heat_water_demand"], errors="coerce"
-    ).fillna(0.0)
-    zones_b["powierzchnia"] = pd.to_numeric(
-        zones_b["powierzchnia"], errors="coerce"
-    ).fillna(0.0)
+    zones_b["yearly_heat_demand"] = pd.to_numeric(zones_b["yearly_heat_demand"], errors="coerce").fillna(0.0)
+    zones_b["yearly_heat_water_demand"] = pd.to_numeric(zones_b["yearly_heat_water_demand"], errors="coerce").fillna(
+        0.0
+    )
+    zones_b["powierzchnia"] = pd.to_numeric(zones_b["powierzchnia"], errors="coerce").fillna(0.0)
 
     zones_b["ee_heat_demand"] = (
-        zones_b["yearly_heat_demand"]
-        * zones_b["Ogrzewanie_elektryczne"]
-        / electric_heater_efficiency
-        + zones_b["yearly_heat_water_demand"]
-        * zones_b["cwu_Ogrzewanie_elektryczne"]
-        / electric_heater_efficiency
+        zones_b["yearly_heat_demand"] * zones_b["Ogrzewanie_elektryczne"] / electric_heater_efficiency
+        + zones_b["yearly_heat_water_demand"] * zones_b["cwu_Ogrzewanie_elektryczne"] / electric_heater_efficiency
         + zones_b["yearly_heat_demand"] * zones_b["Pompa_ciepła"] / heat_pump_efficiency
-        + zones_b["yearly_heat_demand"]
-        * zones_b["cwu_Pompa_ciepła"]
-        / heat_pump_efficiency
+        + zones_b["yearly_heat_demand"] * zones_b["cwu_Pompa_ciepła"] / heat_pump_efficiency
     )
 
     def _electricity_demand_non_residential(row) -> float:

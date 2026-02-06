@@ -9,9 +9,7 @@ from datafusion.database.session import db_settings
 class AdministrativeBoundary(Base):
     __tablename__ = "administrative_boundary"
     terc = Column(String(7), primary_key=True)
-    import_id = Column(
-        Integer, ForeignKey("import_metadata.id", ondelete="CASCADE"), primary_key=True
-    )
+    import_id = Column(Integer, ForeignKey("import_metadata.id", ondelete="CASCADE"), primary_key=True)
     name = Column(String)
     geom = Column(Geometry("Multipolygon", spatial_index=False, srid=db_settings.DB_SRID))  # type: ignore # noqa
 
@@ -19,7 +17,7 @@ class AdministrativeBoundary(Base):
     def __table_args__(cls) -> tuple[Index]:
         return (
             Index(
-                "idx_{}_geom".format(cls.__tablename__),
+                f"idx_{cls.__tablename__}_geom",
                 "geom",
                 postgresql_using="gist",
             ),

@@ -26,7 +26,7 @@ class AddressPoint(Base):
     def __table_args__(cls):
         return (
             Index(
-                "idx_{}_geom".format(cls.__tablename__),
+                f"idx_{cls.__tablename__}_geom",
                 "geom",
                 postgresql_using="gist",
             ),

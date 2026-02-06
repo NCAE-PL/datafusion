@@ -79,21 +79,15 @@ class CheckByLayerColor(LayerChecker):
         """
         height, width, _ = arr.shape
         grid_size = self._count_pixels_in_layers(arr)
-        if not (
-            self._get_number_of_blank_pixels(arr) + sum(grid_size.values())
-            == height * width
-        ):
+        if not (self._get_number_of_blank_pixels(arr) + sum(grid_size.values()) == height * width):
             total = self._get_number_of_blank_pixels(arr) + sum(grid_size.values())
             raise CheckByLayerColorException(
-                f"Total of blank pixels and grid size should equal {height * width},"
-                f"but it is {total}"
+                f"Total of blank pixels and grid size should equal {height * width},but it is {total}"
             )
 
         grid_existence = {}
         for layer, count_of_pixels in grid_size.items():
-            grid_existence[layer] = (
-                count_of_pixels / (height * width) >= self.grid_existence_threshold
-            )
+            grid_existence[layer] = count_of_pixels / (height * width) >= self.grid_existence_threshold
         return grid_existence
 
     def _count_pixels_in_layers(self, arr: np.ndarray) -> dict[str, int]:
@@ -109,10 +103,7 @@ class CheckByLayerColor(LayerChecker):
         for layer in self.layer_colors:
             r, g, b, a = self.layer_colors[layer]
             grid_size[layer] = (
-                (arr[:, :, 0] == r)
-                & (arr[:, :, 1] == g)
-                & (arr[:, :, 2] == b)
-                & (arr[:, :, 3] == a)
+                (arr[:, :, 0] == r) & (arr[:, :, 1] == g) & (arr[:, :, 2] == b) & (arr[:, :, 3] == a)
             ).sum()
         return grid_size
 
@@ -123,9 +114,4 @@ class CheckByLayerColor(LayerChecker):
             arr (np.ndarray): Numpy array with input RGBA data
         """
         r, g, b, a = self.background_rgba
-        return (
-            (arr[:, :, 0] == r)
-            & (arr[:, :, 1] == g)
-            & (arr[:, :, 2] == b)
-            & (arr[:, :, 3] == a)
-        ).sum()
+        return ((arr[:, :, 0] == r) & (arr[:, :, 1] == g) & (arr[:, :, 2] == b) & (arr[:, :, 3] == a)).sum()

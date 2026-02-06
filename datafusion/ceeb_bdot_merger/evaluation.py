@@ -7,7 +7,6 @@ synthetic index using several methods (average, volatility, distance, TOPSIS).
 from __future__ import annotations
 
 import logging
-from typing import List
 
 import numpy as np
 import pandas as pd
@@ -72,18 +71,14 @@ def prep_to_evaluation(
         required_cols.append(heat_ind)
     missing = [c for c in required_cols if c not in data.columns]
     if missing:
-        raise ValidationError(
-            f"Missing required columns in prep_to_evaluation: {missing}"
-        )
+        raise ValidationError(f"Missing required columns in prep_to_evaluation: {missing}")
 
     df = data.copy()
 
     df["heat_area"] = df.get(heat_ind, 0).astype(float) * df.get(area, 0).astype(float)
     grouped = df.groupby(h3_col, dropna=True)
 
-    logger.info(
-        f"Processing {len(df)} buildings grouped into {grouped.ngroups} H3 hexagons"
-    )
+    logger.info(f"Processing {len(df)} buildings grouped into {grouped.ngroups} H3 hexagons")
     if gini_indicator:
         agg = grouped.agg(
             powierzchnia=(area, "sum"),
@@ -102,28 +97,16 @@ def prep_to_evaluation(
     agg["median_heat"] = agg["median_heat"].apply(
         lambda v: MIN_HEAT_DISTANCE if pd.isna(v) or v < MIN_HEAT_DISTANCE else v
     )
-    agg["connectivity"] = (agg["heat_area"] / agg["powierzchnia"]).fillna(
-        0
-    ) > CONNECTIVITY_THRESHOLD
+    agg["connectivity"] = (agg["heat_area"] / agg["powierzchnia"]).fillna(0) > CONNECTIVITY_THRESHOLD
     agg["alternative_connectivity"] = agg["powierzchnia"] / agg["median_heat"]
 
     connected = set(agg.loc[agg["connectivity"], h3_col].dropna().astype(str))
 
-    agg["denominator"] = (
-        agg[h3_col]
-        .astype(str)
-        .apply(lambda idx: _compute_min_grid_distance(idx, connected))
-    )
-    agg["heat_connectivity"] = agg["powierzchnia"] / (
-        agg["denominator"].astype(float) + 1.0
-    )
+    agg["denominator"] = agg[h3_col].astype(str).apply(lambda idx: _compute_min_grid_distance(idx, connected))
+    agg["heat_connectivity"] = agg["powierzchnia"] / (agg["denominator"].astype(float) + 1.0)
 
     val_map = dict(zip(agg[h3_col].astype(str), agg["heat_connectivity"].astype(float)))
-    agg["neighbor"] = (
-        agg[h3_col]
-        .astype(str)
-        .apply(lambda idx: _compute_median_neighbor_value(idx, val_map))
-    )
+    agg["neighbor"] = agg[h3_col].astype(str).apply(lambda idx: _compute_median_neighbor_value(idx, val_map))
 
     cols = [h3_col, "heat_connectivity", "neighbor", "alternative_connectivity"]
     if gini_indicator:
@@ -131,10 +114,8 @@ def prep_to_evaluation(
 
     result = agg[cols].copy()
     logger.info(
-        (
-            f"Evaluation preparation complete: {len(result)} H3 hexagons with "
-            f"{len(cols) - 1} metrics (Gini: {gini_indicator})"
-        )
+        f"Evaluation preparation complete: {len(result)} H3 hexagons with "
+        f"{len(cols) - 1} metrics (Gini: {gini_indicator})"
     )
     return result
 
@@ -158,8 +139,8 @@ def _compute_gini_placeholder(values: pd.Series) -> float:
 
 def miernik_syntetyczny(
     data: pd.DataFrame,
-    var_stymulanta: List[str],
-    var_destymulanta: List[str] | None = None,
+    var_stymulanta: list[str],
+    var_destymulanta: list[str] | None = None,
     classification: bool = False,
     method: str = "average",
 ) -> pd.DataFrame:
@@ -178,9 +159,7 @@ def miernik_syntetyczny(
 
     valid_methods = ["average", "volatility", "distance", "topsis"]
     if method not in valid_methods:
-        raise ValidationError(
-            f"Invalid method '{method}'. Must be one of: {valid_methods}"
-        )
+        raise ValidationError(f"Invalid method '{method}'. Must be one of: {valid_methods}")
 
     result_df = data.copy()
     stym = data[var_stymulanta].to_numpy(dtype=float)
@@ -202,10 +181,8 @@ def miernik_syntetyczny(
     result_df["index"] = index_var
 
     logger.info(
-        (
-            f"Synthetic index computed for {len(result_df)} records. "
-            f"Mean: {index_var.mean():.4f}, Std: {index_var.std():.4f}"
-        )
+        f"Synthetic index computed for {len(result_df)} records. "
+        f"Mean: {index_var.mean():.4f}, Std: {index_var.std():.4f}"
     )
 
     if classification:

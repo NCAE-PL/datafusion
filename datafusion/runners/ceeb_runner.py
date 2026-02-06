@@ -37,7 +37,7 @@ class CEEBRunner(Runner):
 
 def ceeb_runner(config_path: Path) -> None:
     _logger.info("Starting CEEB runner")
-    config = Config.from_yml((config_path))
+    config = Config.from_yml(config_path)
     engine = get_engine()
 
     db_settings = DBSettings()

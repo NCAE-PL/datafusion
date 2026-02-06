@@ -85,9 +85,7 @@ class PVGISReader(Reader):
         df = pd.DataFrame(tmp_data)
         _logger.info(df["time"])
         if "time" in df.columns:
-            df["time"] = pd.to_datetime(
-                df["time"], format="%Y%m%d:%H%M", errors="coerce"
-            )
+            df["time"] = pd.to_datetime(df["time"], format="%Y%m%d:%H%M", errors="coerce")
         return df
 
     def _read_data(self) -> list:

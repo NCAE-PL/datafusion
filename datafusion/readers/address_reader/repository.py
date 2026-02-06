@@ -5,8 +5,10 @@ This module provides the AddressRepository class for database operations related
 """
 
 import logging
+
 from sqlalchemy import Table, bindparam, column, func
 from sqlalchemy.orm.session import Session
+
 from datafusion.database.models.address_point import AddressPoint
 from datafusion.utils.sql import build_insert, build_json_column
 
@@ -21,18 +23,12 @@ class AddressRepository:
     Repository for address point database operations.
     """
 
-    def append_from_staging(
-        self, db: Session, import_id: int, raw_table: Table, geometry_column_name: str
-    ) -> None:
+    def append_from_staging(self, db: Session, import_id: int, raw_table: Table, geometry_column_name: str) -> None:
         """
         Append address points from staging table to main address_point table.
         """
         # Collect all non-geometry columns for JSON storage
-        jsonized_cols = [
-            column(col.name)
-            for col in raw_table.columns
-            if col.name != geometry_column_name
-        ]
+        jsonized_cols = [column(col.name) for col in raw_table.columns if col.name != geometry_column_name]
         # Transform geometry to WGS84 and extract lat/lon for indexing
         geom = column(geometry_column_name)
         transformed_geom = func.ST_Transform(geom, _EPSG_WGS84)

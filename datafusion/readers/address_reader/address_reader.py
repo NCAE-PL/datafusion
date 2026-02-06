@@ -17,12 +17,11 @@ from datafusion.database.db_settings import DBSettings
 from datafusion.database.models.address_point import AddressPoint
 from datafusion.database.models.base_class import Base
 from datafusion.database.session import SessionContext
+from datafusion.readers.address_reader.normalizer import AddressNormalizer
+from datafusion.readers.address_reader.repository import AddressRepository
+from datafusion.readers.address_reader.wfs_client import AddressWfsClient
 from datafusion.readers.base_reader import Reader
 from datafusion.utils.ogr import OgrCaller
-
-from datafusion.readers.address_reader.wfs_client import AddressWfsClient
-from datafusion.readers.address_reader.repository import AddressRepository
-from datafusion.readers.address_reader.normalizer import AddressNormalizer
 
 _logger = logging.getLogger(__name__)
 
@@ -39,9 +38,7 @@ class AddressReader(Reader):
     address point data and imports it into a PostGIS database.
     """
 
-    def __init__(
-        self, config: AddressConfig, db_engine: Engine, db_settings: DBSettings
-    ) -> None:
+    def __init__(self, config: AddressConfig, db_engine: Engine, db_settings: DBSettings) -> None:
         """
         Initialize AddressReader.
         """
@@ -71,9 +68,7 @@ class AddressReader(Reader):
             self.config.layer_name,
         )
         import_id = self._import_address_data_to_db(remove_staging_table=False)
-        _logger.info(
-            "Finished importing address points to db with import id %d", import_id
-        )
+        _logger.info("Finished importing address points to db with import id %d", import_id)
         self.normalizer.normalize(import_id)
         _logger.info(
             "(%s) Completed processing address points for url '%s'.",
@@ -120,8 +115,7 @@ class AddressReader(Reader):
                 return meta_obj.id
             except Exception as e:
                 _logger.error(
-                    "Error while importing address points from %s (layer: %s). "
-                    "Changes are rolled back",
+                    "Error while importing address points from %s (layer: %s). Changes are rolled back",
                     self.config.url,
                     self.config.layer_name,
                 )
@@ -129,9 +123,7 @@ class AddressReader(Reader):
                 db.rollback()
                 if isinstance(e, (KeyError, ValueError, OSError)):
                     raise
-                raise RuntimeError(
-                    f"Failed to import address points from {self.config.url}: {e}"
-                ) from e
+                raise RuntimeError(f"Failed to import address points from {self.config.url}: {e}") from e
 
     def _import_gml_to_staging_table(self, gml_content: bytes) -> None:
         """
@@ -146,9 +138,7 @@ class AddressReader(Reader):
                 gml_file.write(gml_content)
             _logger.debug("GML file saved successfully (%d bytes)", len(gml_content))
 
-            full_table_name = (
-                f"{self.config.tmp_table_schema}.{self.config.tmp_table_name}"
-            )
+            full_table_name = f"{self.config.tmp_table_schema}.{self.config.tmp_table_name}"
             _logger.info(
                 "Importing GML data to staging table '%s' (layer: '%s')",
                 full_table_name,

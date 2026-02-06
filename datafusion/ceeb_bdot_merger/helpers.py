@@ -5,7 +5,7 @@ Small, well-tested helpers live here so higher-level modules remain focused.
 
 from __future__ import annotations
 
-from typing import Iterable, List
+from collections.abc import Iterable
 
 import pandas as pd
 
@@ -34,9 +34,7 @@ def _validate_dataframe_not_empty(df: pd.DataFrame, name: str = "DataFrame") -> 
         raise ValidationError(f"{name} is empty")
 
 
-def _validate_columns_exist(
-    df: pd.DataFrame, columns: Iterable[str], context: str = ""
-) -> None:
+def _validate_columns_exist(df: pd.DataFrame, columns: Iterable[str], context: str = "") -> None:
     """Validate that required columns exist in DataFrame.
 
     Raises ValidationError listing missing columns if any are absent.
@@ -74,7 +72,7 @@ __all__ = [
 
 
 def _optimize_string_columns_to_categorical(
-    df: pd.DataFrame, columns: List[str] = None, cardinality_threshold: float = 0.5
+    df: pd.DataFrame, columns: list[str] = None, cardinality_threshold: float = 0.5
 ) -> pd.DataFrame:
     """Convert low-cardinality string columns to categorical dtype for memory optimization.
 

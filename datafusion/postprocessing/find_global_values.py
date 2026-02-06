@@ -2,13 +2,11 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
 
 import numpy as np
 import pandas as pd
 from sqlalchemy.engine import Engine
-
-_logger = logging.getLogger(__name__)
 
 from datafusion.postprocessing.helpers.helpers_global import (
     _require_columns,
@@ -16,6 +14,8 @@ from datafusion.postprocessing.helpers.helpers_global import (
     load_data_from_database,
     save_data_to_database,
 )
+
+_logger = logging.getLogger(__name__)
 
 # ---------------------------
 # Inputs
@@ -51,9 +51,7 @@ def distinct_by_key(dataframe: pd.DataFrame, key: str) -> pd.DataFrame:
         _logger.warning("distinct_by_key: dataframe is empty – returning empty frame.")
         return dataframe.copy()
     if key not in dataframe.columns:
-        raise KeyError(
-            f"distinct_by_key: missing column '{key}'. Present: {list(dataframe.columns)}"
-        )
+        raise KeyError(f"distinct_by_key: missing column '{key}'. Present: {list(dataframe.columns)}")
     return dataframe[~dataframe[key].duplicated(keep="first")].copy()
 
 
@@ -91,9 +89,7 @@ def validate_taxonomy(config: dict | None) -> None:
         raise ValueError(f"Conflicting mapping in taxonomy: {conflicts[:5]} ...")
 
 
-def assign_building_kind_from_specific(
-    dataframe: pd.DataFrame, config: dict | None = None
-) -> pd.Series:
+def assign_building_kind_from_specific(dataframe: pd.DataFrame, config: dict | None = None) -> pd.Series:
     """
     Assign 'Rodzaj_budynku' from 'funkcja_szczegolowa_budynku' as in config.yaml:
       taxonomy.mieszkalne:
@@ -107,9 +103,7 @@ def assign_building_kind_from_specific(
     Priority: first residential, then by_specific, and by default "inny".
     """
     if dataframe.empty:
-        _logger.warning(
-            "assign_building_kind_from_specific: dataframe is empty – returning empty Series."
-        )
+        _logger.warning("assign_building_kind_from_specific: dataframe is empty – returning empty Series.")
         return pd.Series([], dtype="object")
 
     _require_columns(
@@ -183,8 +177,8 @@ def assign_building_kind_from_specific(
 def boolean_to_label(series: pd.Series, label_true: str, label_false: str) -> pd.Series:
     series_copy = series.copy()
     result = pd.Series(pd.NA, index=series_copy.index, dtype="object")
-    result[series_copy == True] = label_true
-    result[series_copy == False] = label_false
+    result[series_copy] = label_true
+    result[not series_copy] = label_false
     return result
 
 
@@ -218,19 +212,13 @@ def prepare_bdot_frame(bdot_frame: pd.DataFrame, gus_factor: float) -> pd.DataFr
 
     bdot_frame = distinct_by_key(bdot_frame, "merged_id")
     bdot_frame["Rodzaj_budynku"] = assign_building_kind_from_specific(bdot_frame)
-    bdot_frame = bdot_frame[
-        ~bdot_frame["Rodzaj_budynku"].isin(["nie_ujęte", "przemysł"])
-    ].copy()
+    bdot_frame = bdot_frame[~bdot_frame["Rodzaj_budynku"].isin(["nie_ujęte", "przemysł"])].copy()
 
     if bdot_frame.empty:
-        _logger.warning(
-            "prepare_bdot_frame: all rows filtered out after Rodzaj_budynku filter."
-        )
+        _logger.warning("prepare_bdot_frame: all rows filtered out after Rodzaj_budynku filter.")
         return bdot_frame
 
-    residential_mask = bdot_frame["Rodzaj_budynku"].isin(
-        ["wielorodzinny", "jednorodzinny"]
-    )
+    residential_mask = bdot_frame["Rodzaj_budynku"].isin(["wielorodzinny", "jednorodzinny"])
     bdot_frame["latent_area"] = (
         bdot_frame["pow_uzytkowa_m2"]
         * bdot_frame["wspolczynnik_powierzchni_uzytkowej_do_powierzchni_zabudowy"]
@@ -263,9 +251,7 @@ def prepare_sampling_frame(sampling_frame: pd.DataFrame) -> pd.DataFrame:
     )
 
     frame = sampling_frame.copy()
-    to_other_mask = frame["Rodzaj_budynku"].isin(["jednorodzinny", "wielorodzinny"]) & (
-        frame["losowania"] == "B"
-    )
+    to_other_mask = frame["Rodzaj_budynku"].isin(["jednorodzinny", "wielorodzinny"]) & (frame["losowania"] == "B")
     frame.loc[to_other_mask, "Rodzaj_budynku"] = "inny"
 
     allowed_general = {
@@ -273,10 +259,7 @@ def prepare_sampling_frame(sampling_frame: pd.DataFrame) -> pd.DataFrame:
         "Budynki o trzech i więcej mieszkaniach",
         "Budynki o dwóch mieszkaniach i wielomieszkaniowe",
     }
-    frame = frame[
-        (frame["Rodzaj_budynku"] == "inny")
-        & (frame["nazwa_funkcji_ogolnej"].isin(allowed_general))
-    ].copy()
+    frame = frame[(frame["Rodzaj_budynku"] == "inny") & (frame["nazwa_funkcji_ogolnej"].isin(allowed_general))].copy()
 
     if frame.empty:
         _logger.warning(
@@ -286,9 +269,7 @@ def prepare_sampling_frame(sampling_frame: pd.DataFrame) -> pd.DataFrame:
         return frame
 
     frame["latent_area"] = (
-        frame["pow_uzytkowa_m2"]
-        * frame["weight"]
-        * frame["wspolczynnik_powierzchni_uzytkowej_do_powierzchni_zabudowy"]
+        frame["pow_uzytkowa_m2"] * frame["weight"] * frame["wspolczynnik_powierzchni_uzytkowej_do_powierzchni_zabudowy"]
     )
     return frame
 
@@ -318,9 +299,7 @@ def aggregate_flag(dataframe: pd.DataFrame, flag_column: str) -> pd.DataFrame:
         f"{flag_column.split('_')[0]}_connect",
         f"{flag_column.split('_')[0]}_disconnect",
     )
-    aggregated["type"] = (
-        aggregated["Rodzaj_budynku"].astype(str) + "_" + flag_label.astype("string")
-    )
+    aggregated["type"] = aggregated["Rodzaj_budynku"].astype(str) + "_" + flag_label.astype("string")
     return aggregated[["type", "count", "area"]]
 
 
@@ -335,9 +314,7 @@ def build_residential_area(
     - From OPERAT: the entire sampling_prepared dataset (already filtered to general residential).
     """
     if bdot_prepared.empty and sampling_prepared.empty:
-        _logger.warning(
-            "build_residential_area: both bdot_prepared and sampling_prepared are empty."
-        )
+        _logger.warning("build_residential_area: both bdot_prepared and sampling_prepared are empty.")
 
     if not bdot_prepared.empty:
         _require_columns(
@@ -357,16 +334,8 @@ def build_residential_area(
         if not bdot_prepared.empty
         else pd.Series([], dtype=bool)
     )
-    area_bdot = (
-        float(bdot_prepared.loc[residential_mask_bdot, "latent_area"].sum())
-        if not bdot_prepared.empty
-        else 0.0
-    )
-    area_sampling = (
-        float(sampling_prepared["latent_area"].sum())
-        if not sampling_prepared.empty
-        else 0.0
-    )
+    area_bdot = float(bdot_prepared.loc[residential_mask_bdot, "latent_area"].sum()) if not bdot_prepared.empty else 0.0
+    area_sampling = float(sampling_prepared["latent_area"].sum()) if not sampling_prepared.empty else 0.0
 
     total_area = area_bdot + area_sampling
     output = pd.DataFrame(
@@ -391,7 +360,7 @@ def run_find_global_values(
     then save the results to a CSV file.
     """
     config = load_config(cfg_path)
-    params: Dict[str, Any] = dict(config.get("params", {}))
+    params: dict[str, Any] = dict(config.get("params", {}))
     gus_factor = float(params.get("gus_factor", 1.0))
 
     bdot_frame, sampling_frame = read_global_inputs(base_directory, engine)

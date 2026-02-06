@@ -1,42 +1,30 @@
 import logging
-from typing import Dict, List, Tuple
 
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-logger = logging.getLogger(__name__)
-
 from datafusion.postprocessing.helpers.helpers_global import _require_columns
+
+logger = logging.getLogger(__name__)
 
 # ---------------------------
 # Preprocessing helpers
 # ---------------------------
 
 
-def normalize_size_map(
-    sampling_frame: pd.DataFrame, strata_column: str, size_by_stratum: dict
-) -> dict:
+def normalize_size_map(sampling_frame: pd.DataFrame, strata_column: str, size_by_stratum: dict) -> dict:
     """
     Ensure size_by_stratum covers all strata seen in data.
     Missing -> 0.0 (warn), extra -> warn. Validates [0,1).
     """
     if sampling_frame.empty:
-        logger.warning(
-            "normalize_size_map: sampling_frame is empty – returning empty size map."
-        )
+        logger.warning("normalize_size_map: sampling_frame is empty – returning empty size map.")
         return {}
 
-    _require_columns(
-        sampling_frame, [strata_column], context="normalize_size_map(strata_column)"
-    )
+    _require_columns(sampling_frame, [strata_column], context="normalize_size_map(strata_column)")
 
-    levels = sorted(
-        sampling_frame[strata_column].dropna().astype(str).unique().tolist()
-    )
-    normalized_map = {
-        str(key): float(value) for key, value in (size_by_stratum or {}).items()
-    }
+    levels = sorted(sampling_frame[strata_column].dropna().astype(str).unique().tolist())
+    normalized_map = {str(key): float(value) for key, value in (size_by_stratum or {}).items()}
 
     missing = [level for level in levels if level not in normalized_map]
     extra = [key for key in normalized_map.keys() if key not in levels]
@@ -48,18 +36,14 @@ def normalize_size_map(
     if extra:
         logger.warning("Extra keys in size_by_stratum not present in data: %s", extra)
 
-    invalid = [
-        key for key, value in normalized_map.items() if not (0.0 <= float(value) < 1.0)
-    ]
+    invalid = [key for key, value in normalized_map.items() if not (0.0 <= float(value) < 1.0)]
     if invalid:
         raise ValueError(f"Fractions must be in [0,1): {invalid}")
 
     return normalized_map
 
 
-def apply_filters(
-    dataframe: pd.DataFrame, config: Dict, columns: Dict[str, str]
-) -> pd.DataFrame:
+def apply_filters(dataframe: pd.DataFrame, config: dict, columns: dict[str, str]) -> pd.DataFrame:
     """Apply initial row filters."""
     if dataframe.empty:
         logger.warning("apply_filters: input dataframe is empty – nothing to filter.")
@@ -80,21 +64,15 @@ def apply_filters(
 
     for column_name in config.get("filters", {}).get("require_non_null", []):
         if column_name in dataframe.columns:
-            mask &= dataframe[column_name].notna() & (
-                dataframe[column_name].astype(str).str.strip().str.len() > 0
-            )
+            mask &= dataframe[column_name].notna() & (dataframe[column_name].astype(str).str.strip().str.len() > 0)
 
     filtered = dataframe.loc[mask].copy()
     if filtered.empty:
-        logger.warning(
-            "apply_filters: all rows were filtered out – resulting dataframe is empty."
-        )
+        logger.warning("apply_filters: all rows were filtered out – resulting dataframe is empty.")
     return filtered
 
 
-def fill_power_columns(
-    dataframe: pd.DataFrame, columns: Dict[str, str]
-) -> pd.DataFrame:
+def fill_power_columns(dataframe: pd.DataFrame, columns: dict[str, str]) -> pd.DataFrame:
     """Fix pow_uzytkowa_m2 using pow_obrysu_m2 for NA/0."""
     if dataframe.empty:
         logger.warning("fill_power_columns: input dataframe is empty.")
@@ -123,7 +101,7 @@ def fill_power_columns(
     return output
 
 
-def add_strata_label(dataframe: pd.DataFrame, columns: Dict[str, str]) -> pd.DataFrame:
+def add_strata_label(dataframe: pd.DataFrame, columns: dict[str, str]) -> pd.DataFrame:
     """Create composite 'strata' label."""
     if dataframe.empty:
         logger.warning("add_strata_label: input dataframe is empty.")
@@ -153,7 +131,7 @@ def add_strata_label(dataframe: pd.DataFrame, columns: Dict[str, str]) -> pd.Dat
     return output
 
 
-def add_latent_area(dataframe: pd.DataFrame, columns: Dict[str, str]) -> pd.DataFrame:
+def add_latent_area(dataframe: pd.DataFrame, columns: dict[str, str]) -> pd.DataFrame:
     """latent_area = pow_uzytkowa_m2 * weight (or pow_uzytkowa_m2 if weight NA)."""
     if dataframe.empty:
         logger.warning("add_latent_area: input dataframe is empty.")
@@ -205,11 +183,7 @@ def inclusion_probabilities_certainty(size_measure, sample_size, eps: float = 1e
     working_weights = size_measure.copy()
     remaining_sample_size = sample_size
     remaining_indices = indices
-    while (
-        remaining_sample_size > 0
-        and working_weights.sum() > 0
-        and len(remaining_indices) > 0
-    ):
+    while remaining_sample_size > 0 and working_weights.sum() > 0 and len(remaining_indices) > 0:
         probabilities = remaining_sample_size * working_weights / working_weights.sum()
         certainty_mask = probabilities >= 1 - eps
         if certainty_mask.any():
@@ -227,10 +201,10 @@ def inclusion_probabilities_certainty(size_measure, sample_size, eps: float = 1e
 def pps_multiway(
     data: pd.DataFrame,
     strata_col: str,
-    multiway_cols: List[str],
+    multiway_cols: list[str],
     size_variable: str,
-    size_by_stratum: Dict[str, float] | None = None,
-    size_vector: List[float] | None = None,
+    size_by_stratum: dict[str, float] | None = None,
+    size_vector: list[float] | None = None,
 ) -> pd.DataFrame:
     """
     Compute PPS inclusion probabilities within strata and multiway sub-strata.
@@ -262,17 +236,17 @@ def pps_multiway(
 
     strata_values = data[strata_col].astype(str).fillna("").unique().tolist()
     if size_by_stratum:
-        get_size = lambda s: float(size_by_stratum.get(str(s), 0.0))
+
+        def get_size(s):
+            return float(size_by_stratum.get(str(s), 0.0))
     else:
         strata_values_sorted = sorted(strata_values)
         if size_vector is None or len(size_vector) != len(strata_values_sorted):
-            raise ValueError(
-                "Provide size_by_stratum or size_vector matching alphabetical strata."
-            )
-        size_map = {
-            level: float(size_vector[i]) for i, level in enumerate(strata_values_sorted)
-        }
-        get_size = lambda s: size_map[str(s)]
+            raise ValueError("Provide size_by_stratum or size_vector matching alphabetical strata.")
+        size_map = {level: float(size_vector[i]) for i, level in enumerate(strata_values_sorted)}
+
+        def get_size(s):
+            return size_map[str(s)]
 
     for level, group in data.groupby(strata_col, dropna=False):
         fraction = get_size(level)
@@ -284,27 +258,18 @@ def pps_multiway(
             parts.append(temp)
             continue
 
-        subgroups = [
-            (multiway_value, sub.copy())
-            for multiway_value, sub in temp.groupby("multiway", dropna=False)
-        ]
-        subgroup_sizes = np.array(
-            [len(subgroup[1]) for subgroup in subgroups], dtype=float
-        )
+        subgroups = [(multiway_value, sub.copy()) for multiway_value, sub in temp.groupby("multiway", dropna=False)]
+        subgroup_sizes = np.array([len(subgroup[1]) for subgroup in subgroups], dtype=float)
 
         base_sample_sizes = np.ceil(subgroup_sizes * fraction).astype(int)
 
         for (_, sub), sample_size in zip(subgroups, base_sample_sizes.tolist()):
-            inclusion_probs = inclusion_probabilities_certainty(
-                sub[size_variable].to_numpy(), int(sample_size)
-            )
+            inclusion_probs = inclusion_probabilities_certainty(sub[size_variable].to_numpy(), int(sample_size))
             sub["prob"] = inclusion_probs
             parts.append(sub)
 
     if not parts:
-        logger.warning(
-            "pps_multiway: no strata processed – returning empty dataframe with original columns."
-        )
+        logger.warning("pps_multiway: no strata processed – returning empty dataframe with original columns.")
         return data.copy()
 
     return pd.concat(parts, ignore_index=True)
@@ -313,10 +278,10 @@ def pps_multiway(
 def _build_balancing_matrices(
     temp_df: pd.DataFrame,
     pik_col: str,
-    marginal_strata: List[str],
-    aux_vars: List[str],
-) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Build X, pik, target for balancing."""
+    marginal_strata: list[str],
+    aux_vars: list[str],
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Build feature_matrix, pik, target for balancing."""
     needed_cols = [pik_col] + list(marginal_strata) + list(aux_vars)
     needed_cols = [c for c in needed_cols if c]  # na wszelki wypadek
     _require_columns(temp_df, needed_cols, context="_build_balancing_matrices")
@@ -325,16 +290,16 @@ def _build_balancing_matrices(
     for col in marginal_strata:
         onehot = pd.get_dummies(temp_df[col].astype(str), prefix=col, drop_first=False)
         onehots.append(onehot)
-    X_cat = pd.concat(onehots, axis=1) if onehots else pd.DataFrame(index=temp_df.index)
-    X_aux = temp_df[aux_vars].copy() if aux_vars else pd.DataFrame(index=temp_df.index)
-    X = pd.concat([X_cat, X_aux], axis=1).to_numpy(dtype=float)
+    categorical_features = pd.concat(onehots, axis=1) if onehots else pd.DataFrame(index=temp_df.index)
+    auxiliary_features = temp_df[aux_vars].copy() if aux_vars else pd.DataFrame(index=temp_df.index)
+    feature_matrix = pd.concat([categorical_features, auxiliary_features], axis=1).to_numpy(dtype=float)
     pik = temp_df[pik_col].to_numpy(dtype=float)
-    target = X.T @ pik
-    return X, pik, target
+    target = feature_matrix.T @ pik
+    return feature_matrix, pik, target
 
 
 def _greedy_balance_swap(
-    X: np.ndarray,
+    feature_matrix: np.ndarray,
     pik: np.ndarray,
     target: np.ndarray,
     init_select: np.ndarray,
@@ -342,7 +307,7 @@ def _greedy_balance_swap(
     rng: np.random.Generator,
 ) -> np.ndarray:
     """
-    Local 1↔1 swap to reduce ||X^T s - target||.
+    Local 1↔1 swap to reduce ||feature_matrix^T s - target||.
 
     Args:
     temp_df : input data.
@@ -351,12 +316,12 @@ def _greedy_balance_swap(
     aux_vars : numeric auxiliary variables.
 
     Returns:
-        matrix X, vector pik, and balancing target totals.
+        matrix feature_matrix, vector pik, and balancing target totals.
 
     """
     selection = init_select.copy()
-    Xt = X.T
-    current = Xt @ selection
+    feature_matrix_transposed = feature_matrix.T
+    current = feature_matrix_transposed @ selection
     error = np.linalg.norm(current - target)
 
     chosen_indices = np.where(selection == 1)[0].tolist()
@@ -367,7 +332,7 @@ def _greedy_balance_swap(
     for _ in range(max(0, int(iters))):
         i = rng.choice(chosen_indices)
         j = rng.choice(not_chosen_indices)
-        delta = Xt[:, j] - Xt[:, i]
+        delta = feature_matrix_transposed[:, j] - feature_matrix_transposed[:, i]
         new_current = current + delta
         new_error = np.linalg.norm(new_current - target)
         if new_error + 1e-12 < error:
@@ -386,12 +351,12 @@ def strata_multiway_balanced_r(
     data: pd.DataFrame,
     pik_col: str,
     strata_col: str,
-    marginal_strata: List[str],
-    aux_vars: List[str],
+    marginal_strata: list[str],
+    aux_vars: list[str],
     seed: int,
     iters: int,
-    size_by_stratum: Dict[str, float] | None = None,
-    size_vector: List[float] | None = None,
+    size_by_stratum: dict[str, float] | None = None,
+    size_vector: list[float] | None = None,
 ) -> pd.DataFrame:
     """
     Perform stratified balanced sampling using R's cube method, with balancing
@@ -430,9 +395,7 @@ def strata_multiway_balanced_r(
 
     callbacks.consolewrite_print = lambda x: None
 
-    ro.r(
-        'Sys.setenv(R_LIBS_USER="~/R/library"); .libPaths(c(Sys.getenv("R_LIBS_USER"), .libPaths()))'
-    )
+    ro.r('Sys.setenv(R_LIBS_USER="~/R/library"); .libPaths(c(Sys.getenv("R_LIBS_USER"), .libPaths()))')
 
     sampling_pkg = importr("sampling")
 
@@ -466,9 +429,7 @@ def strata_multiway_balanced_r(
 
         ro.r("X <- cbind(mw, auxm)")
         ro.r(f"set.seed({int(seed)})")
-        r_sel = sampling_pkg.samplecube(
-            ro.globalenv["X"], r_pik, method=1, comment=False
-        )
+        r_sel = sampling_pkg.samplecube(ro.globalenv["X"], r_pik, method=1, comment=False)
 
         sel = np.asarray(list(r_sel), dtype=int).reshape(-1)
         temp["sample_ind"] = sel
@@ -482,8 +443,8 @@ def strata_multiway_balanced_heur(
     data: pd.DataFrame,
     pik_col: str,
     strata_col: str,
-    marginal_strata: List[str],
-    aux_vars: List[str],
+    marginal_strata: list[str],
+    aux_vars: list[str],
     seed: int,
     iters: int,
 ) -> pd.DataFrame:
@@ -518,7 +479,7 @@ def strata_multiway_balanced_heur(
 
     for _, temp in data.groupby(strata_col, dropna=False):
         temp = temp.copy()
-        X, pik, target = _build_balancing_matrices(
+        feature_matrix, pik, target = _build_balancing_matrices(
             temp_df=temp,
             pik_col=pik_col,
             marginal_strata=marginal_strata,
@@ -534,9 +495,7 @@ def strata_multiway_balanced_heur(
             chosen = rng.choice(indices, size=n_target, replace=False, p=probabilities)
             initial_selection = np.zeros(len(temp), dtype=int)
             initial_selection[chosen] = 1
-            selection = _greedy_balance_swap(
-                X, pik, target, initial_selection, iters=iters, rng=rng
-            )
+            selection = _greedy_balance_swap(feature_matrix, pik, target, initial_selection, iters=iters, rng=rng)
         else:
             selection = np.zeros(len(temp), dtype=int)
 
@@ -548,9 +507,7 @@ def strata_multiway_balanced_heur(
                 selection[add] = 1
             else:
                 pool = np.where(selection == 1)[0]
-                remove = rng.choice(
-                    pool, size=min(-difference, len(pool)), replace=False
-                )
+                remove = rng.choice(pool, size=min(-difference, len(pool)), replace=False)
                 selection[remove] = 0
 
         temp["sample_ind"] = selection
@@ -559,40 +516,36 @@ def strata_multiway_balanced_heur(
     return pd.concat(out_parts, ignore_index=True)
 
 
-def _standardize_cols(
-    X: np.ndarray, eps: float = 1e-12
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def _standardize_cols(feature_matrix: np.ndarray, eps: float = 1e-12) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Standarize column values."""
-    mean_vector = X.mean(axis=0, keepdims=True)
-    centered = X - mean_vector
+    mean_vector = feature_matrix.mean(axis=0, keepdims=True)
+    centered = feature_matrix - mean_vector
     norm_vector = np.linalg.norm(centered, axis=0, keepdims=True)
     norm_vector = np.where(norm_vector < eps, 1.0, norm_vector)
     return centered / norm_vector, mean_vector, norm_vector
 
 
-def _nearest_neighbor_pairs(
-    Xs: np.ndarray, rng: np.random.Generator
-) -> list[tuple[int, int]]:
+def _nearest_neighbor_pairs(feature_matrix_standardized: np.ndarray, rng: np.random.Generator) -> list[tuple[int, int]]:
     """
     Form nearest-neighbor index pairs based on Euclidean distance, using a
     randomized order to initiate pairing.
 
     Args:
-        Xs : matrix of feature vectors.
+        feature_matrix_standardized : matrix of feature vectors.
         rng : random generator for shuffling.
 
     Returns:
         pairs of indices
     """
-    n = Xs.shape[0]
+    n = feature_matrix_standardized.shape[0]
     remaining = list(range(n))
     rng.shuffle(remaining)
     pairs: list[tuple[int, int]] = []
     while len(remaining) > 1:
         i = remaining.pop()
-        Xi = Xs[i]
+        xi = feature_matrix_standardized[i]
         rest = np.array(remaining)
-        d2 = ((Xs[rest] - Xi) ** 2).sum(axis=1)
+        d2 = ((feature_matrix_standardized[rest] - xi) ** 2).sum(axis=1)
         j_idx = int(rest[np.argmin(d2)])
         remaining.remove(j_idx)
         pairs.append((i, j_idx))
@@ -601,16 +554,14 @@ def _nearest_neighbor_pairs(
     return pairs
 
 
-def _local_pivotal(
-    X: np.ndarray, pik: np.ndarray, seed: int, max_passes: int = 1
-) -> np.ndarray:
+def _local_pivotal(feature_matrix: np.ndarray, pik: np.ndarray, seed: int, max_passes: int = 1) -> np.ndarray:
     """
     Apply the local pivotal method to convert inclusion probabilities into a
     balanced zero–one sample, using nearest-neighbor pairing and randomized
     resolution of fractional probabilities.
 
     Args:
-        X : feature matrix used to guide local pairing.
+        feature_matrix : feature matrix used to guide local pairing.
         pik : initial inclusion probabilities.
         seed : seed for randomization.
         max_passes : number of full pairing passes over the data.
@@ -619,10 +570,10 @@ def _local_pivotal(
         final 0/1 selection vector produced by the pivotal algorithm.
     """
     rng = np.random.default_rng(seed)
-    Xs, _, _ = _standardize_cols(X)
+    feature_matrix_standardized, _, _ = _standardize_cols(feature_matrix)
     p = pik.astype(float).copy()
     for _ in range(max_passes):
-        for i, j in _nearest_neighbor_pairs(Xs, rng):
+        for i, j in _nearest_neighbor_pairs(feature_matrix_standardized, rng):
             if i == j:
                 p[i] = 1.0 if rng.random() < p[i] else 0.0
                 continue
@@ -637,10 +588,9 @@ def _local_pivotal(
             p[i] = 1.0 if p[i] >= 1.0 else (0.0 if p[i] <= 0.0 else p[i])
             p[j] = 1.0 if p[j] >= 1.0 else (0.0 if p[j] <= 0.0 else p[j])
     fractional_mask = (p > 0) & (p < 1)
-    p[fractional_mask] = (
-        np.random.default_rng(seed + 1).random(fractional_mask.sum())
-        < p[fractional_mask]
-    ).astype(float)
+    p[fractional_mask] = (np.random.default_rng(seed + 1).random(fractional_mask.sum()) < p[fractional_mask]).astype(
+        float
+    )
     return p
 
 
@@ -648,8 +598,8 @@ def strata_multiway_cubeish(
     data: pd.DataFrame,
     pik_col: str,
     strata_col: str,
-    marginal_strata: List[str],
-    aux_vars: List[str],
+    marginal_strata: list[str],
+    aux_vars: list[str],
     seed: int,
     iters: int,
 ) -> pd.DataFrame:
@@ -689,25 +639,21 @@ def strata_multiway_cubeish(
         for col in marginal_strata:
             onehot = pd.get_dummies(temp[col].astype(str), prefix=col, drop_first=False)
             onehots.append(onehot)
-        X_cat = (
-            pd.concat(onehots, axis=1) if onehots else pd.DataFrame(index=temp.index)
-        )
-        X_aux = temp[aux_vars].copy() if aux_vars else pd.DataFrame(index=temp.index)
+        categorical_features = pd.concat(onehots, axis=1) if onehots else pd.DataFrame(index=temp.index)
+        auxiliary_features = temp[aux_vars].copy() if aux_vars else pd.DataFrame(index=temp.index)
 
-        X = pd.concat([X_cat, X_aux], axis=1).to_numpy(float)
+        feature_matrix = pd.concat([categorical_features, auxiliary_features], axis=1).to_numpy(float)
 
         pik = temp[pik_col].to_numpy(float)
-        if X_cat.shape[1] > 0:
-            k = X_cat.shape[1]
-            X[:, :k] = X[:, :k] * pik[:, None]
+        if categorical_features.shape[1] > 0:
+            k = categorical_features.shape[1]
+            feature_matrix[:, :k] = feature_matrix[:, :k] * pik[:, None]
 
-        target = X.T @ pik
+        target = feature_matrix.T @ pik
 
-        selection = _local_pivotal(X, pik, seed=seed, max_passes=1).astype(int)
+        selection = _local_pivotal(feature_matrix, pik, seed=seed, max_passes=1).astype(int)
 
-        selection = _greedy_balance_swap(
-            X, pik, target, selection, iters=iters, rng=rng
-        )
+        selection = _greedy_balance_swap(feature_matrix, pik, target, selection, iters=iters, rng=rng)
 
         n_target = int(np.round(pik.sum()))
         difference = n_target - int(selection.sum())
@@ -718,9 +664,7 @@ def strata_multiway_cubeish(
                 selection[add] = 1
             else:
                 pool = np.where(selection == 1)[0]
-                remove = rng.choice(
-                    pool, size=min(-difference, len(pool)), replace=False
-                )
+                remove = rng.choice(pool, size=min(-difference, len(pool)), replace=False)
                 selection[remove] = 0
 
         temp["sample_ind"] = selection

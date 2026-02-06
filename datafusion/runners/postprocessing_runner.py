@@ -1,31 +1,35 @@
 from __future__ import annotations
-import os
-import logging
-from pathlib import Path
-import click
 
-from sqlalchemy.engine import Engine
-from datafusion.database.db_settings import DBSettings
-from datafusion.runners.runner import Runner
-from datafusion.postprocessing.creating_operat_losowania import run_creating_operat_losowania
-from datafusion.postprocessing.find_global_values import run_find_global_values
-from datafusion.postprocessing.sampling_miasta import run_sampling_miasta
-from datafusion.postprocessing.assign_termo_class import run_assign_termo_class
-from datafusion.postprocessing.estimation_A import run_estimation_A
-from datafusion.postprocessing.estimation_B import run_estimation_B
-from datafusion.postprocessing.protostrefy import run_protostrefy
-from datafusion.utils.setup_logging import setup_logging
-from datafusion.database.session import get_engine, create_engine
+import logging
+import os
+from pathlib import Path
+
+import click
 from sqlalchemy import text
+from sqlalchemy.engine import Engine
+
+from datafusion.database.db_settings import DBSettings
+from datafusion.database.session import create_engine, get_engine
+from datafusion.postprocessing.assign_termo_class import run_assign_termo_class
+from datafusion.postprocessing.creating_operat_losowania import run_creating_operat_losowania
+from datafusion.postprocessing.estimation_A import run_estimation_a
+from datafusion.postprocessing.estimation_B import run_estimation_b
+from datafusion.postprocessing.find_global_values import run_find_global_values
+from datafusion.postprocessing.protostrefy import run_protostrefy
+from datafusion.postprocessing.sampling_miasta import run_sampling_miasta
+from datafusion.runners.runner import Runner
+from datafusion.utils.setup_logging import setup_logging
 
 setup_logging()
 _logger = logging.getLogger(__name__)
+
 
 def _env(name: str) -> str:
     v = os.environ.get(name)
     if not v:
         raise RuntimeError(f"Brak zmiennej środowiskowej: {name}")
     return v
+
 
 def base_city_dir() -> Path:
     """
@@ -35,8 +39,10 @@ def base_city_dir() -> Path:
     city = _env("MIASTO")
     return (root / "data_zefir" / city).resolve()
 
+
 class Postprocessing(Runner):
     """Runner of postprocessing"""
+
     def __init__(self, config: Path, engine: Engine, db_settings: DBSettings) -> None:
         super().__init__(config=config, engine=engine)
         self.db_settings = db_settings
@@ -66,15 +72,16 @@ class Postprocessing(Runner):
         run_assign_termo_class(base_dir, engine, cfg_path)
 
         _logger.info("Step 5A/6: estimation_A...")
-        run_estimation_A(base_dir, engine, cfg_path)
+        run_estimation_a(base_dir, engine, cfg_path)
 
         _logger.info("Step 5B/6: estimation_B...")
-        run_estimation_B(base_dir, engine, cfg_path)
+        run_estimation_b(base_dir, engine, cfg_path)
 
         _logger.info("Step 6/6: protostrefy...")
         run_protostrefy(base_dir, engine, cfg_path)
 
         _logger.info("Postprocessing finished")
+
 
 def postprocessing_runner(config_path: Path) -> None:
     base_engine = get_engine()
@@ -92,15 +99,18 @@ def postprocessing_runner(config_path: Path) -> None:
 
     Postprocessing(config=config_path, engine=engine, db_settings=db_settings).run()
 
+
 @click.command()
 @click.option(
-    "-c", "--config",
+    "-c",
+    "--config",
     required=True,
     type=click.Path(exists=True, dir_okay=False, path_type=Path),
     help="Path to shared config_postprocessing.yaml",
 )
 def postprocessing_runner_cli(config: Path) -> None:
     postprocessing_runner(config)
+
 
 if __name__ == "__main__":
     postprocessing_runner_cli()

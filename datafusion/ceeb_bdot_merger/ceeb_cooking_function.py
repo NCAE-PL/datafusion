@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Iterable, List
+from collections.abc import Iterable
 
 import pandas as pd
 
@@ -104,9 +104,7 @@ class CeebCleaner:
             df.dropna(subset=self.na_filter_columns, inplace=True)
         if self.log_file:
             final_rows = len(df)
-            _logger.info(
-                f"Number of deleted rows due to missing data is: {initial_rows - final_rows}"
-            )
+            _logger.info(f"Number of deleted rows due to missing data is: {initial_rows - final_rows}")
         return df
 
 
@@ -119,7 +117,7 @@ class KlasyCreator:
     Missing values, which appear after data transformation, are replaced by zero.
     """
 
-    def __init__(self, grouping_columns: List[str], device_class_column: str):
+    def __init__(self, grouping_columns: list[str], device_class_column: str):
         """Initialize the klasy creator.
 
         Args:
@@ -142,9 +140,7 @@ class KlasyCreator:
         res_df = res_df.groupby(self.grouping_columns).size().reset_index(name="n")
         id_vars = [v for v in self.grouping_columns if v != self.device_class_column]
         if not id_vars:
-            return res_df.pivot_table(
-                columns=self.device_class_column, values="n", fill_value=0
-            ).reset_index()
+            return res_df.pivot_table(columns=self.device_class_column, values="n", fill_value=0).reset_index()
         pivoted = res_df.pivot_table(
             index=id_vars, columns=self.device_class_column, values="n", fill_value=0
         ).reset_index()
@@ -164,7 +160,7 @@ class CeebMerger:
 
     def __init__(
         self,
-        merge_columns: List[str],
+        merge_columns: list[str],
         boiler_filter_values: Iterable[str],
         boiler_type_column: str,
     ):
@@ -194,9 +190,7 @@ class CeebMerger:
         zero_cols = [c for c in kl.columns if c not in self.merge_columns]
 
         # Create mask once for better performance
-        boiler_mask = devices_df[self.boiler_type_column].isin(
-            self.boiler_filter_values
-        )
+        boiler_mask = devices_df[self.boiler_type_column].isin(self.boiler_filter_values)
         with_boiler = devices_df[boiler_mask]
         without_boiler = devices_df[~boiler_mask]
 
@@ -267,9 +261,7 @@ class DeviceImputer:
         df[self.installed_devices_count_column] = pd.to_numeric(
             df[self.installed_devices_count_column], errors="coerce"
         )
-        df[self.devices_in_use_count_column] = pd.to_numeric(
-            df[self.devices_in_use_count_column], errors="coerce"
-        )
+        df[self.devices_in_use_count_column] = pd.to_numeric(df[self.devices_in_use_count_column], errors="coerce")
 
         # Handle different types of missing values
         self._handle_missing_device_counts(df)
@@ -281,50 +273,37 @@ class DeviceImputer:
     def _handle_missing_device_counts(self, df: pd.DataFrame) -> None:
         """Handle missing values in device count columns."""
         # Both missing - set to default
-        mask_both_na = (
-            df[self.installed_devices_count_column].isna()
-            & df[self.devices_in_use_count_column].isna()
-        )
+        mask_both_na = df[self.installed_devices_count_column].isna() & df[self.devices_in_use_count_column].isna()
         df.loc[mask_both_na, self.installed_devices_count_column] = DEFAULT_DEVICE_COUNT
 
         # Cross-fill missing values
-        df[self.devices_in_use_count_column] = df[
-            self.devices_in_use_count_column
-        ].fillna(df[self.installed_devices_count_column])
-        df[self.installed_devices_count_column] = df[
-            self.installed_devices_count_column
-        ].fillna(df[self.devices_in_use_count_column])
+        df[self.devices_in_use_count_column] = df[self.devices_in_use_count_column].fillna(
+            df[self.installed_devices_count_column]
+        )
+        df[self.installed_devices_count_column] = df[self.installed_devices_count_column].fillna(
+            df[self.devices_in_use_count_column]
+        )
 
         # Both zero - set to default
-        mask_both_zero = (df[self.installed_devices_count_column] == 0) & (
-            df[self.devices_in_use_count_column] == 0
-        )
-        df.loc[mask_both_zero, self.installed_devices_count_column] = (
-            DEFAULT_DEVICE_COUNT
-        )
+        mask_both_zero = (df[self.installed_devices_count_column] == 0) & (df[self.devices_in_use_count_column] == 0)
+        df.loc[mask_both_zero, self.installed_devices_count_column] = DEFAULT_DEVICE_COUNT
 
     def _handle_missing_boolean_values(self, df: pd.DataFrame) -> None:
         """Handle missing values in boolean columns."""
-        mask_both_na = (
-            df[self.central_heating_status_column].isna()
-            & df[self.hot_water_status_column].isna()
-        )
+        mask_both_na = df[self.central_heating_status_column].isna() & df[self.hot_water_status_column].isna()
         df.loc[mask_both_na, self.central_heating_status_column] = DEFAULT_BOOL_VALUE
 
         # Cross-fill boolean columns
         df[self.hot_water_status_column] = df[self.hot_water_status_column].fillna(
             df[self.central_heating_status_column]
         )
-        df[self.central_heating_status_column] = df[
-            self.central_heating_status_column
-        ].fillna(df[self.hot_water_status_column])
+        df[self.central_heating_status_column] = df[self.central_heating_status_column].fillna(
+            df[self.hot_water_status_column]
+        )
 
     def _handle_inconsistent_counts(self, df: pd.DataFrame) -> None:
         """Handle cases where devices_in_use_count_column > installed_devices_count_column."""
-        mask_in_use_gt_installed = (
-            df[self.devices_in_use_count_column]
-            > df[self.installed_devices_count_column]
-        )
+        mask_in_use_gt_installed = df[self.devices_in_use_count_column] > df[self.installed_devices_count_column]
 
         if self.preferred_count_source == self.installed_devices_count_column:
             # Decrease devices_in_use_count_column to match installed_devices_count_column
@@ -333,9 +312,9 @@ class DeviceImputer:
             ]
         else:
             # Increase installed_devices_count_column to match devices_in_use_count_column
-            df.loc[mask_in_use_gt_installed, self.installed_devices_count_column] = (
-                df.loc[mask_in_use_gt_installed, self.devices_in_use_count_column]
-            )
+            df.loc[mask_in_use_gt_installed, self.installed_devices_count_column] = df.loc[
+                mask_in_use_gt_installed, self.devices_in_use_count_column
+            ]
 
 
 class CeebPipeline:
@@ -345,9 +324,7 @@ class CeebPipeline:
     CEEB device and class data according to configuration parameters.
     """
 
-    def __init__(
-        self, ceeb_params: CeebParams, bdot_params: BdotParams, expanded_logs: bool
-    ):
+    def __init__(self, ceeb_params: CeebParams, bdot_params: BdotParams, expanded_logs: bool):
         """Initialize the CEEB pipeline with configuration parameters.
 
         Args:

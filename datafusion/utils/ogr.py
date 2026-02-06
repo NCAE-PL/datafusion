@@ -24,9 +24,7 @@ class OgrCaller:
         self.fixed_axis_order = fixed_axis_order
         self.use_layer_name = use_layer_name
 
-    def __call__(
-        self, file: Path, db_settings: DBSettings, replace: bool = True
-    ) -> None:
+    def __call__(self, file: Path, db_settings: DBSettings, replace: bool = True) -> None:
         db_params = (
             f"PG:host={db_settings.POSTGRES_HOST} "
             f"user={db_settings.POSTGRES_USER} "
@@ -73,8 +71,7 @@ class OgrCaller:
             )
         except subprocess.CalledProcessError as e:
             _logger.exception(
-                "An error occured during ogr2ogr call with"
-                " context\nstdderr:\n%sstdout:\n%sreturn code: %s",
+                "An error occured during ogr2ogr call with context\nstdderr:\n%sstdout:\n%sreturn code: %s",
                 e.stderr,
                 e.stdout,
                 e.returncode,

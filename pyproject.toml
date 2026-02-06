@@ -5,16 +5,11 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "datafusion"
 version = "0.1.0"
-authors = [
-    {name = "IDEA NCBJ", email = "office@idea.edu.pl"},
-]
+authors = [{ name = "IDEA NCBJ", email = "office@idea.edu.pl" }]
 description = "Tool for integrating climate data"
 readme = "README.md"
-requires-python = ">=3.11"
-classifiers = [
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12"
-]
+requires-python = ">=3.12"
+classifiers = ["Programming Language :: Python :: 3.12"]
 dependencies = [
     "alembic~=1.13.2",
     "apache-airflow==2.10.1",
@@ -36,19 +31,16 @@ dependencies = [
     "statsmodels",
     "sqlalchemy_json~=0.7.0",
     "sqlalchemy~=1.4.53",
-    "scipy~=1.16.0"
+    "scipy~=1.16.0",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "flake8==7.0.0",
-    "black==24.2.0",
     "pre-commit",
-    "pylama[radon,mypy,toml]",
     "types-PyYAML",
     "types-requests",
     "pytest==8.3.3",
-#    "docker==7.1.0",
+    #    "docker==7.1.0",
     "pytest-cov~=5.0.0",
     "pytest-xdist~=3.5.0",
     "rpy2==3.5.16",
@@ -56,19 +48,19 @@ dev = [
 
 docs = [
     "sphinx",
-#    "sphinx-intl",
+    #    "sphinx-intl",
     "sphinx_rtd_theme",
     "sphinxcontrib-napoleon",
     "sphinx-autoapi",
     "sphinxcontrib-httpdomain",
     "sphinxcontrib-openapi",
     "sphinxcontrib-redoc",
-#    #"sphinxcontrib-sqlalchemy",
+    #    #"sphinxcontrib-sqlalchemy",
     "sphinxcontrib-sadisplay",
     "sphinxcontrib-images",
     "sphinxcontrib-plantuml",
     "myst-parser",
-    "sphinx_book_theme"
+    "sphinx_book_theme",
 ]
 
 [project.scripts]
@@ -89,19 +81,19 @@ all_runner = "datafusion.runners.all_runner:run_all_cli"
 include = ["datafusion*"]
 exclude = ["airflow"]
 
-[tool.mypy]
-ignore_missing_imports = true
-disallow_untyped_defs = true
-disallow_incomplete_defs = true
-check_untyped_defs = true
-disallow_untyped_decorators = false
 
-[tool.pylama.linter.pycodestyle]
-max_line_length = 120
-[tool.pylama.linter.pylint]
-max_line_length = 120
-[tool.pylama.linter.radon]
-no_assert = true
+[dependency-groups]
+dev = ["ruff>=0.15.0"]
 
-[tool.flake8]
-max-line-length = 120
+[tool.ruff]
+# Start with all rules enabled, then customize
+lint.ignore = []
+lint.select = ["E", "F", "I", "B", "Q", "N", "W", "UP", "YTT"]
+# C = complexity, D = docstring, S = security
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+docstring-code-format = true

@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import logging
 import math
-from typing import Dict, List
 
 import h3
 import numpy as np
@@ -24,9 +23,7 @@ def _validate_h3_resolution(resolution: int) -> None:
         raise ValueError(f"H3 resolution must be between 0 and 15, got {resolution}")
 
 
-def _compute_h3_from_geometries(
-    geom_series: pd.Series, coord_system: str, h3_resolution: int
-) -> pd.Series:
+def _compute_h3_from_geometries(geom_series: pd.Series, coord_system: str, h3_resolution: int) -> pd.Series:
     """Compute H3 index from WKT geometry series."""
     from .geom_utils import _parse_wkt_centroid_series, _transform_points
 
@@ -34,9 +31,7 @@ def _compute_h3_from_geometries(
     centroids = _parse_wkt_centroid_series(geom_series)
 
     # Transform to EPSG:4326 for H3
-    logger.debug(
-        f"Transforming {len(centroids)} centroids from {coord_system} to EPSG:4326"
-    )
+    logger.debug(f"Transforming {len(centroids)} centroids from {coord_system} to EPSG:4326")
     centroids_ll = _transform_points(centroids, coord_system, "EPSG:4326")
 
     # Compute H3 indices
@@ -52,35 +47,24 @@ def _compute_h3_from_geometries(
         except Exception as e:
             h3_error_count += 1
             if h3_error_count <= 3:
-                logger.warning(
-                    f"H3 conversion failed for point {i} ({p.y}, {p.x}): {e}"
-                )
+                logger.warning(f"H3 conversion failed for point {i} ({p.y}, {p.x}): {e}")
             h3_vals.append(None)
 
     # Check for high failure rate
     if h3_error_count > 0:
         failure_rate = h3_error_count / len(h3_vals) if h3_vals else 0
-        logger.warning(
-            (
-                f"Failed to compute H3 index for {h3_error_count}/{len(h3_vals)} points "
-                f"({failure_rate:.1%})"
-            )
-        )
+        logger.warning(f"Failed to compute H3 index for {h3_error_count}/{len(h3_vals)} points ({failure_rate:.1%})")
 
         if failure_rate > 0.5:
             raise H3ConversionError(
-                (
-                    f"H3 conversion failure rate too high: {failure_rate:.1%} "
-                    f"({h3_error_count}/{len(h3_vals)} failed). Check coordinate system and H3 resolution settings."
-                )
+                f"H3 conversion failure rate too high: {failure_rate:.1%} "
+                f"({h3_error_count}/{len(h3_vals)} failed). Check coordinate system and H3 resolution settings."
             )
 
     return pd.Series(h3_vals, index=geom_series.index)
 
 
-def _get_h3_ring_neighbors(
-    h3_index: str, ring_size: int = 1, use_cache: bool = True
-) -> List[str]:
+def _get_h3_ring_neighbors(h3_index: str, ring_size: int = 1, use_cache: bool = True) -> list[str]:
     if use_cache:
         cache_key = (h3_index, ring_size)
         if not hasattr(_get_h3_ring_neighbors, "_cache"):
@@ -111,12 +95,8 @@ def _compute_min_grid_distance(h3_index: str, connected_set: set) -> int:
         return 0
 
 
-def _compute_median_neighbor_value(
-    h3_index: str, value_map: Dict[str, float], ring_size: int = 1
-) -> float:
-    neighbors = (
-        _get_h3_ring_neighbors(h3_index, ring_size) if isinstance(h3_index, str) else []
-    )
+def _compute_median_neighbor_value(h3_index: str, value_map: dict[str, float], ring_size: int = 1) -> float:
+    neighbors = _get_h3_ring_neighbors(h3_index, ring_size) if isinstance(h3_index, str) else []
     vals = [value_map.get(n) for n in neighbors if n in value_map]
     vals = [v for v in vals if v is not None and not math.isnan(v)]
     return float(pd.Series(vals).median()) if vals else float("nan")

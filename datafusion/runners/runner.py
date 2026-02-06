@@ -9,9 +9,7 @@ from datafusion.configs.kiut_config import KIUTConfig
 from datafusion.configs.merge_config import MergeConfig
 from datafusion.configs.pvgis_config import PVGISConfig
 
-CONFIG = (
-    BDOTConfig | CEEBConfig | KIUTConfig | BordersConfig | PVGISConfig | MergeConfig
-)
+CONFIG = BDOTConfig | CEEBConfig | KIUTConfig | BordersConfig | PVGISConfig | MergeConfig
 
 
 class Runner(ABC):

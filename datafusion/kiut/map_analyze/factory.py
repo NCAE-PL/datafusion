@@ -16,9 +16,7 @@ logger = logging.getLogger(__name__)
 GRID_EXISTENCE_THRESHOLD = 0.005
 
 
-def get_grid_checker(
-    layer_name: str, params: PolygonizationMethodsConfig_T
-) -> LayerChecker_T:
+def get_grid_checker(layer_name: str, params: PolygonizationMethodsConfig_T) -> LayerChecker_T:
     """Factory for Polygonizer"""
     if params.name == PolygonizationMethodNames.NOT_BLANK_MAP.value:
         return CheckByNotBlankPixels(
@@ -28,4 +26,4 @@ def get_grid_checker(
     elif params.name == PolygonizationMethodNames.ANALYZE_COLORS_ON_MAP.value:
         return CheckByLayerColor(**params.dict())
     else:
-        raise KeyError("Unexpected polygonization method %s" % params.name)
+        raise KeyError(f"Unexpected polygonization method {params.name}")

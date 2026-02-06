@@ -60,7 +60,7 @@ class BdotModificationPipeline:
     the functions implemented in smaller modules.
     """
 
-    def __init__(self, config: "MergeConfig") -> None:  # type: ignore[name-defined]
+    def __init__(self, config: MergeConfig) -> None:  # type: ignore[name-defined]
         self.config = config
         self.bdot_params = config.bdot_params
 
@@ -199,17 +199,13 @@ class BdotModificationPipeline:
 
         df = data.copy()
         if street in df.columns:
-            df[street] = (
-                df[street].astype(str).str.replace(r"^al\\.", "aleja", regex=True)
-            )
+            df[street] = df[street].astype(str).str.replace(r"^al\\.", "aleja", regex=True)
         if floor in df.columns:
             df[floor] = df[floor].fillna(1)
         else:
             df[floor] = 1
         if pow_area in df.columns:
-            df[pow_uzytk] = df.get(pow_area, pd.Series([pd.NA] * len(df))).astype(
-                float
-            ) * df[floor].astype(float)
+            df[pow_uzytk] = df.get(pow_area, pd.Series([pd.NA] * len(df))).astype(float) * df[floor].astype(float)
         return df
 
     def add_h3(
@@ -236,16 +232,12 @@ class BdotModificationPipeline:
         if detail_build in df.columns:
             mask = ~df[detail_build].isin(list(exluded_build))
             df = df.loc[mask].copy()
-            logger.info(
-                f"Filtered {initial_count - len(df)} buildings with excluded types. Remaining: {len(df)}"
-            )
+            logger.info(f"Filtered {initial_count - len(df)} buildings with excluded types. Remaining: {len(df)}")
 
         geom_series = df.get(geom_var, pd.Series(index=df.index, dtype=str))
         h3_series = _compute_h3_from_geometries(geom_series, coord_name, resolution)
         df[h3_col] = h3_series
-        logger.info(
-            f"Successfully computed H3 index for {h3_series.notna().sum()}/{len(h3_series)} buildings"
-        )
+        logger.info(f"Successfully computed H3 index for {h3_series.notna().sum()}/{len(h3_series)} buildings")
         return df
 
     def prep_final_h3(
@@ -265,17 +257,11 @@ class BdotModificationPipeline:
         bdot_heat = bp.bdot_heat
 
         final_data = data_h3.copy()
-        final_data = final_data.merge(
-            data_res, how="left", left_on=join_h3, right_on=join_h3
-        )
+        final_data = final_data.merge(data_res, how="left", left_on=join_h3, right_on=join_h3)
         missing_mask = final_data["classification"].isna()
         if missing_mask.any():
-            geom_series = bdot_data.get(
-                geom_var, pd.Series(index=bdot_data.index, dtype=str)
-            )
-            calc_h3 = _compute_h3_from_geometries(
-                geom_series, coord_system, h3_resolution
-            )
+            geom_series = bdot_data.get(geom_var, pd.Series(index=bdot_data.index, dtype=str))
+            calc_h3 = _compute_h3_from_geometries(geom_series, coord_system, h3_resolution)
             temp_h3 = pd.DataFrame(
                 {
                     bdot_id: bdot_data.get(bdot_id, pd.Series(range(len(bdot_data)))),
@@ -294,18 +280,10 @@ class BdotModificationPipeline:
                 id_to_index = temp_h3.set_index(bdot_id)["index"]
                 missing = final_data["classification"].isna()
                 if missing.any():
-                    final_data.loc[missing, "classification"] = final_data.loc[
-                        missing, bdot_id
-                    ].map(id_to_class)
-                    final_data.loc[missing, "index"] = final_data.loc[
-                        missing, bdot_id
-                    ].map(id_to_index)
+                    final_data.loc[missing, "classification"] = final_data.loc[missing, bdot_id].map(id_to_class)
+                    final_data.loc[missing, "index"] = final_data.loc[missing, bdot_id].map(id_to_index)
         # Compute boolean mask for positive classifications once and reuse
-        class_series = (
-            final_data["classification"]
-            .isin(POSITIVE_CLASSIFICATION_LABELS)
-            .fillna(False)
-        )
+        class_series = final_data["classification"].isin(POSITIVE_CLASSIFICATION_LABELS).fillna(False)
         class_arr = class_series.to_numpy(dtype=bool)
 
         if bdot_heat and bdot_heat in final_data.columns:

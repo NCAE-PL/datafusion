@@ -7,7 +7,7 @@ clustering and final dataset assembly.
 from __future__ import annotations
 
 import logging
-from typing import Dict, Iterable, List, Tuple
+from collections.abc import Iterable
 
 import pandas as pd
 from shapely.strtree import STRtree
@@ -27,18 +27,14 @@ logger = logging.getLogger(__name__)
 
 
 def _find_connected_buildings_with_spatial_index(
-    geometries: pd.Series, indices: List, start_idx: int, threshold: float
+    geometries: pd.Series, indices: list, start_idx: int, threshold: float
 ) -> set:
     """Find connected buildings using STRtree spatial index (optimized O(n log n)).
 
     Returns set of array positions (0-indexed) connected to start building.
     """
     # Filter out None geometries and create index mappings
-    valid_items = [
-        (i, idx, geometries.loc[idx])
-        for i, idx in enumerate(indices)
-        if geometries.loc[idx] is not None
-    ]
+    valid_items = [(i, idx, geometries.loc[idx]) for i, idx in enumerate(indices) if geometries.loc[idx] is not None]
 
     if not valid_items:
         return set()
@@ -88,9 +84,7 @@ def _find_connected_buildings_with_spatial_index(
     return result
 
 
-def _find_addr_type(
-    group: pd.DataFrame, cond1: str, addr_distance: str
-) -> Tuple[pd.DataFrame, pd.DataFrame]:
+def _find_addr_type(group: pd.DataFrame, cond1: str, addr_distance: str) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Find address building type and divide buildings into categories.
 
     Returns tuple (same_type, diff_type).
@@ -109,7 +103,7 @@ def divide_inw_bdot(
     col_to_keep: Iterable[str],
     ulica: str,
     numer: str,
-) -> Dict[str, pd.DataFrame]:
+) -> dict[str, pd.DataFrame]:
     """Divide building data based on inventory criteria.
 
     Returns dict with 'bdot_excluded' and 'bdot_included'.
@@ -124,12 +118,8 @@ def divide_inw_bdot(
     bdot_included = bdot_included[list(col_to_keep)].copy()
     bdot_included["n"] = 1
 
-    bdot_included["bdot_key"] = _create_address_key(
-        bdot_included[ulica], bdot_included[numer]
-    )
-    bdot_excluded["bdot_key"] = _create_address_key(
-        bdot_excluded[ulica], bdot_excluded[numer]
-    )
+    bdot_included["bdot_key"] = _create_address_key(bdot_included[ulica], bdot_included[numer])
+    bdot_excluded["bdot_key"] = _create_address_key(bdot_excluded[ulica], bdot_excluded[numer])
 
     return {"bdot_excluded": bdot_excluded, "bdot_included": bdot_included}
 
@@ -141,7 +131,7 @@ def conditional_split_building(
     geom: str,
     id: str,
     addr_distance: str,
-) -> Dict[str, pd.DataFrame]:
+) -> dict[str, pd.DataFrame]:
     """Divide building data into single, living and non-living partitions."""
     df = data.copy()
     df["n"] = 1
@@ -156,16 +146,14 @@ def conditional_split_building(
     for sub in [living_data, non_living]:
         c = sub.groupby("bdot_key").size().reset_index(name="n")
         sk = set(c.loc[c["n"] == 1, "bdot_key"])
-        ready_data = pd.concat(
-            [ready_data, sub.loc[sub["bdot_key"].isin(sk)]], ignore_index=True
-        )
+        ready_data = pd.concat([ready_data, sub.loc[sub["bdot_key"].isin(sk)]], ignore_index=True)
         if sub is living_data:
             living_data = sub.loc[~sub["bdot_key"].isin(sk)].copy()
         else:
             non_living = sub.loc[~sub["bdot_key"].isin(sk)].copy()
 
-    ready_non_living_parts: List[pd.DataFrame] = []
-    same_type_parts: List[pd.DataFrame] = []
+    ready_non_living_parts: list[pd.DataFrame] = []
+    same_type_parts: list[pd.DataFrame] = []
     for key, grp in non_living.groupby("bdot_key"):
         same, diff = _find_addr_type(grp, cond1=cond1, addr_distance=addr_distance)
         if not diff.empty:
@@ -181,9 +169,7 @@ def conditional_split_building(
         else pd.DataFrame(columns=non_living.columns)
     )
     non_living_same = (
-        pd.concat(same_type_parts, ignore_index=True)
-        if same_type_parts
-        else pd.DataFrame(columns=non_living.columns)
+        pd.concat(same_type_parts, ignore_index=True) if same_type_parts else pd.DataFrame(columns=non_living.columns)
     )
 
     living_data["status"] = STATUS_TO_JOIN
@@ -235,9 +221,7 @@ def merge_building(
     if living:
         for g in to_merge_parts:
             merged_rows.append(
-                _merge_building_geometries_and_attributes(
-                    g, id, geom, addr_distance, addr_var, aggr_var, bin_var
-                )
+                _merge_building_geometries_and_attributes(g, id, geom, addr_distance, addr_var, aggr_var, bin_var)
             )
     else:
         threshold = float(complex_distance or DEFAULT_COMPLEX_DISTANCE)
@@ -249,13 +233,8 @@ def merge_building(
             addr_idx = g[addr_distance].astype(float).idxmin()
 
             if len(idxs) > SPATIAL_INDEX_THRESHOLD:
-                logger.debug(
-                    f"Using spatial index for {len(idxs)} buildings "
-                    f"(threshold={SPATIAL_INDEX_THRESHOLD})"
-                )
-                visited = _find_connected_buildings_with_spatial_index(
-                    geoms, idxs, addr_idx, threshold
-                )
+                logger.debug(f"Using spatial index for {len(idxs)} buildings (threshold={SPATIAL_INDEX_THRESHOLD})")
+                visited = _find_connected_buildings_with_spatial_index(geoms, idxs, addr_idx, threshold)
             else:
                 dist_mat = [[float("inf") for _ in idxs] for __ in idxs]
                 for i, ii in enumerate(idxs):
@@ -278,17 +257,13 @@ def merge_building(
                     if pos in visited:
                         continue
                     visited.add(pos)
-                    neighbors = [
-                        j for j, d in enumerate(dist_mat[pos]) if d <= threshold
-                    ]
+                    neighbors = [j for j, d in enumerate(dist_mat[pos]) if d <= threshold]
                     for nb in neighbors:
                         if nb not in visited:
                             queue.append(nb)
 
             complex_rows = g.loc[[idxs[i] for i in sorted(visited)]]
-            non_complex_rows = g.loc[
-                [idxs[i] for i in range(len(idxs)) if i not in visited]
-            ].copy()
+            non_complex_rows = g.loc[[idxs[i] for i in range(len(idxs)) if i not in visited]].copy()
             if not complex_rows.empty:
                 merged_rows.append(
                     _merge_building_geometries_and_attributes(
@@ -308,14 +283,8 @@ def merge_building(
                 non_complex_rows["merged_id"] = non_complex_rows[id]
                 ready_parts.append(non_complex_rows)
 
-    temp_df = (
-        pd.concat(merged_rows, ignore_index=True) if merged_rows else pd.DataFrame()
-    )
-    ready_df = (
-        pd.concat(ready_parts, ignore_index=True)
-        if ready_parts
-        else pd.DataFrame(columns=df.columns)
-    )
+    temp_df = pd.concat(merged_rows, ignore_index=True) if merged_rows else pd.DataFrame()
+    ready_df = pd.concat(ready_parts, ignore_index=True) if ready_parts else pd.DataFrame(columns=df.columns)
     out = pd.concat([temp_df, ready_df], ignore_index=True, sort=False)
     return out
 
@@ -327,9 +296,7 @@ def create_pyszny_bdot(
     data_excluded: pd.DataFrame,
 ) -> pd.DataFrame:
     """Create final form of building data combining processed parts."""
-    final_merged = pd.concat(
-        [data_ready, data_living, data_nonliving], axis=0, ignore_index=True
-    )
+    final_merged = pd.concat([data_ready, data_living, data_nonliving], axis=0, ignore_index=True)
     final_merged["inwentaryzacja"] = INVENTORY_YES
     excluded = data_excluded.reindex(columns=final_merged.columns, fill_value=pd.NA)
     return pd.concat([final_merged, excluded], axis=0, ignore_index=True)

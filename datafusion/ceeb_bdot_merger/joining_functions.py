@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Dict, Iterable
+from collections.abc import Iterable
 
 import pandas as pd
 from rapidfuzz import process
@@ -9,9 +9,7 @@ from .constants import ColumnNames
 from .helpers import _create_address_key, _validate_columns_exist
 
 
-def prepare_data_to_join(
-    input_data: pd.DataFrame, street_var: str, number_var: str
-) -> pd.DataFrame:
+def prepare_data_to_join(input_data: pd.DataFrame, street_var: str, number_var: str) -> pd.DataFrame:
     """
     Prepare data for joining procedure.
 
@@ -37,9 +35,7 @@ def prepare_data_to_join(
 
     prepared_data = input_data.copy()
     # street normalize: remove spaces, to lower, trim, replace leading 'al.' with 'aleja'
-    street_values = prepared_data.get(
-        street_var, pd.Series(["" for _ in range(len(prepared_data))])
-    )
+    street_values = prepared_data.get(street_var, pd.Series(["" for _ in range(len(prepared_data))]))
     street_modified = (
         street_values.astype(str)
         .str.replace(" ", "", regex=False)
@@ -66,7 +62,7 @@ def deterministic_join(
     join_key: str,
     number_var: str,
     street_var: str,
-) -> Dict[str, pd.DataFrame]:
+) -> dict[str, pd.DataFrame]:
     """
     Perform deterministic join by key.
 
@@ -99,32 +95,16 @@ def deterministic_join(
     data frames have same set of columns.
     """
     # validate required columns exist in both dataframes
-    _validate_columns_exist(
-        building_data, [join_key], context="deterministic_join:building_data"
-    )
-    _validate_columns_exist(
-        ceeb_data, [join_key], context="deterministic_join:ceeb_data"
-    )
+    _validate_columns_exist(building_data, [join_key], context="deterministic_join:building_data")
+    _validate_columns_exist(ceeb_data, [join_key], context="deterministic_join:ceeb_data")
 
     # inner join many-to-many by key; drop duplicate address columns from right side
-    columns_to_drop = [
-        col
-        for col in [number_var, street_var, ColumnNames.ULICA_MOD]
-        if col in ceeb_data.columns
-    ]
+    columns_to_drop = [col for col in [number_var, street_var, ColumnNames.ULICA_MOD] if col in ceeb_data.columns]
     ceeb_data_for_join = ceeb_data.drop(columns=columns_to_drop, errors="ignore")
     merged_data = building_data.merge(ceeb_data_for_join, how="inner", on=join_key)
-    matched_keys_index = (
-        pd.Index(merged_data[join_key].unique())
-        if join_key in merged_data.columns
-        else pd.Index([])
-    )
-    unmerged_building_data = building_data.loc[
-        ~building_data[join_key].isin(matched_keys_index)
-    ].copy()
-    unmerged_ceeb_data = ceeb_data.loc[
-        ~ceeb_data[join_key].isin(matched_keys_index)
-    ].copy()
+    matched_keys_index = pd.Index(merged_data[join_key].unique()) if join_key in merged_data.columns else pd.Index([])
+    unmerged_building_data = building_data.loc[~building_data[join_key].isin(matched_keys_index)].copy()
+    unmerged_ceeb_data = ceeb_data.loc[~ceeb_data[join_key].isin(matched_keys_index)].copy()
     return {
         "merged_data": merged_data,
         "unmerged_building_data": unmerged_building_data,
@@ -142,7 +122,7 @@ def similarity_join(
     similarity_method: str,
     max_similarity_distance: float,
     similarity_threshold: float,
-) -> Dict[str, pd.DataFrame]:
+) -> dict[str, pd.DataFrame]:
     """
     Merge CEEB and building data based on similarity match.
 
@@ -216,15 +196,12 @@ def similarity_join(
         result = process.extractOne(q, unique_streets, score_cutoff=score_cutoff)
         matched_map[q] = result[0] if result else None
 
-    ceeb_working_data[ColumnNames.ULICA_SIM] = ceeb_working_data[
-        street_similarity_var
-    ].map(matched_map)
+    ceeb_working_data[ColumnNames.ULICA_SIM] = ceeb_working_data[street_similarity_var].map(matched_map)
 
     # Filter out rows where the match is the same as the original or no match was found
     ceeb_working_data = ceeb_working_data.dropna(subset=[ColumnNames.ULICA_SIM])
     ceeb_working_data = ceeb_working_data[
-        ceeb_working_data[street_similarity_var]
-        != ceeb_working_data[ColumnNames.ULICA_SIM]
+        ceeb_working_data[street_similarity_var] != ceeb_working_data[ColumnNames.ULICA_SIM]
     ]
 
     # Create the new join key based on the similarity-matched street name
@@ -234,9 +211,7 @@ def similarity_join(
 
     # Select columns to drop from the right side of the join
     columns_to_drop = [
-        column
-        for column in [number_var, street_var, ColumnNames.ULICA_MOD]
-        if column in ceeb_working_data.columns
+        column for column in [number_var, street_var, ColumnNames.ULICA_MOD] if column in ceeb_working_data.columns
     ]
 
     # Perform the inner join
@@ -248,21 +223,13 @@ def similarity_join(
     )
 
     # Determine the remaining dataframes
-    merged_address_index = (
-        pd.Index(merged_data[address_key].unique())
-        if not merged_data.empty
-        else pd.Index([])
-    )
-    unmerged_building_data = building_target_data[
-        ~building_target_data[address_key].isin(merged_address_index)
-    ]
+    merged_address_index = pd.Index(merged_data[address_key].unique()) if not merged_data.empty else pd.Index([])
+    unmerged_building_data = building_target_data[~building_target_data[address_key].isin(merged_address_index)]
 
     # Correctly identify non-merged rows from `ceeb_source_data` using the temporary index
     if not merged_data.empty:
         merged_indices = merged_data["__original_index__"].unique()
-        unmerged_ceeb_data = ceeb_source_data[
-            ~ceeb_source_data.index.isin(merged_indices)
-        ].copy()
+        unmerged_ceeb_data = ceeb_source_data[~ceeb_source_data.index.isin(merged_indices)].copy()
         # Clean up the temporary index column from the final merged data
         merged_data = merged_data.drop(columns=["__original_index__"])
     else:
@@ -283,7 +250,7 @@ def number_remover_join(
     number_var: str,
     street_var: str,
     address_key: str,
-) -> Dict[str, pd.DataFrame]:
+) -> dict[str, pd.DataFrame]:
     """
     Remove non-number symbols from dataframe column and join.
 
@@ -313,35 +280,21 @@ def number_remover_join(
         [street_mod_var, number_var, address_key],
         context="number_remover_join:building_data",
     )
-    _validate_columns_exist(
-        ceeb_target_data, [address_key], context="number_remover_join:ceeb_target_data"
-    )
+    _validate_columns_exist(ceeb_target_data, [address_key], context="number_remover_join:ceeb_target_data")
 
     if building_data.empty:
         return {"merged_data": pd.DataFrame(), "unmerged_data": building_data}
 
     # Build temp_key = lower(street) + normalized(number)
     working_data = building_data.copy()
-    street_lower = (
-        working_data.get(street_mod_var, pd.Series([""] * len(working_data)))
-        .astype(str)
-        .str.lower()
-    )
-    number_values = (
-        working_data.get(number_var, pd.Series([""] * len(working_data)))
-        .astype(str)
-        .str.lower()
-    )
+    street_lower = working_data.get(street_mod_var, pd.Series([""] * len(working_data))).astype(str).str.lower()
+    number_values = working_data.get(number_var, pd.Series([""] * len(working_data))).astype(str).str.lower()
     # Normalize the address number by removing all non-alphanumeric characters.
     # This is more robust than just extracting the first number.
     normalized_number = number_values.str.replace(r"[^a-z0-9]", "", regex=True)
-    working_data[ColumnNames.TEMP_KEY] = (street_lower + normalized_number).str.replace(
-        " ", "", regex=False
-    )
+    working_data[ColumnNames.TEMP_KEY] = (street_lower + normalized_number).str.replace(" ", "", regex=False)
     # Build fast membership index of target keys
-    target_keys_index = pd.Index(
-        pd.unique(ceeb_target_data.get(address_key, pd.Series(dtype=str)))
-    )
+    target_keys_index = pd.Index(pd.unique(ceeb_target_data.get(address_key, pd.Series(dtype=str))))
     match_flag = working_data[ColumnNames.TEMP_KEY].isin(target_keys_index)
     data_to_join = working_data.loc[match_flag].copy()
     data_to_join[address_key] = data_to_join[ColumnNames.TEMP_KEY]
@@ -350,9 +303,7 @@ def number_remover_join(
     unmerged_data = unmerged_data.drop(columns=[ColumnNames.TEMP_KEY], errors="ignore")
     # left join to bring ceeb_target_data attributes (without address duplicates)
     columns_to_drop = [
-        col
-        for col in [number_var, street_var, ColumnNames.ULICA_MOD]
-        if col in ceeb_target_data.columns
+        col for col in [number_var, street_var, ColumnNames.ULICA_MOD] if col in ceeb_target_data.columns
     ]
     ceeb_data_for_join = ceeb_target_data.drop(columns=columns_to_drop, errors="ignore")
     merged_data = data_to_join.merge(ceeb_data_for_join, how="left", on=address_key)
@@ -366,7 +317,7 @@ def alahomora(
     number_var: str,
     street_var: str,
     address_key: str,
-) -> Dict[str, pd.DataFrame]:
+) -> dict[str, pd.DataFrame]:
     """
     Merge CEEB and building data based on modification of address number.
 
@@ -440,11 +391,7 @@ def alahomora(
     )
     remaining_ceeb_data = (
         first_join["unmerged_data"]
-        .loc[
-            ~first_join["unmerged_data"][address_key].isin(
-                second_join["merged_data"][address_key]
-            )
-        ]
+        .loc[~first_join["unmerged_data"][address_key].isin(second_join["merged_data"][address_key])]
         .copy()
     )
     return {
@@ -464,7 +411,7 @@ def magic_join(
     similarity_method: str,
     max_similarity_distance: float,
     similarity_threshold: float,
-) -> Dict[str, pd.DataFrame]:
+) -> dict[str, pd.DataFrame]:
     """
     Merge CEEB and building data.
 
@@ -504,17 +451,11 @@ def magic_join(
         (non-merged building data), 'unmerged_ceeb_data' (non-merged CEEB data).
     """
     # Prepare both sides
-    ceeb_prepared = prepare_data_to_join(
-        ceeb_data, street_var=street_var, number_var=number_var
-    )
-    building_prepared = prepare_data_to_join(
-        building_data, street_var=street_var, number_var=number_var
-    )
+    ceeb_prepared = prepare_data_to_join(ceeb_data, street_var=street_var, number_var=number_var)
+    building_prepared = prepare_data_to_join(building_data, street_var=street_var, number_var=number_var)
 
     # Step 1: deterministic join
-    deterministic_result = deterministic_join(
-        building_prepared, ceeb_prepared, address_key, number_var, street_var
-    )
+    deterministic_result = deterministic_join(building_prepared, ceeb_prepared, address_key, number_var, street_var)
 
     # Step 2: similarity join on street names (rapidfuzz)
     similarity_result = similarity_join(
@@ -598,9 +539,7 @@ def _filter_by_building_type(
     filtered_records = []
     if inclusive:
         if ceeb_building_type_var is None or filter_value is None:
-            raise ValueError(
-                "`ceeb_building_type_var` and `filter_value` are required for inclusive mode."
-            )
+            raise ValueError("`ceeb_building_type_var` and `filter_value` are required for inclusive mode.")
         filtered_subset = input_data.loc[
             input_data[ceeb_building_type_var].isin(
                 [filter_value] if isinstance(filter_value, str) else list(filter_value)
@@ -608,17 +547,13 @@ def _filter_by_building_type(
         ].copy()
         for building_type in building_type_order:
             if building_type != "others":
-                current_records = filtered_subset.loc[
-                    filtered_subset[building_type_var] == building_type
-                ].copy()
+                current_records = filtered_subset.loc[filtered_subset[building_type_var] == building_type].copy()
             else:
                 current_records = filtered_subset.copy()
             if not current_records.empty:
                 filtered_records.append(current_records)
                 filtered_subset = filtered_subset.loc[
-                    ~filtered_subset[unique_key_var].isin(
-                        current_records[unique_key_var]
-                    )
+                    ~filtered_subset[unique_key_var].isin(current_records[unique_key_var])
                 ].copy()
             if filtered_subset.empty:
                 break
@@ -636,9 +571,7 @@ def _filter_by_building_type(
             if not current_records.empty:
                 filtered_records.append(current_records)
                 filtered_subset = filtered_subset.loc[
-                    ~filtered_subset[unique_key_var].isin(
-                        current_records[unique_key_var]
-                    )
+                    ~filtered_subset[unique_key_var].isin(current_records[unique_key_var])
                 ].copy()
             if filtered_subset.empty:
                 break
@@ -667,7 +600,7 @@ def imperio(
     ceeb_single_family_order,
     ceeb_collective_residence_order,
     ceeb_non_residential_order,
-) -> Dict[str, pd.DataFrame]:
+) -> dict[str, pd.DataFrame]:
     """
     Correction of merged data based on building type.
 
@@ -738,9 +671,7 @@ def imperio(
     # Normalize CEEB building type: set to 'inny' when NA or in ceeb_collective_residence_value
     def _normalize_ceeb_building_type(series: pd.Series) -> pd.Series:
         normalized_series = series.copy()
-        normalized_series = normalized_series.where(
-            ~normalized_series.isna(), other="inny"
-        )
+        normalized_series = normalized_series.where(~normalized_series.isna(), other="inny")
         normalized_series = normalized_series.where(
             ~normalized_series.isin(
                 [ceeb_collective_residence_value]
@@ -801,14 +732,10 @@ def imperio(
         ignore_index=True,
     )
     corrected_non_merged_data = merged_input_data.loc[
-        ~merged_input_data[merged_id_var].isin(
-            corrected_merged_data.get(merged_id_var, pd.Series(dtype=str))
-        )
+        ~merged_input_data[merged_id_var].isin(corrected_merged_data.get(merged_id_var, pd.Series(dtype=str)))
     ].copy()
     corrected_non_merged_data = (
-        corrected_non_merged_data[list(building_columns)]
-        if building_columns is not None
-        else corrected_non_merged_data
+        corrected_non_merged_data[list(building_columns)] if building_columns is not None else corrected_non_merged_data
     )
     return {
         "merged_data": corrected_merged_data,

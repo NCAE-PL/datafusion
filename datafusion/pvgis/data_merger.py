@@ -12,7 +12,6 @@ _logger = logging.getLogger(__name__)
 
 
 class PVGISMerger:
-
     def __init__(
         self,
         config: PVGISConfig,
@@ -41,9 +40,7 @@ class PVGISMerger:
         else:
             raise ValueError("Output path not provided in config file for PVGISConfig")
 
-    def get_data_data_for_coords(
-        self, table_name: str, lon: float, lat: float, radius: float
-    ) -> pd.DataFrame:
+    def get_data_data_for_coords(self, table_name: str, lon: float, lat: float, radius: float) -> pd.DataFrame:
         query_string = f"SELECT t1.* \
             FROM {table_name} AS t1 \
                 WHERE \

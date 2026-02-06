@@ -64,9 +64,7 @@ class PVGISConfig(BaseModel):
 
     @property
     def url_params(self) -> dict:
-        return {
-            name: value for name, value in self.__dict__.items() if name != "base_url"
-        }
+        return {name: value for name, value in self.__dict__.items() if name != "base_url"}
 
     def short_rep(self) -> str:
         return (

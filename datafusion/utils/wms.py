@@ -1,8 +1,9 @@
 import concurrent.futures
 import logging
 import threading
+from collections.abc import Sequence
 from functools import partial
-from typing import Any, Sequence
+from typing import Any
 
 from owslib.map.wms111 import WebMapService_1_1_1
 from owslib.map.wms130 import WebMapService_1_3_0
@@ -22,9 +23,7 @@ Bbox_T = list[float]
 class WebMapServiceBulk:
     thread_local_storage = threading.local()
 
-    def __init__(
-        self, url: str, version: str, max_workers: int = 10, timeout: int = TIMEOUT
-    ) -> None:
+    def __init__(self, url: str, version: str, max_workers: int = 10, timeout: int = TIMEOUT) -> None:
         self.url = url
         self.version = version
         self.max_workers = max_workers
@@ -72,8 +71,6 @@ class WebMapServiceBulk:
         )
         func = partial(self._get_single_map, *args, **kwargs)
 
-        with concurrent.futures.ThreadPoolExecutor(
-            max_workers=self.max_workers
-        ) as executor:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=self.max_workers) as executor:
             res = executor.map(func, bboxes)
         return res

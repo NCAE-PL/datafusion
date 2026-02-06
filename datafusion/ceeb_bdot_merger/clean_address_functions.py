@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 import re
 import string
-from typing import Dict, Iterable, List, Tuple
+from collections.abc import Iterable
 
 import numpy as np
 import pandas as pd
@@ -57,19 +57,13 @@ def remove_street_abbreviations(data: pd.DataFrame, street_column: str) -> pd.Da
     df = data.copy()
     if street_column in df.columns:
         # Remove abbreviations
-        df[street_column] = df[street_column].str.replace(
-            PAT_STREET_ABBREVIATIONS, "", case=False, regex=True
-        )
+        df[street_column] = df[street_column].str.replace(PAT_STREET_ABBREVIATIONS, "", case=False, regex=True)
         # Remove leading whitespace
-        df[street_column] = df[street_column].str.replace(
-            PAT_LEADING_WHITESPACE, "", regex=True
-        )
+        df[street_column] = df[street_column].str.replace(PAT_LEADING_WHITESPACE, "", regex=True)
     return df
 
 
-def address_flag_list(
-    data: pd.DataFrame, street_name: str, house_number_column: str
-) -> Dict[str, List[str]]:
+def address_flag_list(data: pd.DataFrame, street_name: str, house_number_column: str) -> dict[str, list[str]]:
     """Create list divided into three vectors: streets with numbers, address number with dash and slasher.
 
     Parameters
@@ -152,9 +146,7 @@ def clean_street_name(
     bdot_var_lower = [str(x).lower() for x in bdot_var]
 
     # Identify streets that end with numbers but are not known 'street-with-number' names
-    mask_street_ends_with_number = df[street_column].str.match(
-        PAT_STREET_ENDS_WITH_NUMBER, na=False
-    )
+    mask_street_ends_with_number = df[street_column].str.match(PAT_STREET_ENDS_WITH_NUMBER, na=False)
     mask_not_in_bdot = ~df[street_column].str.lower().isin(bdot_var_lower)
     mask = mask_street_ends_with_number & mask_not_in_bdot
 
@@ -164,9 +156,7 @@ def clean_street_name(
 
     # Assign extracted numbers and trim street values
     df.loc[cond_move, house_number_column] = suffix[cond_move].str.strip()
-    df.loc[mask, street_column] = df.loc[mask, street_column].str.replace(
-        PAT_TRAILING_NUMBER_BLOCK, "", regex=True
-    )
+    df.loc[mask, street_column] = df.loc[mask, street_column].str.replace(PAT_TRAILING_NUMBER_BLOCK, "", regex=True)
 
     if log_file:
         _logger.info(
@@ -176,9 +166,7 @@ def clean_street_name(
     return df
 
 
-def oficyna_remover(
-    data: pd.DataFrame, house_number_column: str, deklaracja: str
-) -> pd.DataFrame:
+def oficyna_remover(data: pd.DataFrame, house_number_column: str, deklaracja: str) -> pd.DataFrame:
     """Remove oficyna string from address number and change type of declaration.
 
     Parameters
@@ -208,17 +196,13 @@ def oficyna_remover(
 
     # Remove oficyna and everything after it
     df[house_number_column] = (
-        df[house_number_column]
-        .str.replace(PAT_OFICINA_BLOCK, "", case=False, regex=True)
-        .str.strip()
+        df[house_number_column].str.replace(PAT_OFICINA_BLOCK, "", case=False, regex=True).str.strip()
     )
 
     return df
 
 
-def dzialka_remover(
-    data: pd.DataFrame, house_number_column: str, log_file: bool = False
-) -> pd.DataFrame:
+def dzialka_remover(data: pd.DataFrame, house_number_column: str, log_file: bool = False) -> pd.DataFrame:
     """Remove records related to ROD/działka.
 
     Parameters
@@ -245,16 +229,12 @@ def dzialka_remover(
         _logger.info("Starting dzialka_remover")
 
     # Pattern to match działka/ROD related entries
-    to_remove = df[house_number_column].str.contains(
-        PAT_ROD_DZIALKA, case=False, na=False
-    )
+    to_remove = df[house_number_column].str.contains(PAT_ROD_DZIALKA, case=False, na=False)
 
     df = df[~to_remove].reset_index(drop=True)
 
     if log_file:
-        _logger.info(
-            f"Number of removed records, which contains expressions related to działka: {to_remove.sum()}"
-        )
+        _logger.info(f"Number of removed records, which contains expressions related to działka: {to_remove.sum()}")
 
     return df
 
@@ -275,17 +255,11 @@ def paranthesis_remover(data: pd.DataFrame, house_number_column: str) -> pd.Data
         DataFrame with parentheses and their contents removed.
     """
     df = data.copy()
-    df[house_number_column] = (
-        df[house_number_column]
-        .str.replace(PAT_PAREN_CONTENT, "", regex=True)
-        .str.strip()
-    )
+    df[house_number_column] = df[house_number_column].str.replace(PAT_PAREN_CONTENT, "", regex=True).str.strip()
     return df
 
 
-def filter_records_with_number(
-    data: pd.DataFrame, house_number_column: str, log_file: bool = False
-) -> pd.DataFrame:
+def filter_records_with_number(data: pd.DataFrame, house_number_column: str, log_file: bool = False) -> pd.DataFrame:
     """Remove records which don't have numbers in address number.
 
     Parameters
@@ -316,9 +290,7 @@ def filter_records_with_number(
     df = df[~to_remove].reset_index(drop=True)
 
     if log_file:
-        _logger.info(
-            f"Number of removed records, which don't have number in {house_number_column}: {to_remove.sum()}"
-        )
+        _logger.info(f"Number of removed records, which don't have number in {house_number_column}: {to_remove.sum()}")
         _logger.info("Records with no number in address number removed")
 
     return df
@@ -346,9 +318,7 @@ def remove_redundant_info(data: pd.DataFrame, house_number_column: str) -> pd.Da
     df = data.copy()
 
     df[house_number_column] = (
-        df[house_number_column]
-        .str.replace(PAT_REDUNDANT_INFO, "", case=False, regex=True)
-        .str.strip()
+        df[house_number_column].str.replace(PAT_REDUNDANT_INFO, "", case=False, regex=True).str.strip()
     )
 
     return df
@@ -385,9 +355,7 @@ def remove_records_with_excessive_letters(
     to_remove = df[house_number_column].str.contains(PAT_TOO_MANY_LETTERS, na=False)
 
     if to_remove.sum() > 100:
-        _logger.info(
-            "Warning: There is above 100 removed records due to too many letters in number variable"
-        )
+        _logger.info("Warning: There is above 100 removed records due to too many letters in number variable")
 
     if log_file:
         _logger.info(
@@ -397,9 +365,7 @@ def remove_records_with_excessive_letters(
     return df[~to_remove].reset_index(drop=True)
 
 
-def divide_address(
-    data: pd.DataFrame, address_var: str, new_street_var: str, new_number_var: str
-) -> pd.DataFrame:
+def divide_address(data: pd.DataFrame, address_var: str, new_street_var: str, new_number_var: str) -> pd.DataFrame:
     """Divide address data into two columns: street names and address number.
 
     Parameters
@@ -428,9 +394,7 @@ def divide_address(
     df[new_number_var] = df[address_var].str.extract(r"(\s+\d+.*$|\s$)")
 
     # Extract street part
-    df[new_street_var] = df[address_var].str.extract(
-        r"(.*\w)(?=\s+\d+.*$)", flags=re.IGNORECASE
-    )
+    df[new_street_var] = df[address_var].str.extract(r"(.*\w)(?=\s+\d+.*$)", flags=re.IGNORECASE)
 
     return df
 
@@ -475,37 +439,27 @@ def normalize_slash_pattern(
         _logger.info("Starting slasher_case")
 
     # Check for slash pattern and not in bdot_slasher
-    state_to_modify = df[house_number_column].str.contains(
-        PAT_SLASH_IN_NUMBER, na=False
-    ) & ~df[house_number_column].isin(bdot_slasher)
+    state_to_modify = df[house_number_column].str.contains(PAT_SLASH_IN_NUMBER, na=False) & ~df[
+        house_number_column
+    ].isin(bdot_slasher)
 
     if log_file:
         _logger.info(f"Number of modified records is: {state_to_modify.sum()}")
 
     # Extract part after slash to apartment number if empty
-    extracted_after_slash = df[house_number_column].str.extract(
-        PAT_SLASH_SUFFIX_CAPTURE
-    )[0]
-    cond_assign_apartment = (
-        state_to_modify
-        & df[apartment_number_column].isna()
-        & extracted_after_slash.notna()
-    )
-    df.loc[cond_assign_apartment, apartment_number_column] = extracted_after_slash[
-        cond_assign_apartment
-    ]
+    extracted_after_slash = df[house_number_column].str.extract(PAT_SLASH_SUFFIX_CAPTURE)[0]
+    cond_assign_apartment = state_to_modify & df[apartment_number_column].isna() & extracted_after_slash.notna()
+    df.loc[cond_assign_apartment, apartment_number_column] = extracted_after_slash[cond_assign_apartment]
 
     # Remove slash and everything after it
-    df.loc[state_to_modify, house_number_column] = df.loc[
-        state_to_modify, house_number_column
-    ].str.replace(PAT_SLASH_AND_AFTER, "", regex=True)
+    df.loc[state_to_modify, house_number_column] = df.loc[state_to_modify, house_number_column].str.replace(
+        PAT_SLASH_AND_AFTER, "", regex=True
+    )
 
     return df
 
 
-def dash_duplicator(
-    prob_mixed: pd.DataFrame, var_number: str
-) -> Tuple[pd.DataFrame, bool]:
+def dash_duplicator(prob_mixed: pd.DataFrame, var_number: str) -> tuple[pd.DataFrame, bool]:
     """Detection and replication based on dash pattern.
 
     Parameters
@@ -637,9 +591,7 @@ def duplicated_by_dash(
         _logger.info("Starting duplicated_by_dash")
 
     # Detect records to modify
-    state_to_modify = df[numer_var].str.match(PAT_SINGLE_DASH_RANGE, na=False) & ~df[
-        numer_var
-    ].isin(bdot_dash)
+    state_to_modify = df[numer_var].str.match(PAT_SINGLE_DASH_RANGE, na=False) & ~df[numer_var].isin(bdot_dash)
 
     data_to_modify = df[state_to_modify].copy()
     data_to_keep = df[~state_to_modify].copy()
@@ -670,12 +622,8 @@ def duplicated_by_dash(
 
             if log_file:
                 _logger.info(f"Number of observation to modified: {rows_to_mod}")
-                _logger.info(
-                    f"Number of observation after replication: {len(repaired_df)}"
-                )
-                _logger.info(
-                    f"Number of discarded observations due to unknown pattern is: {len(rewizja_ceeb)}"
-                )
+                _logger.info(f"Number of observation after replication: {len(repaired_df)}")
+                _logger.info(f"Number of discarded observations due to unknown pattern is: {len(rewizja_ceeb)}")
 
             return pd.concat([data_to_keep, repaired_df], ignore_index=True)
         else:
@@ -714,9 +662,7 @@ def coma_duplicator(data: pd.DataFrame, numer_var: str) -> pd.DataFrame:
     if re.search(r"\d+[a-zA-Z]+\s*,[a-zA-Z]", numer_val):
         number_to_add = re.search(r"^(\d+)", numer_val).group(1)
         new_numbers = numer_val.split(",")
-        new_numbers = [new_numbers[0]] + [
-            number_to_add + n.strip() for n in new_numbers[1:]
-        ]
+        new_numbers = [new_numbers[0]] + [number_to_add + n.strip() for n in new_numbers[1:]]
     else:
         new_numbers = [n.strip() for n in numer_val.split(",")]
 
@@ -780,9 +726,7 @@ def duplicated_by_comma(
 
             if log_file:
                 _logger.info(f"Number of observation to modified: {rows_to_mod}")
-                _logger.info(
-                    f"Number of observation after replication: {len(data_to_modify)}"
-                )
+                _logger.info(f"Number of observation after replication: {len(data_to_modify)}")
 
             return pd.concat([data_to_keep, data_to_modify], ignore_index=True)
         else:
@@ -835,9 +779,7 @@ def and_duplicator(data: pd.DataFrame, numer_var: str) -> pd.DataFrame:
     return new_df
 
 
-def duplicated_by_and(
-    data: pd.DataFrame, numer_var: str, duplication_id: str, log_file: bool = False
-) -> pd.DataFrame:
+def duplicated_by_and(data: pd.DataFrame, numer_var: str, duplication_id: str, log_file: bool = False) -> pd.DataFrame:
     """Replicate record based on pattern in numer_var.
 
     Parameters
@@ -891,9 +833,7 @@ def duplicated_by_and(
 
             if log_file:
                 _logger.info(f"Number of observation to modified: {rows_to_mod}")
-                _logger.info(
-                    f"Number of observation after replication: {len(data_to_modify)}"
-                )
+                _logger.info(f"Number of observation after replication: {len(data_to_modify)}")
 
             result_df = pd.concat([data_to_keep, data_to_modify], ignore_index=True)
             if log_file:
@@ -901,9 +841,7 @@ def duplicated_by_and(
             return result_df
         else:
             if log_file:
-                _logger.info(
-                    "No data has to be modified in duplication by 'i' procedure"
-                )
+                _logger.info("No data has to be modified in duplication by 'i' procedure")
             return data_to_keep
     else:
         if log_file:
@@ -963,12 +901,8 @@ def mieszkania_modification(
         data_to_modify = data_to_modify.merge(divider, on=duplication_id, how="left")
 
         # Divide values by frequency
-        data_to_modify[var_div2] = np.floor(
-            data_to_modify[var_div2] / data_to_modify["Freq"]
-        )
-        data_to_modify[var_div1] = np.floor(
-            data_to_modify[var_div1] / data_to_modify["Freq"]
-        )
+        data_to_modify[var_div2] = np.floor(data_to_modify[var_div2] / data_to_modify["Freq"])
+        data_to_modify[var_div1] = np.floor(data_to_modify[var_div1] / data_to_modify["Freq"])
 
         # Set minimum value to 1 if not zero
         data_to_modify[var_div2] = np.where(
@@ -1045,7 +979,7 @@ class AddressCleaner:
         data: pd.DataFrame,
         bdot_params: BdotParams,
         ceeb_params: CeebParams,
-        flags_list: Dict[str, List[str]],
+        flags_list: dict[str, list[str]],
         duplication_id: str = "duplication_id",
         log_file: bool = False,
     ):
@@ -1110,13 +1044,9 @@ class AddressCleaner:
             log_file=self.log_file,
         )
         df = remove_redundant_info(df, self.numer_var)
-        df = remove_records_with_excessive_letters(
-            df, self.numer_var, log_file=self.log_file
-        )
+        df = remove_records_with_excessive_letters(df, self.numer_var, log_file=self.log_file)
         if self.numer_var in df.columns:
-            df[self.numer_var] = df[self.numer_var].str.replace(
-                PAT_STRIP_ALL_SPACES, "", regex=False
-            )
+            df[self.numer_var] = df[self.numer_var].str.replace(PAT_STRIP_ALL_SPACES, "", regex=False)
         df = normalize_slash_pattern(
             df,
             self.numer_var,
@@ -1125,9 +1055,7 @@ class AddressCleaner:
             log_file=self.log_file,
         )
         if self.numer_var in df.columns:
-            df[self.numer_var] = df[self.numer_var].str.replace(
-                PAT_PUNCT_TO_REMOVE, "", regex=True
-            )
+            df[self.numer_var] = df[self.numer_var].str.replace(PAT_PUNCT_TO_REMOVE, "", regex=True)
         df = duplicated_by_comma(
             df,
             self.numer_var,

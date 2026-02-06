@@ -1,5 +1,3 @@
-from typing import Dict
-
 import numpy as np
 import pandas as pd
 
@@ -42,9 +40,7 @@ def vim_knn_impute(
     if distance_variables is None:
         distance_variables = list(variables)
     else:
-        distance_variables = [
-            column for column in distance_variables if column in all_data.columns
-        ]
+        distance_variables = [column for column in distance_variables if column in all_data.columns]
 
     variables_missing = [v for v in variables if v not in all_data.columns]
     if variables_missing:
@@ -56,19 +52,17 @@ def vim_knn_impute(
     numeric_columns = [
         column
         for column in distance_variables
-        if column in all_data.columns
-        and pd.api.types.is_numeric_dtype(all_data[column])
+        if column in all_data.columns and pd.api.types.is_numeric_dtype(all_data[column])
     ]
     categorical_columns = [
         column
         for column in distance_variables
-        if column in all_data.columns
-        and not pd.api.types.is_numeric_dtype(all_data[column])
+        if column in all_data.columns and not pd.api.types.is_numeric_dtype(all_data[column])
     ]
 
     epsilon = 1e-12
-    numeric_min: Dict[str, float] = {}
-    numeric_range: Dict[str, float] = {}
+    numeric_min: dict[str, float] = {}
+    numeric_range: dict[str, float] = {}
     for column in numeric_columns:
         numeric_series = pd.to_numeric(all_data[column], errors="coerce")
         minimum = numeric_series.min(skipna=True)
@@ -94,15 +88,11 @@ def vim_knn_impute(
             if not np.isfinite(column_range):
                 continue
             value_i = pd.to_numeric(all_data.at[row_index, column], errors="coerce")
-            values_j = pd.to_numeric(
-                all_data.loc[donor_indices, column], errors="coerce"
-            ).to_numpy()
+            values_j = pd.to_numeric(all_data.loc[donor_indices, column], errors="coerce").to_numpy()
             mask = np.isfinite(value_i) & np.isfinite(values_j)
             if mask.any():
                 difference = np.zeros(donors_count, dtype=float)
-                difference[mask] = np.abs(values_j[mask] - float(value_i)) / (
-                    column_range + epsilon
-                )
+                difference[mask] = np.abs(values_j[mask] - float(value_i)) / (column_range + epsilon)
                 distance_sum += difference
                 distance_count += mask.astype(float)
 
@@ -168,9 +158,7 @@ def vim_knn_impute(
                 weights = np.ones_like(nearest_distances)
 
             if is_numeric_target:
-                neighbor_values = pd.to_numeric(
-                    all_data.loc[nearest_neighbors, variable], errors="coerce"
-                ).to_numpy()
+                neighbor_values = pd.to_numeric(all_data.loc[nearest_neighbors, variable], errors="coerce").to_numpy()
                 mask = np.isfinite(neighbor_values) & np.isfinite(weights)
                 if not mask.any():
                     continue
@@ -179,26 +167,18 @@ def vim_knn_impute(
                 )
             else:
                 stable_order = np.argsort(nearest_tie_values, kind="mergesort")
-                neighbor_values = (
-                    all_data.loc[nearest_neighbors, variable]
-                    .astype(object)
-                    .to_numpy()[stable_order]
-                )
+                neighbor_values = all_data.loc[nearest_neighbors, variable].astype(object).to_numpy()[stable_order]
                 neighbor_weights = weights[stable_order]
 
-                weights_by_category: Dict[object, float] = {}
+                weights_by_category: dict[object, float] = {}
                 for category, category_weight in zip(neighbor_values, neighbor_weights):
                     if pd.isna(category):
                         continue
-                    weights_by_category[category] = weights_by_category.get(
-                        category, 0.0
-                    ) + float(category_weight)
+                    weights_by_category[category] = weights_by_category.get(category, 0.0) + float(category_weight)
 
                 if not weights_by_category:
                     continue
-                best_category = max(
-                    weights_by_category.items(), key=lambda item: item[1]
-                )[0]
+                best_category = max(weights_by_category.items(), key=lambda item: item[1])[0]
                 result.at[all_data.index[row_index], variable] = best_category
 
     return result

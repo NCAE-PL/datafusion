@@ -4,9 +4,9 @@
 
 # Threshholds & settings
 thresholds:
-  ratio_thesh_A: 0.03       # próg wag dla trash zones w A
-  ratio_trash_B: 0.01       # próg liczebności dla trash zones w B
-  float_tol: 0          # tolerancja porównań zmiennoprzecinkowych
+  ratio_thesh_A: 0.03 # próg wag dla trash zones w A
+  ratio_trash_B: 0.01 # próg liczebności dla trash zones w B
+  float_tol: 0 # tolerancja porównań zmiennoprzecinkowych
 
 # Text normalization (optional lower-case)
 normalize:
@@ -69,8 +69,8 @@ building_kind:
 # The “tenement house” rule (on/off and column names)
 kamienica_rules:
   enabled: false
-  monument_col: "zabytek"     # 1 = zabytek
-  kamienica_col: "kamienica"  # "tak" = kamienica
+  monument_col: "zabytek" # 1 = zabytek
+  kamienica_col: "kamienica" # "tak" = kamienica
   apply_over:
     - "jednorodzinny"
     - "wielorodzinny"
@@ -112,9 +112,9 @@ columns:
 
 # Row-level filtering before sampling
 filters:
-  drop_if_status_in: ["non_join"]          # drop rows with status in this list
-  drop_if_inwentaryzacja_in: ["nie"]       # drop rows with inwentaryzacja in this list
-  require_non_null: ["centralne"]          # rows must be non-null in these columns
+  drop_if_status_in: ["non_join"] # drop rows with status in this list
+  drop_if_inwentaryzacja_in: ["nie"] # drop rows with inwentaryzacja in this list
+  require_non_null: ["centralne"] # rows must be non-null in these columns
 
 # Sampling configuration
 sampling:
@@ -140,8 +140,8 @@ sampling:
 
   # Balanced-sampling approximation settings
   cube_seed: 5693
-  float_tol: 0.0          # set to 0.0 to mimic '==' in R; >0 to allow tolerance
-  balance_iters: 2000     # number of local 1↔1 swap attempts
+  float_tol: 0.0 # set to 0.0 to mimic '==' in R; >0 to allow tolerance
+  balance_iters: 2000 # number of local 1↔1 swap attempts
 
 # Inventory assignment (who gets which street) – simple round-robin
 inventory_assignment:
@@ -151,9 +151,17 @@ inventory_assignment:
 
 # Output options
 output:
-  add_empty_inventory_cols: ["przydzial", "Dach", "Okna",
-                             "Wiek_budynku_p_modern", "Ocieplenie_ścian",
-                             "Uwagi", "Zrobione", "street_view"]
+  add_empty_inventory_cols:
+    [
+      "przydzial",
+      "Dach",
+      "Okna",
+      "Wiek_budynku_p_modern",
+      "Ocieplenie_ścian",
+      "Uwagi",
+      "Zrobione",
+      "street_view",
+    ]
 
 ##############################
 #Part to find_global_values & assign_termo_class
@@ -190,7 +198,6 @@ params:
   raking_bounds_operat_B: [-inf, inf]
   raking_bounds_termo_B: [-inf, inf]
 
-  heat_pump: 3.0
   electric_heater: 0.98
 
 taxonomy:
@@ -295,10 +302,10 @@ protostrefy:
     - ee_demand_[kwh]
 
   ee_living:
-    ee_total: 635852000      # całkowite zużycie kWh
-    multi_area: 5317384      # powierzchnia wielorodzinna [m2]
-    single_area: 5499600     # powierzchnia jednorodzinna [m2]
-    ee_factor: 1.1           # korekta "więcej ee na m2" w wielorodzinnych
+    ee_total: 635852000 # całkowite zużycie kWh
+    multi_area: 5317384 # powierzchnia wielorodzinna [m2]
+    single_area: 5499600 # powierzchnia jednorodzinna [m2]
+    ee_factor: 1.1 # korekta "więcej ee na m2" w wielorodzinnych
 
   ee_intensity:
     inny: 44.62207

@@ -10,9 +10,7 @@ logger = logging.getLogger(__name__)
 # ---------------------------
 
 
-def equal_or_nan_with_tolerance(
-    a: pd.Series, b: pd.Series, tolerance: float
-) -> pd.Series:
+def equal_or_nan_with_tolerance(a: pd.Series, b: pd.Series, tolerance: float) -> pd.Series:
     """Checks if series are in tolerance."""
     return a.notna() & b.notna() & ((a - b).abs() <= tolerance)
 
@@ -28,11 +26,7 @@ def print_summary_statistics(dataframe: pd.DataFrame) -> None:
             logger.warning("Column %s does not exist – skipping share().", column)
             return np.nan
         number_of_rows = len(dataframe)
-        return (
-            float(pd.Series(dataframe[column] == True).sum()) / float(number_of_rows)
-            if number_of_rows
-            else np.nan
-        )
+        return float(pd.Series(dataframe[column]).sum()) / float(number_of_rows) if number_of_rows else np.nan
 
     def weighted_share_by(column: str, weight: str = "pow_uzytkowa_m2") -> pd.Series:
         """
@@ -47,30 +41,22 @@ def print_summary_statistics(dataframe: pd.DataFrame) -> None:
             Weighted shares indexed by category.
         """
         if column not in dataframe.columns:
-            logger.warning(
-                "weighted_share_by: column %s does not exist – skipping.", column
-            )
+            logger.warning("weighted_share_by: column %s does not exist – skipping.", column)
             return pd.Series(dtype=float)
         if weight not in dataframe.columns:
-            logger.warning(
-                "weighted_share_by: weight column %s does not exist – skipping.", weight
-            )
+            logger.warning("weighted_share_by: weight column %s does not exist – skipping.", weight)
             return pd.Series(dtype=float)
 
         total_weight = dataframe[weight].sum()
         if not np.isfinite(total_weight) or total_weight == 0:
-            logger.warning(
-                "weighted_share_by: total weight in %s is 0/NaN – skipping.", weight
-            )
+            logger.warning("weighted_share_by: total weight in %s is 0/NaN – skipping.", weight)
             return pd.Series(dtype=float)
 
         grouped = dataframe.groupby(column, dropna=False)[weight].sum()
         shares = grouped / total_weight
 
         idx = shares.index
-        type_counts = (
-            pd.Series([type(x).__name__ for x in idx]).value_counts().to_dict()
-        )
+        type_counts = pd.Series([type(x).__name__ for x in idx]).value_counts().to_dict()
         sample = list(idx[:20])
         logger.error(
             "DEBUG weighted_share_by: column=%s | index_types=%s | sample_index=%s",
@@ -85,7 +71,7 @@ def print_summary_statistics(dataframe: pd.DataFrame) -> None:
         try:
             ratio = share(column)
             weighted_shares = weighted_share_by(column)
-        except Exception as e:
+        except Exception:
             if column in dataframe.columns:
                 col = dataframe[column]
                 val_types = col.map(lambda x: type(x).__name__).value_counts().to_dict()

@@ -1,5 +1,4 @@
 import logging
-from typing import Dict
 
 import numpy as np
 import pandas as pd
@@ -42,7 +41,7 @@ from datafusion.reporting.utils import get_building_parameters_path
 _logger = logging.getLogger(__name__)
 
 
-class ReportException(Exception):
+class ReportError(Exception):
     pass
 
 
@@ -59,9 +58,7 @@ class Reporting:
         extended_data = self._create_buildings_report()
         output_path = self.config.output_path
         if extended_data.empty:
-            _logger.info(
-                f"No data for given terc: '{self.config.terc}' in the database!"
-            )
+            _logger.info(f"No data for given terc: '{self.config.terc}' in the database!")
             return pd.DataFrame()
 
         if output_path:
@@ -91,18 +88,14 @@ class Reporting:
                 sheet_name=ZALEZNE_OD_FUNKCJI_OGOLNEJ,
             )
 
-        df = self.get_extended_buildings_data(
-            city_data, df_funkcja_szczegolowa, df_funkcja_ogolna, params
-        )
+        df = self.get_extended_buildings_data(city_data, df_funkcja_szczegolowa, df_funkcja_ogolna, params)
         return df
 
     @staticmethod
-    def _get_split_dict(dct: Dict[str, list[int | float]]) -> Dict[str, int | float]:
+    def _get_split_dict(dct: dict[str, list[int | float]]) -> dict[str, int | float]:
         return {k: v[0] for k, v in dct.items()}
 
-    def get_parameters_from_template(
-        self, reader: pd.ExcelFile | None = None
-    ) -> Dict[str, int | float]:
+    def get_parameters_from_template(self, reader: pd.ExcelFile | None = None) -> dict[str, int | float]:
         """
         Read parameters from mock xlsx file
 
@@ -115,9 +108,7 @@ class Reporting:
         if reader is not None:
             df_params = pd.read_excel(reader, sheet_name=PARAMETRY)
         else:
-            df_params = pd.read_excel(
-                get_building_parameters_path(), sheet_name=PARAMETRY
-            )
+            df_params = pd.read_excel(get_building_parameters_path(), sheet_name=PARAMETRY)
 
         dict_temp = df_params.set_index(NAZWA_PARAMETRU).T.to_dict(orient="list")
         result = self._get_split_dict(dict_temp)
@@ -135,20 +126,15 @@ class Reporting:
         """
         # Determine which function to use
         if self.config.use_safe_mode:
-            _logger.info(
-                f"Safe mode enabled for TERC {self.config.terc}. "
-                "Using ST_Distance-based ordering."
-            )
+            _logger.info(f"Safe mode enabled for TERC {self.config.terc}. Using ST_Distance-based ordering.")
             func_name = "get_gis_data_for_given_terc_safe"
             data = self._fetch_from_db(func_name)
         else:
             # Try fast path first
             try:
                 data = self._fetch_from_db("get_gis_data_for_given_terc")
-            except (SQLAlchemyError, ReportException) as e:
-                _logger.warning(
-                    f"Optimized function failed, trying fallback: {str(e)[:100]}"
-                )
+            except (SQLAlchemyError, ReportError) as e:
+                _logger.warning(f"Optimized function failed, trying fallback: {str(e)[:100]}")
                 data = self._fetch_from_db("get_gis_data_for_given_terc_safe")
                 _logger.info(f"Fallback query completed for TERC {self.config.terc} ")
 
@@ -207,7 +193,7 @@ class Reporting:
         if dfn.duplicated("id").any():
             duplicated_id = set(dfn[dfn.duplicated("id", keep=False)]["id"])
             _logger.error(f"Rows with ID:{duplicated_id} are duplicated.")
-            raise ReportException(f"Rows with ID:{duplicated_id} are duplicated.")
+            raise ReportError(f"Rows with ID:{duplicated_id} are duplicated.")
 
         dfn[POW_UZYTKOWA_OGRZEWANA] = (
             dfn[QUERY_POW_OBRYSU_M2]
@@ -220,28 +206,22 @@ class Reporting:
             | (dfn[PROCENT_POWIERZCHNI_OGRZEWANYCH_BUDYNKOW] == 0.4)
         ).astype(int)
 
-        dfn[POW_POWYZEJ] = np.where(
-            dfn[BUD_UWZGLEDNIANY_POWYZEJ] == 1, dfn[POW_UZYTKOWA_OGRZEWANA], 0
-        )
-        dfn[POW_UZYT_OGRZ_PARTERU_Z_WYLACZENIEM] = (
-            dfn[POW_POWYZEJ] / dfn[QUERY_LICZBA_KONDYGNACJI]
-        )
+        dfn[POW_POWYZEJ] = np.where(dfn[BUD_UWZGLEDNIANY_POWYZEJ] == 1, dfn[POW_UZYTKOWA_OGRZEWANA], 0)
+        dfn[POW_UZYT_OGRZ_PARTERU_Z_WYLACZENIEM] = dfn[POW_POWYZEJ] / dfn[QUERY_LICZBA_KONDYGNACJI]
         dfn[PODL_DO_GAZ_I_SYSTEM_GS] = (
             (dfn[QUERY_GAS_DISTANCE] < params[ODLEGLOSC_OD_SIECI])
             & (dfn[QUERY_HEAT_DISTANCE] < params[ODLEGLOSC_OD_SIECI])
             & (dfn[POW_UZYTKOWA_OGRZEWANA] > params[M2_MIN_DO_SIECI])
         )
-        dfn[TYLKO_PODL_DO_GAZU_G] = (
-            dfn[QUERY_GAS_DISTANCE] < params[ODLEGLOSC_OD_SIECI]
-        ) & ~dfn[PODL_DO_GAZ_I_SYSTEM_GS]
+        dfn[TYLKO_PODL_DO_GAZU_G] = (dfn[QUERY_GAS_DISTANCE] < params[ODLEGLOSC_OD_SIECI]) & ~dfn[
+            PODL_DO_GAZ_I_SYSTEM_GS
+        ]
         dfn[TYLKO_PODL_DO_SYSTEM_S] = (
             (dfn[QUERY_HEAT_DISTANCE] < params[ODLEGLOSC_OD_SIECI])
             & ~dfn[PODL_DO_GAZ_I_SYSTEM_GS]
             & (dfn[POW_UZYTKOWA_OGRZEWANA] > params[M2_MIN_DO_SIECI])
         )
         dfn[POZA_PODL_DO_SIECI_GAZ_I_CIEP_N] = (
-            ~dfn[PODL_DO_GAZ_I_SYSTEM_GS]
-            & ~dfn[TYLKO_PODL_DO_GAZU_G]
-            & ~dfn[TYLKO_PODL_DO_SYSTEM_S]
+            ~dfn[PODL_DO_GAZ_I_SYSTEM_GS] & ~dfn[TYLKO_PODL_DO_GAZU_G] & ~dfn[TYLKO_PODL_DO_SYSTEM_S]
         )
         return dfn

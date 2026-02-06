@@ -21,15 +21,13 @@ class BDOT10k(Base):
     kst = Column(String)
     czy_zabytek = Column(Boolean)
     other = Column(mutable_json_type(dbtype=JSONB, nested=True))
-    geom = Column(
-        Geometry("Multipolygon", spatial_index=False, srid=db_settings.DB_SRID)
-    )
+    geom = Column(Geometry("Multipolygon", spatial_index=False, srid=db_settings.DB_SRID))
 
     @declared_attr
     def __table_args__(self) -> tuple[Index]:
         return (
             Index(
-                "idx_{}_geom".format(self.__tablename__),
+                f"idx_{self.__tablename__}_geom",
                 "geom",
                 postgresql_using="gist",
             ),

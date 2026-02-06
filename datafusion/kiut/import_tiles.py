@@ -104,9 +104,7 @@ def import_tiles(
         _logger.info("Fetched %d maps from table maps", maps_number)
         for map_data in maps:
             try:
-                list_of_mappings = _process_map(
-                    map_data, checker, slicer, layername2id, srid
-                )
+                list_of_mappings = _process_map(map_data, checker, slicer, layername2id, srid)
                 if list_of_mappings:
                     db.bulk_insert_mappings(mapper=Tile, mappings=list_of_mappings)
             except Exception:
@@ -114,8 +112,6 @@ def import_tiles(
                 _logger.exception("Error when process map %d.", map_id)
                 error_count += 1
                 continue
-        _logger.info(
-            "Processed with success %d maps. With errors %d.", maps_number, error_count
-        )
+        _logger.info("Processed with success %d maps. With errors %d.", maps_number, error_count)
 
         db.commit()

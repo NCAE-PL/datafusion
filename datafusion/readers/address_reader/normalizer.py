@@ -5,8 +5,10 @@ This module provides the AddressNormalizer class for extracting JSON fields into
 """
 
 import logging
+
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
+
 from datafusion.database.session import SessionContext
 
 _logger = logging.getLogger(__name__)
@@ -36,6 +38,4 @@ class AddressNormalizer:
         with SessionContext(self.db_engine) as db:
             db.execute(update_sql, {"import_id": import_id})
             db.commit()
-        _logger.debug(
-            "Address data normalization completed for import_id=%d", import_id
-        )
+        _logger.debug("Address data normalization completed for import_id=%d", import_id)

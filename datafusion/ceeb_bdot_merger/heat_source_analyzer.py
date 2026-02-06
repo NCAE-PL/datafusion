@@ -6,7 +6,6 @@ data to determine weighted heat source pairs for each building.
 
 import logging
 import math
-from typing import List
 
 import pandas as pd
 
@@ -143,21 +142,15 @@ class HeatSourceAnalyzer:
         # Create a mapping series for translation
         translation_series = pd.Series(self.source_translation)
         # Map heat source names, keeping original if not in translation map
-        df["heat_source_classified"] = (
-            df["Źródło_ciepła"].map(translation_series).fillna(df["Źródło_ciepła"])
-        )
+        df["heat_source_classified"] = df["Źródło_ciepła"].map(translation_series).fillna(df["Źródło_ciepła"])
         return df
 
-    def _ensure_at_least_one_heating_per_building(
-        self, df: pd.DataFrame
-    ) -> pd.DataFrame:
+    def _ensure_at_least_one_heating_per_building(self, df: pd.DataFrame) -> pd.DataFrame:
         """Ensure at least one heating source per building (Assumption 6)."""
         df = df.copy()
 
         # Vectorized approach - more efficient and safer
-        building_has_no_heating = df.groupby("merged_id").apply(
-            lambda g: (~g["C.O."]).all() & (~g["C.W.U."]).all()
-        )
+        building_has_no_heating = df.groupby("merged_id").apply(lambda g: (~g["C.O."]).all() & (~g["C.W.U."]).all())
         buildings_to_fix = building_has_no_heating[building_has_no_heating].index
 
         mask = df["merged_id"].isin(buildings_to_fix)
@@ -165,9 +158,7 @@ class HeatSourceAnalyzer:
 
         return df
 
-    def _assign_classes_by_priority_per_building(
-        self, df: pd.DataFrame
-    ) -> pd.DataFrame:
+    def _assign_classes_by_priority_per_building(self, df: pd.DataFrame) -> pd.DataFrame:
         """Assign boiler classes to solid fuel devices per building based on priority.
 
         Implements Assumption 8: Best classes (Ekoprojekt > Class_5 > Class_4, etc.)
@@ -211,9 +202,7 @@ class HeatSourceAnalyzer:
         building_df = building_df.copy()
 
         # Filter to solid fuel boilers only
-        solid_fuel_mask = building_df["heat_source_classified"].isin(
-            [self.solid_fuel_auto, self.solid_fuel_manual]
-        )
+        solid_fuel_mask = building_df["heat_source_classified"].isin([self.solid_fuel_auto, self.solid_fuel_manual])
 
         if not solid_fuel_mask.any():
             # No solid fuel boilers in this building
@@ -235,9 +224,7 @@ class HeatSourceAnalyzer:
         sf_devices.loc[~co_true & cwu_true, "_priority"] = 1
 
         # Sort by priority (descending) - highest priority gets best class
-        sf_devices = sf_devices.sort_values("_priority", ascending=False).reset_index(
-            drop=True
-        )
+        sf_devices = sf_devices.sort_values("_priority", ascending=False).reset_index(drop=True)
 
         # Extract class counts from the first row (all rows have same counts for this building)
         def safe_int(series, col_name, default=0):
@@ -304,9 +291,7 @@ class HeatSourceAnalyzer:
         sf_devices.drop(columns=["_priority"], inplace=True)
 
         # Merge back with non-solid-fuel devices
-        building_df.loc[sf_devices.index, "heat_source_classified"] = sf_devices[
-            "heat_source_classified"
-        ].values
+        building_df.loc[sf_devices.index, "heat_source_classified"] = sf_devices["heat_source_classified"].values
 
         return building_df
 
@@ -336,15 +321,11 @@ class HeatSourceAnalyzer:
         if self.avg_apartment_area <= 0 or usable_area <= 0:
             return self.min_apartment_count
 
-        raw_apartments = (
-            usable_area * gus_ratio * max(floor_ratio, 0.0) / self.avg_apartment_area
-        )
+        raw_apartments = usable_area * gus_ratio * max(floor_ratio, 0.0) / self.avg_apartment_area
         apartments = math.floor(raw_apartments) if raw_apartments >= 0 else 0
         return max(self.min_apartment_count, int(apartments))
 
-    def _estimate_max_heat_sources(
-        self, group_df: pd.DataFrame, apartment_count: int
-    ) -> int:
+    def _estimate_max_heat_sources(self, group_df: pd.DataFrame, apartment_count: int) -> int:
         """Estimate maximum number of heat sources per building."""
         building_type = group_df["Rodzaj_budynku_A"].iloc[0]
 
@@ -357,7 +338,7 @@ class HeatSourceAnalyzer:
         self,
         group_df: pd.DataFrame,
         max_sources: int,
-        hierarchy: List[str],
+        hierarchy: list[str],
         role_col: str,
     ) -> pd.DataFrame:
         """Select and weight primary heat sources based on hierarchy."""
@@ -405,17 +386,13 @@ class HeatSourceAnalyzer:
 
         return selected_sources[["heat_source_classified", "weight", "role"]]
 
-    def _create_pairs_and_weights(
-        self, co_df: pd.DataFrame, cwu_df: pd.DataFrame, max_weight: float
-    ) -> pd.DataFrame:
+    def _create_pairs_and_weights(self, co_df: pd.DataFrame, cwu_df: pd.DataFrame, max_weight: float) -> pd.DataFrame:
         """Create cartesian product of CO and CWU sources with calculated weights."""
         if co_df.empty or cwu_df.empty:
             return pd.DataFrame(columns=["co_source", "cwu_source", "pair_weight"])
 
         # Create cartesian product
-        co_df_repeated = co_df.loc[co_df.index.repeat(len(cwu_df))].reset_index(
-            drop=True
-        )
+        co_df_repeated = co_df.loc[co_df.index.repeat(len(cwu_df))].reset_index(drop=True)
         cwu_df_repeated = pd.concat([cwu_df] * len(co_df), ignore_index=True)
 
         # Calculate pair weights
@@ -506,14 +483,10 @@ class HeatSourceAnalyzer:
             max_weight = self.max_weight
 
             # Select CO sources
-            co_sources = self._select_weighted_sources(
-                group, max_heat_sources, self.central_hierarchy, "C.O."
-            )
+            co_sources = self._select_weighted_sources(group, max_heat_sources, self.central_hierarchy, "C.O.")
 
             # Select CWU sources
-            cwu_sources = self._select_weighted_sources(
-                group, max_heat_sources, self.cwu_hierarchy, "C.W.U."
-            )
+            cwu_sources = self._select_weighted_sources(group, max_heat_sources, self.cwu_hierarchy, "C.W.U.")
 
             # Create pairs
             pairs = self._create_pairs_and_weights(co_sources, cwu_sources, max_weight)
@@ -527,12 +500,8 @@ class HeatSourceAnalyzer:
                 co_source_orig = pairs["co_source"].astype(str)
                 cwu_source_orig = pairs["cwu_source"].astype(str)
 
-                pairs["co_source"] = co_source_orig.map(self.final_mapping).fillna(
-                    co_source_orig
-                )
-                pairs["cwu_source"] = cwu_source_orig.map(self.final_mapping).fillna(
-                    cwu_source_orig
-                )
+                pairs["co_source"] = co_source_orig.map(self.final_mapping).fillna(co_source_orig)
+                pairs["cwu_source"] = cwu_source_orig.map(self.final_mapping).fillna(cwu_source_orig)
 
                 # Rename weight column for clarity
                 pairs = pairs.rename(columns={"pair_weight": "proportion"})

@@ -55,9 +55,7 @@ class MergeReader:
         query = f"SELECT * FROM {table_name} WHERE terc = '{self.config.terc}'"
         df = pd.read_sql(query, self.engine)
         if df.empty:
-            raise RuntimeError(
-                f"Table '{table_name}' is empty or no rows for terc='{self.config.terc}'."
-            )
+            raise RuntimeError(f"Table '{table_name}' is empty or no rows for terc='{self.config.terc}'.")
         return df
 
     def _load_buildings_report(self) -> pd.DataFrame:
@@ -107,9 +105,7 @@ class MergeReader:
         ceeb_all = ceeb_pipeline.run(ceeb_devices, ceeb_classes)
 
         # Address cleaning
-        clean_buildings_report = remove_street_abbreviations(
-            data=buildings_report, street_column=bdot_street_col
-        )
+        clean_buildings_report = remove_street_abbreviations(data=buildings_report, street_column=bdot_street_col)
         if "duplication_id" not in ceeb_all.columns:
             ceeb_all["duplication_id"] = pd.NA
             ceeb_all["duplication_id"] = ceeb_all["duplication_id"].astype("Int64")

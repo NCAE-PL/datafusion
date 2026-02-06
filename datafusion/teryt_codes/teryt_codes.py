@@ -15,10 +15,7 @@ def import_terc_codes(db: Session, teryt_urzedowy_path: Path) -> None:
     mappings = []
     for row in root.find("catalog"):
         elements = {el.tag: el.text for el in row}
-        teryt = "".join(
-            elements[code] if elements[code] is not None else ""
-            for code in ["WOJ", "POW", "GMI", "RODZ"]
-        )
+        teryt = "".join(elements[code] if elements[code] is not None else "" for code in ["WOJ", "POW", "GMI", "RODZ"])
         mappings.append(
             {
                 "kod": teryt,

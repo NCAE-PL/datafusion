@@ -5,10 +5,12 @@ This module provides the AddressWfsClient class for interacting with Geoportal W
 """
 
 import logging
+
 from owslib.wfs import WebFeatureService
+from sqlalchemy.engine import Engine
+
 from datafusion.configs.address_config import AddressConfig
 from datafusion.utils.spatial import get_wfs_bbox_tuple
-from sqlalchemy.engine import Engine
 
 _logger = logging.getLogger(__name__)
 
@@ -55,8 +57,7 @@ class AddressWfsClient:
                 available_layers,
             )
             raise KeyError(
-                f"Layer '{self.config.layer_name}' not found in WFS service. "
-                f"Available layers: {available_layers}"
+                f"Layer '{self.config.layer_name}' not found in WFS service. Available layers: {available_layers}"
             )
 
         _logger.info(
@@ -85,15 +86,10 @@ class AddressWfsClient:
             "srsname": f"urn:ogc:def:crs:EPSG::{self.config.srid}",
         }
 
-        bbox_tuple = get_wfs_bbox_tuple(
-            self.db_engine, self.config.terc, self.config.srid
-        )
+        bbox_tuple = get_wfs_bbox_tuple(self.db_engine, self.config.terc, self.config.srid)
         if bbox_tuple:
             feature_params["bbox"] = bbox_tuple
-            bbox_string = (
-                f"{bbox_tuple[0]},{bbox_tuple[1]},{bbox_tuple[2]},"
-                f"{bbox_tuple[3]},EPSG:{self.config.srid}"
-            )
+            bbox_string = f"{bbox_tuple[0]},{bbox_tuple[1]},{bbox_tuple[2]},{bbox_tuple[3]},EPSG:{self.config.srid}"
             _logger.info(
                 "Applying BBOX filter for TERC %s: %s",
                 self.config.terc,
