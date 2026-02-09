@@ -13,11 +13,6 @@ DataFusion is a Python-based data integration platform designed to gather, combi
 
 ### Installation
 
-```bash
-# Clone the repository
-git clone <repository-url>
-cd datafusion
-
 # Install dependencies
 make install
 
@@ -74,8 +69,26 @@ Import data to your database using the following commands (run in order):
 | `pvgis_merger -c config.yml` | Merge address with PVGIS data | - |
 | `report -c config.yml` | Generate Excel report | - |
 | `merge -c config.yml` | Merge CEEB with BDOT data | - |
+| `start` | Launch DataFusion GUI | - |
+| `all_runner -c config.yml` | Run full pipeline | - |
 
 > **Note:** Running commands out of order may cause errors due to dependencies.
+
+### Graphical User Interface (GUI)
+
+DataFusion provides a graphical user interface for easy pipeline execution:
+
+```bash
+start
+```
+
+The GUI allows you to:
+- Enter a TERC code (territorial division code)
+- Launch the full data processing pipeline
+- Monitor pipeline execution and logs
+- View completion status and errors
+
+TERC codes can be searched on the [eTeryt](https://eteryt.stat.gov.pl/eTeryt/rejestr_teryt/udostepnianie_danych/baza_teryt/uzytkownicy_indywidualni/wyszukiwanie/wyszukiwanie.aspx?contrast=default) website.
 
 ### Configuration
 

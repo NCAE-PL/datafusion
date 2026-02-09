@@ -32,6 +32,7 @@ dependencies = [
     "sqlalchemy_json~=0.7.0",
     "sqlalchemy~=1.4.53",
     "scipy~=1.16.0",
+    "pyside6>=6.10.2",
 ]
 
 [project.optional-dependencies]
@@ -76,6 +77,7 @@ data_analyzer = "datafusion.runners.data_analyzer_runner:data_analyzer_runner_cl
 merge = "datafusion.runners.merge_runner:merge_runner_cli"
 postprocessing = "datafusion.runners.postprocessing_runner:postprocessing_runner_cli"
 all_runner = "datafusion.runners.all_runner:run_all_cli"
+start = "datafusion.runners.gui_runner:gui_runner_cli"
 
 [tool.setuptools.packages.find]
 include = ["datafusion*"]
