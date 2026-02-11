@@ -10,7 +10,6 @@ from datafusion.configs.bdot_config import BDOTConfig
 from datafusion.configs.borders_config import BordersConfig
 from datafusion.configs.ceeb_config import CEEBConfig
 from datafusion.configs.config import Config
-from datafusion.configs.data_analyzer_config import DataAnalyzerConfig
 from datafusion.configs.global_config import GlobalConfig
 from datafusion.configs.kiut_config import KIUTConfig
 from datafusion.configs.merge_config import MergeConfig
@@ -22,7 +21,6 @@ from tests.mock_configs import (
     BDOT_CONFIG,
     BORDER_CONFIG,
     CEEB_CONFIG,
-    DATA_ANALYZER_CONFIG,
     GLOBAL_CONFIG,
     KIUT_CONFIG,
     MERGE_CONFIG,
@@ -39,9 +37,7 @@ def get_test_engine(mock_database_settings: DBSettings) -> Engine:
 
 @pytest.fixture
 def test_session(mock_database_settings) -> Session:
-    session_maker = sessionmaker(
-        autocommit=False, autoflush=False, bind=get_test_engine(mock_database_settings)
-    )
+    session_maker = sessionmaker(autocommit=False, autoflush=False, bind=get_test_engine(mock_database_settings))
     session = session_maker()
     try:
         yield session
@@ -60,7 +56,6 @@ def mock_config() -> Config:
         address=AddressConfig(**ADDRESS_CONFIG),
         report=ReportConfig(**REPORT_CONFIG),
         pvgis=PVGISConfig(**PVGIS_CONFIG),
-        data_analyzer=DataAnalyzerConfig(**DATA_ANALYZER_CONFIG),
         merge_config=MergeConfig(**MERGE_CONFIG),
     )
 

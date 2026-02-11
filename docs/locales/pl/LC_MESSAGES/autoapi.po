@@ -39,14 +39,11 @@ msgstr ""
 #: ../../autoapi/datafusion/configs/borders_config/index.rst:10
 #: ../../autoapi/datafusion/configs/ceeb_config/index.rst:10
 #: ../../autoapi/datafusion/configs/config/index.rst:12
-#: ../../autoapi/datafusion/configs/data_analyzer_config/index.rst:10
 #: ../../autoapi/datafusion/configs/default_paths/index.rst:10
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:12
 #: ../../autoapi/datafusion/configs/pvgis_config/index.rst:10
 #: ../../autoapi/datafusion/configs/report_config/index.rst:10
 #: ../../autoapi/datafusion/constants/index.rst:10
-#: ../../autoapi/datafusion/data_analyzer/main/index.rst:12
-#: ../../autoapi/datafusion/data_analyzer/structures/index.rst:10
 #: ../../autoapi/datafusion/database/db_settings/index.rst:12
 #: ../../autoapi/datafusion/database/initialize/index.rst:12
 #: ../../autoapi/datafusion/database/models/address_point/index.rst:10
@@ -77,7 +74,6 @@ msgstr ""
 #: ../../autoapi/datafusion/readers/bdot_reader/index.rst:10
 #: ../../autoapi/datafusion/readers/borders_reader/index.rst:10
 #: ../../autoapi/datafusion/readers/ceeb_reader/index.rst:10
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:12
 #: ../../autoapi/datafusion/readers/kiut_reader/index.rst:12
 #: ../../autoapi/datafusion/readers/pvgis_reader/index.rst:12
 #: ../../autoapi/datafusion/reporting/constants/index.rst:10
@@ -87,7 +83,6 @@ msgstr ""
 #: ../../autoapi/datafusion/runners/bdot_runner/index.rst:12
 #: ../../autoapi/datafusion/runners/borders_runner/index.rst:12
 #: ../../autoapi/datafusion/runners/ceeb_runner/index.rst:12
-#: ../../autoapi/datafusion/runners/data_analyzer_runner/index.rst:10
 #: ../../autoapi/datafusion/runners/kiut_runner/index.rst:12
 #: ../../autoapi/datafusion/runners/pvgis_merger_runner/index.rst:10
 #: ../../autoapi/datafusion/runners/pvgis_runner/index.rst:12
@@ -132,7 +127,6 @@ msgstr ""
 #: ../../autoapi/datafusion/airflow/dags/index.rst:8
 #: ../../autoapi/datafusion/airflow/index.rst:8
 #: ../../autoapi/datafusion/configs/index.rst:8
-#: ../../autoapi/datafusion/data_analyzer/index.rst:8
 #: ../../autoapi/datafusion/database/index.rst:8
 #: ../../autoapi/datafusion/database/models/index.rst:8
 #: ../../autoapi/datafusion/index.rst:8
@@ -209,16 +203,12 @@ msgstr "Bazowa klasa do tworzenia modeli Pydantic."
 #: ../../autoapi/datafusion/configs/borders_config/index.rst:20
 #: ../../autoapi/datafusion/configs/ceeb_config/index.rst:18
 #: ../../autoapi/datafusion/configs/config/index.rst:29
-#: ../../autoapi/datafusion/configs/data_analyzer_config/index.rst:21
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:43
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:88
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:125
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:168
 #: ../../autoapi/datafusion/configs/kiut_config/index.rst:232
 #: ../../autoapi/datafusion/configs/report_config/index.rst:20
-#: ../../autoapi/datafusion/data_analyzer/structures/index.rst:21
-#: ../../autoapi/datafusion/data_analyzer/structures/index.rst:39
-#: ../../autoapi/datafusion/data_analyzer/structures/index.rst:67
 msgid "Attributes:"
 msgstr "Atrybuty:"
 
@@ -479,14 +469,9 @@ msgid "Validates that the file exists at the given path and has a .csv extension
 msgstr "Weryfikuje, czy plik istnieje pod podaną ścieżką i ma rozszerzenie .csv."
 
 #: ../../autoapi/datafusion/configs/ceeb_config/index.rst:53
-#: ../../autoapi/datafusion/data_analyzer/main/index.rst:39
-#: ../../autoapi/datafusion/data_analyzer/main/index.rst:56
-#: ../../autoapi/datafusion/data_analyzer/main/index.rst:67
 #: ../../autoapi/datafusion/database/db_settings/index.rst:25
 #: ../../autoapi/datafusion/kiut/import_maps/index.rst:22
 #: ../../autoapi/datafusion/readers/ceeb_reader/index.rst:46
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:62
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:79
 #: ../../autoapi/datafusion/reporting/reporting/index.rst:68
 #: ../../autoapi/datafusion/utils/image/normalization/index.rst:16
 #: ../../autoapi/datafusion/utils/utils/index.rst:31
@@ -498,11 +483,6 @@ msgid "path (str): The file path to validate."
 msgstr "ścieżka (str): Ścieżka do pliku do weryfikacji."
 
 #: ../../autoapi/datafusion/configs/ceeb_config/index.rst:56
-#: ../../autoapi/datafusion/data_analyzer/main/index.rst:24
-#: ../../autoapi/datafusion/data_analyzer/main/index.rst:44
-#: ../../autoapi/datafusion/data_analyzer/main/index.rst:70
-#: ../../autoapi/datafusion/data_analyzer/structures/index.rst:53
-#: ../../autoapi/datafusion/data_analyzer/structures/index.rst:91
 #: ../../autoapi/datafusion/kiut/array_slicer/index.rst:34
 #: ../../autoapi/datafusion/kiut/geomap_array/index.rst:72
 #: ../../autoapi/datafusion/kiut/geomap_array/index.rst:83
@@ -510,7 +490,6 @@ msgstr "ścieżka (str): Ścieżka do pliku do weryfikacji."
 #: ../../autoapi/datafusion/kiut/map_analyze/layer_checkers/check_by_not_blank_pixels/index.rst:35
 #: ../../autoapi/datafusion/readers/base_reader/index.rst:38
 #: ../../autoapi/datafusion/readers/ceeb_reader/index.rst:49
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:47
 #: ../../autoapi/datafusion/reporting/reporting/index.rst:39
 #: ../../autoapi/datafusion/reporting/reporting/index.rst:48
 #: ../../autoapi/datafusion/reporting/reporting/index.rst:57
@@ -523,8 +502,6 @@ msgid "str: The validated file path."
 msgstr "str: Zweryfikowana ścieżka do pliku."
 
 #: ../../autoapi/datafusion/configs/ceeb_config/index.rst:59
-#: ../../autoapi/datafusion/data_analyzer/main/index.rst:27
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:66
 #: ../../autoapi/datafusion/utils/utils/index.rst:36
 msgid "Raises:"
 msgstr "Wywołuje wyjątek"
@@ -538,26 +515,20 @@ msgid "datafusion.configs.config"
 msgstr ""
 
 #: ../../autoapi/datafusion/configs/config/index.rst:18
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:18
 #: ../../autoapi/datafusion/reporting/reporting/index.rst:18
 msgid "Common base class for all non-exit exceptions."
 msgstr ""
 
-#: ../../autoapi/datafusion/configs/data_analyzer_config/index.rst:2
-msgid "datafusion.configs.data_analyzer_config"
 msgstr ""
 
-#: ../../autoapi/datafusion/configs/data_analyzer_config/index.rst:16
 msgid "Configuration class for the DataAnalyzer."
 msgstr ""
 
-#: ../../autoapi/datafusion/configs/data_analyzer_config/index.rst:18
 msgid ""
 "This class stores configuration parameters needed for data analysis. It "
 "inherits from BaseModel and contains the following attribute:"
 msgstr ""
 
-#: ../../autoapi/datafusion/configs/data_analyzer_config/index.rst:22
 msgid ""
 "terc (str): A string representing a specific configuration parameter for "
 "the DataAnalyzer. output_path (Path | None): The path to the output "
@@ -687,155 +658,121 @@ msgstr ""
 msgid "datafusion.constants"
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/index.rst:2
-msgid "datafusion.data_analyzer"
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/main/index.rst:2
-msgid "datafusion.data_analyzer.main"
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/main/index.rst:22
 msgid "Sets the working directory for R scripts and loads the specified R script."
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/main/index.rst:25
 msgid "str: The contents of the R script loaded from the specified directory."
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/main/index.rst:28
 msgid "FileNotFoundError: If the main R script does not exist."
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/main/index.rst:33
 msgid "Executes an R function within the R environment and returns the result."
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/main/index.rst:35
 msgid ""
 "This function takes the name of an R function and an input structure, "
 "executes the R function using the input structure, and processes the "
 "result into a `DataAnalyzerResult` object."
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/main/index.rst:40
 msgid ""
 "function_name (str): The name of the R function to execute. "
 "input_structure (DataAnalyzerInputStructure): The input data structure"
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/main/index.rst:42
 msgid "to pass to the R function."
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/main/index.rst:45
 msgid "DataAnalyzerResult: The result of the R function execution, wrapped in"
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/main/index.rst:46
 msgid "a `DataAnalyzerResult` object."
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/main/index.rst:51
 msgid "Executes an R function for configuration validation."
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/main/index.rst:53
 msgid ""
 "This function takes the name of an R function, executes it within the R "
 "environment, and logs the execution for configuration validation "
 "purposes."
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/main/index.rst:57
 msgid "function_name (str): The name of the R function to execute."
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/main/index.rst:62
 msgid "Executes an R-based calculation using the provided input structure."
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/main/index.rst:64
 msgid ""
 "This function sets up the R environment, runs configuration validation, "
 "and then executes an R function for data merging, returning the results."
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/main/index.rst:68
 msgid ""
 "input_structure (DataAnalyzerInputStructure): The input data structure to"
 " be used by the R function."
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/main/index.rst:71
 msgid ""
 "DataAnalyzerResult: The result of the R function execution, wrapped in a "
 "DataAnalyzerResult object."
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/structures/index.rst:2
-msgid "datafusion.data_analyzer.structures"
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/structures/index.rst:16
 msgid "Enum class for storing the names of R scripts functions."
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/structures/index.rst:18
 msgid ""
 "This class provides named constants for R script functions that will be "
 "used in the execution of R calculations."
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/structures/index.rst:22
 msgid ""
 "config_yml_validation (str): Function name for the YAML validation "
 "process in R. run_merging_data (str): Function name for the data merging "
 "process in R."
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/structures/index.rst:34
 msgid "Data structure to hold the result of the data analysis."
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/structures/index.rst:36
 msgid ""
 "This class holds the results of an R-based data analysis, specifically "
 "the merged data. It provides a property to access the result as a "
 "dictionary."
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/structures/index.rst:40
 #, fuzzy
 msgid ""
 "merged_bdot_ceeb (pd.DataFrame): The merged DataFrame containing the "
 "processed data."
 msgstr "pd.DataFrame: DataFrame zawierający dane z pliku CSV."
 
-#: ../../autoapi/datafusion/data_analyzer/structures/index.rst:51
 msgid "Converts the DataAnalyzerResult instance into a dictionary."
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/structures/index.rst:54
 msgid "dict: A dictionary representation of the DataAnalyzerResult with the"
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/structures/index.rst:55
 msgid "DataFrame stored in the merged_bdot_ceeb attribute."
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/structures/index.rst:61
 msgid "Data structure to hold the input data for the analysis."
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/structures/index.rst:63
 msgid ""
 "This class holds the input data necessary for the R-based calculations, "
 "including data about CEEB classes, devices, and building reports. It "
 "provides a property to access the input data as a dictionary."
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/structures/index.rst:68
 msgid ""
 "ceeb_classes (pd.DataFrame): DataFrame containing information about CEEB "
 "classes. ceeb_devices (pd.DataFrame): DataFrame containing information "
@@ -843,15 +780,12 @@ msgid ""
 " the buildings report."
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/structures/index.rst:89
 msgid "Converts the DataAnalyzerInputStructure instance into a dictionary."
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/structures/index.rst:92
 msgid "dict: A dictionary representation of the DataAnalyzerInputStructure"
 msgstr ""
 
-#: ../../autoapi/datafusion/data_analyzer/structures/index.rst:93
 msgid ""
 "with DataFrames for each of the input attributes (ceeb_classes, "
 "ceeb_devices, buildings_report)."
@@ -1484,18 +1418,14 @@ msgstr "file_path (Path): Ścieżka do pliku CSV do odczytu."
 msgid "pd.DataFrame: The DataFrame containing the data from the CSV file."
 msgstr "pd.DataFrame: DataFrame zawierający dane z pliku CSV."
 
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:2
-msgid "datafusion.readers.data_analyzer_reader"
 msgstr ""
 
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:23
 #, fuzzy
 msgid ""
 "A class for reading and processing data from a database for analysis, and"
 " saving results back to the database."
 msgstr "Klasa do obsługi importu danych z BDOT do bazy danych."
 
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:26
 msgid ""
 "This class is responsible for loading data from a database, assembling "
 "the necessary input structure for analysis, and saving the results back "
@@ -1504,58 +1434,48 @@ msgid ""
 "during initialization."
 msgstr ""
 
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:44
 msgid ""
 "Loads the input data structure for analysis by fetching relevant data "
 "from the database and assembling it into a `DataAnalyzerInputStructure`."
 msgstr ""
 
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:48
 msgid ""
 "DataAnalyzerInputStructure: The input structure containing the data "
 "required for analysis, including `ceeb_devices`, `ceeb_classes`, and "
 "`buildings_report` DataFrames."
 msgstr ""
 
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:56
 msgid "Saves the results of the data analysis to the database."
 msgstr ""
 
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:58
 msgid ""
 "Iterates through the DataFrames in the output structure and saves them to"
 " the corresponding tables in the database, replacing the existing tables."
 " Commits the changes to the database after saving the results."
 msgstr ""
 
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:63
 msgid ""
 "output_structure (DataAnalyzerResult): The results of the data analysis, "
 "which are to be saved back to the database."
 msgstr ""
 
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:67
 msgid ""
 "Exception: If there is an issue with the database connection or saving "
 "data."
 msgstr ""
 
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:73
 msgid "Saves the results of data analysis to an Excel file."
 msgstr ""
 
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:75
 msgid ""
 "If an output path is configured, this method saves the 'merged_bdot_ceeb'"
 " DataFrame from the output structure to an Excel file. It checks if the "
 "specified output directory exists, and creates it if it does not."
 msgstr ""
 
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:80
 msgid "output_structure (DataAnalyzerResult): The structure containing the"
 msgstr ""
 
-#: ../../autoapi/datafusion/readers/data_analyzer_reader/index.rst:81
 msgid "DataFrame 'merged_bdot_ceeb' with the analysis results."
 msgstr ""
 
@@ -1711,39 +1631,30 @@ msgstr ""
 msgid "datafusion.runners.ceeb_runner"
 msgstr ""
 
-#: ../../autoapi/datafusion/runners/data_analyzer_runner/index.rst:2
-msgid "datafusion.runners.data_analyzer_runner"
 msgstr ""
 
-#: ../../autoapi/datafusion/runners/data_analyzer_runner/index.rst:14
-#: ../../autoapi/datafusion/runners/data_analyzer_runner/index.rst:27
 msgid ""
 "Runs the Data Analyzer process using the provided configuration and "
 "resources."
 msgstr ""
 
-#: ../../autoapi/datafusion/runners/data_analyzer_runner/index.rst:16
 msgid ""
 "Args: config_path (Path): The path to the configuration file in YAML "
 "format. resources_path (Path, optional): The path to the resources "
 "directory containing input data."
 msgstr ""
 
-#: ../../autoapi/datafusion/runners/data_analyzer_runner/index.rst:20
-#: ../../autoapi/datafusion/runners/data_analyzer_runner/index.rst:36
 msgid ""
 "Raises: Exception: If any errors occur during the execution of the Data "
 "Analyzer process."
 msgstr ""
 
-#: ../../autoapi/datafusion/runners/data_analyzer_runner/index.rst:29
 msgid ""
 "This function is the command-line interface for running the Data Analyzer"
 " process. It takes a configuration file path as input and executes the "
 "Data Analyzer runner with the specified configuration."
 msgstr ""
 
-#: ../../autoapi/datafusion/runners/data_analyzer_runner/index.rst:32
 msgid ""
 "Args: config (Path): The path to the configuration file in YAML format. "
 "This file contains the necessary settings and parameters for the Data "

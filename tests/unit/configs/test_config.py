@@ -6,7 +6,7 @@ import pytest
 from datafusion.configs.bdot_config import BDOTConfig
 from datafusion.configs.borders_config import BordersConfig
 from datafusion.configs.ceeb_config import CEEBConfig
-from datafusion.configs.config import Config, ConfigException
+from datafusion.configs.config import Config, ConfigError
 from datafusion.configs.kiut_config import (
     AnalyzeColorsOnMapConfig,
     KIUTConfig,
@@ -48,11 +48,7 @@ def test_invalid_config():
                 source_column_map={"dummy_key": "dummy_value"},
             ),
             ceeb=CEEBConfig(
-                file_path=str(
-                    get_resources(
-                        f"{ResourcesSubDirectory.CEEB}/{CEEB_DEVICES_MOCK_FILE}"
-                    )
-                ),
+                file_path=str(get_resources(f"{ResourcesSubDirectory.CEEB}/{CEEB_DEVICES_MOCK_FILE}")),
                 tmp_table_schema="tmp",
             ),
             borders=BordersConfig(
@@ -67,9 +63,7 @@ def test_invalid_config():
                 terc_urzedowy_xml_path=get_resources("kiut/TERC_Urzedowy"),
                 terc="2212011",
                 layers=["przewod_cieplowniczy", "przewod_gazowy"],
-                polygonization=AnalyzeColorsOnMapConfig(
-                    grid_existence_threshold=0.005, background_rgba=(0, 0, 0, 0)
-                ),
+                polygonization=AnalyzeColorsOnMapConfig(grid_existence_threshold=0.005, background_rgba=(0, 0, 0, 0)),
                 wms=WMSConfig(
                     bbox_size=500,
                     image_size=1000,
@@ -87,15 +81,13 @@ def test_invalid_config():
     [
         pytest.param(
             Path(__file__),
-            ConfigException,
+            ConfigError,
             f"File: {Path(__file__)} does not exist or it is not in expected extensions: ['.json', '.yml', '.yaml']",
             id="invalid extension",
         ),
     ],
 )
-def test_from_config_yml_path(
-    path: Path, expected_exception, expected_exception_msg: str
-) -> None:
+def test_from_config_yml_path(path: Path, expected_exception, expected_exception_msg: str) -> None:
     with pytest.raises(expected_exception) as e_info:
         Config.from_file(path)
     assert str(e_info.value) == expected_exception_msg

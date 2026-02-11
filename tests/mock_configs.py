@@ -76,12 +76,8 @@ KIUT_CONFIG = {
 
 CEEB_CONFIG: dict[str, str] = {
     "terc": "2212011",
-    "ceeb_devices_file_path": str(
-        get_resources(f"{ResourcesSubDirectory.CEEB}/{CEEB_DEVICES_MOCK_FILE}")
-    ),
-    "ceeb_class_file_path": str(
-        get_resources(f"{ResourcesSubDirectory.CEEB}/{CEEB_CLASSES_MOCK_FILE}")
-    ),
+    "ceeb_devices_file_path": str(get_resources(f"{ResourcesSubDirectory.CEEB}/{CEEB_DEVICES_MOCK_FILE}")),
+    "ceeb_class_file_path": str(get_resources(f"{ResourcesSubDirectory.CEEB}/{CEEB_CLASSES_MOCK_FILE}")),
     "tmp_table_schema": "tmp",
 }
 
@@ -117,8 +113,6 @@ PVGIS_CONFIG = {
     "radius": 500.0,
 }
 
-
-DATA_ANALYZER_CONFIG = {"terc": "2212011", "output_path": None}
 
 MERGE_CONFIG = {
     "terc": "2212011",

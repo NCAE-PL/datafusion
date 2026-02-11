@@ -176,10 +176,6 @@ pvgis:
   # 'Path to the location where the report will be saved'
   output_path: Path
 
-data_analyzer:
-  # 'TERC number is now defined globally at the top of this config file'
-  output_path: path_to_dump_report_file
-
 # CEEB BDOT merge config
 merge_config:
   # 'TERC number is now defined globally at the top of this config file'

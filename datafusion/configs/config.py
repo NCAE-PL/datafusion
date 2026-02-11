@@ -9,7 +9,6 @@ from datafusion.configs.address_config import AddressConfig
 from datafusion.configs.bdot_config import BDOTConfig
 from datafusion.configs.borders_config import BordersConfig
 from datafusion.configs.ceeb_config import CEEBConfig
-from datafusion.configs.data_analyzer_config import DataAnalyzerConfig
 from datafusion.configs.global_config import GlobalConfig
 from datafusion.configs.kiut_config import KIUTConfig
 from datafusion.configs.merge_config import MergeConfig
@@ -19,7 +18,7 @@ from datafusion.configs.report_config import ReportConfig
 _logger = logging.getLogger(__name__)
 
 
-class ConfigException(Exception):
+class ConfigError(Exception):
     pass
 
 
@@ -35,16 +34,13 @@ class Config(BaseModel):
     address: AddressConfig
     report: ReportConfig
     pvgis: PVGISConfig
-    data_analyzer: DataAnalyzerConfig
     merge_config: MergeConfig
 
     @classmethod
     def from_file(cls, path: Path):
         config = None
         if not path.exists or path.suffix not in _ALLOWED_EXTENSION:
-            raise ConfigException(
-                f"File: {path} does not exist or it is not in expected extensions: {_ALLOWED_EXTENSION}"
-            )
+            raise ConfigError(f"File: {path} does not exist or it is not in expected extensions: {_ALLOWED_EXTENSION}")
         if path.suffix == ".json":
             config = cls.from_json(path)
         elif path.suffix in [".yml", ".yaml"]:
@@ -75,8 +71,6 @@ class Config(BaseModel):
                     config["address"]["terc"] = terc
                 if "report" in config:
                     config["report"]["terc"] = terc
-                if "data_analyzer" in config:
-                    config["data_analyzer"]["terc"] = terc
                 if "merge_config" in config:
                     config["merge_config"]["terc"] = terc
 
@@ -111,8 +105,6 @@ class Config(BaseModel):
                     config["address"]["terc"] = terc
                 if "report" in config:
                     config["report"]["terc"] = terc
-                if "data_analyzer" in config:
-                    config["data_analyzer"]["terc"] = terc
                 if "merge_config" in config:
                     config["merge_config"]["terc"] = terc
 

@@ -44,7 +44,6 @@ dev = [
     #    "docker==7.1.0",
     "pytest-cov~=5.0.0",
     "pytest-xdist~=3.5.0",
-    "rpy2==3.5.16",
 ]
 
 docs = [
@@ -73,7 +72,6 @@ report = "datafusion.runners.report_runner:run_report_cli"
 prg = "datafusion.runners.address_runner:address_runner_cli"
 pvgis = "datafusion.runners.pvgis_runner:pvgis_runner_cli"
 pvgis_merger = "datafusion.runners.pvgis_merger_runner:pvgis_merger_cli"
-data_analyzer = "datafusion.runners.data_analyzer_runner:data_analyzer_runner_cli"
 merge = "datafusion.runners.merge_runner:merge_runner_cli"
 postprocessing = "datafusion.runners.postprocessing_runner:postprocessing_runner_cli"
 all_runner = "datafusion.runners.all_runner:run_all_cli"
