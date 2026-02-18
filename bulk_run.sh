@@ -58,6 +58,6 @@ echo "Migrations applied"
 # source $VENV_ACTIVATE && pvgis_merger -c config.yml
 # source $VENV_ACTIVATE && report -c config.yml
 # source $VENV_ACTIVATE && merge -c config.yml
-# source $VENV_ACTIVATE && postprocessing -c datafusion/postprocessing/config_postprocessing.yml
+# source $VENV_ACTIVATE && postprocessing 
 
 echo "Report and merged data files saved to output folder"

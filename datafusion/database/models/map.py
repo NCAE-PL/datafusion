@@ -1,15 +1,7 @@
 import enum
 
 from geoalchemy2 import Geometry
-from sqlalchemy import (
-    Column,
-    ForeignKey,
-    Index,
-    Integer,
-    LargeBinary,
-    SmallInteger,
-    String,
-)
+from sqlalchemy import Column, ForeignKey, Index, Integer, LargeBinary, SmallInteger, String
 from sqlalchemy.ext.declarative import declared_attr
 
 from datafusion.database.db_settings import db_settings
@@ -33,10 +25,10 @@ class Map(Base):
     import_id = Column(Integer, ForeignKey("import_metadata.id", ondelete="CASCADE"))
 
     @declared_attr
-    def __table_args__(cls) -> tuple[Index]:
+    def __table_args__(self) -> tuple[Index]:
         return (
             Index(
-                f"idx_{cls.__tablename__}_geom",
+                f"idx_{self.__tablename__}_geom",
                 "geom",
                 postgresql_using="gist",
             ),

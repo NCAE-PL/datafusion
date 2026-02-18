@@ -2,22 +2,33 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from sqlalchemy.engine import Engine
 
+from datafusion.configs.postprocessing_config import PostprocessingConfig
+from datafusion.constants import (
+    COLUMN_CO_SOURCE,
+    COLUMN_CWU_SOURCE,
+    COLUMN_FUNCTIONAL_CATEGORY_TOP_DOWN,
+    COLUMN_GAS_CONNECTED,
+    COLUMN_H3_CONNECTIVITY,
+    COLUMN_HEAT_CONNECTED,
+    GROUPING_COLUMNS_OPERAT_A,
+    GROUPING_COLUMNS_OPERAT_B,
+    TABLE_HEAT_SOURCE_RESULT,
+    TABLE_NON_MERGED_BDOT,
+    TABLE_OPERAT_LOSOWANIA,
+    VALUE_DISTRICT_HEATING,
+    VALUE_GAS_BOILER,
+)
 from datafusion.postprocessing.helpers.helpers_creating_operat_losowania import (
     equal_or_nan_with_tolerance,
     print_summary_statistics,
 )
-from datafusion.postprocessing.helpers.helpers_global import (
-    _require_columns,
-    load_config,
-    load_data_from_database,
-    save_data_to_database,
-)
+from datafusion.utils.crud import load_dataframe_from_db, save_dataframe_to_db
+from datafusion.utils.validation import require_columns
 
 logger = logging.getLogger(__name__)
 
@@ -26,24 +37,13 @@ logger = logging.getLogger(__name__)
 # ---------------------------
 
 
-def read_inputs(base_city_directory: Path, engine: Engine) -> tuple[pd.DataFrame, pd.DataFrame, Path, Path]:
+def read_inputs(engine: Engine) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
     Read inputs for creating_operat_losowania from database.
     """
 
-    output_operat_path = (base_city_directory / "postprocessing" / "operat_losowania.xlsx").resolve()
-    non_merged_bdot_path = (base_city_directory / "merged" / "non_merged_bdot.xlsx").resolve()
-
-    output_operat_path.parent.mkdir(parents=True, exist_ok=True)
-
-    logger.info("Output: operat_losowania=%s", output_operat_path)
-
-    revised_inventory = load_data_from_database(engine, "ready_to_operat")
-    non_merged_bdot = load_data_from_database(engine, "non_merged_bdot")
-
-    Path(non_merged_bdot_path).parent.mkdir(parents=True, exist_ok=True)
-
-    non_merged_bdot.to_excel(non_merged_bdot_path, index=False)
+    revised_inventory = load_dataframe_from_db(engine, TABLE_HEAT_SOURCE_RESULT)
+    non_merged_bdot = load_dataframe_from_db(engine, TABLE_NON_MERGED_BDOT)
 
     if revised_inventory.empty:
         raise ValueError("Read_to_operat is empty.")
@@ -53,9 +53,6 @@ def read_inputs(base_city_directory: Path, engine: Engine) -> tuple[pd.DataFrame
     return (
         revised_inventory,
         non_merged_bdot,
-        # input_operat_path,
-        output_operat_path,
-        non_merged_bdot_path,
     )
 
 
@@ -83,24 +80,29 @@ def apply_connectivity_flags(dataframe: pd.DataFrame) -> None:
         logger.warning("apply_connectivity_flags: dataframe is empty – nothing to do.")
         return
 
-    _require_columns(dataframe, ["centralne", "cwu"], context="apply_connectivity_flags")
-
-    dataframe["heat_connected"] = False
-    dataframe["gas_connected"] = False
-    dataframe["h3_connectivity"] = False
-
-    heat_mask = dataframe["centralne"].notna() & (
-        (dataframe["centralne"] == "Miejska sieć ciepłownicza") | (dataframe["cwu"] == "Miejska sieć ciepłownicza")
+    require_columns(
+        dataframe,
+        [COLUMN_CO_SOURCE, COLUMN_CWU_SOURCE],
+        context="apply_connectivity_flags",
     )
-    dataframe.loc[heat_mask, ["heat_connected", "h3_connectivity"]] = True
 
-    gas_mask = dataframe["centralne"].notna() & (
-        (dataframe["centralne"] == "Kocioł gazowy") | (dataframe["cwu"] == "Kocioł gazowy")
+    dataframe[COLUMN_HEAT_CONNECTED] = False
+    dataframe[COLUMN_GAS_CONNECTED] = False
+    dataframe[COLUMN_H3_CONNECTIVITY] = False
+
+    heat_mask = dataframe[COLUMN_CO_SOURCE].notna() & (
+        (dataframe[COLUMN_CO_SOURCE] == VALUE_DISTRICT_HEATING)
+        | (dataframe[COLUMN_CWU_SOURCE] == VALUE_DISTRICT_HEATING)
     )
-    dataframe.loc[gas_mask, "gas_connected"] = True
+    dataframe.loc[heat_mask, [COLUMN_HEAT_CONNECTED, COLUMN_H3_CONNECTIVITY]] = True
+
+    gas_mask = dataframe[COLUMN_CO_SOURCE].notna() & (
+        (dataframe[COLUMN_CO_SOURCE] == VALUE_GAS_BOILER) | (dataframe[COLUMN_CWU_SOURCE] == VALUE_GAS_BOILER)
+    )
+    dataframe.loc[gas_mask, COLUMN_GAS_CONNECTED] = True
 
 
-def make_A_subset_with_optional_solar_swap(
+def make_a_subset_with_optional_solar_swap(
     revised_inventory: pd.DataFrame,
     solar_enabled: bool,
     solar_centralne_value: str,
@@ -112,64 +114,59 @@ def make_A_subset_with_optional_solar_swap(
     Only then replace “Solar collectors” → “Electric heating” WITHIN THIS SUBSET.
     """
     if revised_inventory.empty:
-        logger.warning("make_A_subset_with_optional_solar_swap: input is empty.")
+        logger.warning("make_a_subset_with_optional_solar_swap: input is empty.")
         return revised_inventory.copy()
 
-    _require_columns(
+    require_columns(
         revised_inventory,
-        ["typ_deklaracji", "kategoria_funkcjonalna_top_down", "centralne", "cwu"],
-        context="make_A_subset_with_optional_solar_swap",
+        ["typ_deklaracji", COLUMN_FUNCTIONAL_CATEGORY_TOP_DOWN, COLUMN_CO_SOURCE, COLUMN_CWU_SOURCE],
+        context="make_a_subset_with_optional_solar_swap",
     )
 
-    subset_A = revised_inventory[
+    subset_a = revised_inventory[
         (revised_inventory["typ_deklaracji"] == "A")
-        & (revised_inventory["kategoria_funkcjonalna_top_down"] != "Budynki publiczne")
+        & (revised_inventory[COLUMN_FUNCTIONAL_CATEGORY_TOP_DOWN] != "Budynki publiczne")
     ].copy()
 
-    if subset_A.empty:
-        logger.warning("make_A_subset_with_optional_solar_swap: subset A is empty after filters.")
-        return subset_A
+    if subset_a.empty:
+        logger.warning("make_a_subset_with_optional_solar_swap: subset A is empty after filters.")
+        return subset_a
 
     if solar_enabled:
-        subset_A.loc[subset_A["centralne"] == solar_centralne_value, "centralne"] = solar_replacement_value
-        subset_A.loc[subset_A["cwu"] == solar_cwu_value, "cwu"] = solar_replacement_value
+        subset_a.loc[subset_a[COLUMN_CO_SOURCE] == solar_centralne_value, COLUMN_CO_SOURCE] = solar_replacement_value
+        subset_a.loc[subset_a[COLUMN_CWU_SOURCE] == solar_cwu_value, COLUMN_CWU_SOURCE] = solar_replacement_value
 
-    return subset_A
+    return subset_a
 
 
-def build_operat_A(operat_A_with_trash_input: pd.DataFrame, ratio_threshold_A: float) -> pd.DataFrame:
+def build_operat_a(operat_a_with_trash_input: pd.DataFrame, ratio_threshold_a: float) -> pd.DataFrame:
     """
-    Remove trash zones in A according to share threshold (ratio_threshold_A). Logs number of zones and hot water replacements.
+    Remove trash zones in A according to share threshold (ratio_threshold_a).
+    Logs number of zones and hot water replacements.
 
     Args:
-        operat_A_with_trash_input : input operat A with weights and grouping vars.
-        ratio_threshold_A : maximum share threshold for marking groups as trash.
+        operat_a_with_trash_input : input operat A with weights and grouping vars.
+        ratio_threshold_a : maximum share threshold for marking groups as trash.
 
     Returns:
         cleaned operat A with updated CWU assignments and 'losowania' flag.
 
     """
-    if operat_A_with_trash_input.empty:
-        logger.warning("build_operat_A: input is empty – returning empty operat_A.")
-        return operat_A_with_trash_input.copy().assign(losowania="A")
+    if operat_a_with_trash_input.empty:
+        logger.warning("build_operat_a: input is empty – returning empty operat_a.")
+        return operat_a_with_trash_input.copy().assign(losowania="A")
 
-    _require_columns(
-        operat_A_with_trash_input,
-        [
-            "centralne",
-            "cwu",
-            "kategoria_funkcjonalna_top_down",
-            "h3_connectivity",
-            "weight",
-        ],
-        context="build_operat_A",
+    require_columns(
+        operat_a_with_trash_input,
+        [*GROUPING_COLUMNS_OPERAT_A, "weight"],
+        context="build_operat_a",
     )
 
-    operat_A = operat_A_with_trash_input.copy()
+    operat_a = operat_a_with_trash_input.copy()
 
     trash_groups = (
-        operat_A.groupby(
-            ["centralne", "cwu", "kategoria_funkcjonalna_top_down", "h3_connectivity"],
+        operat_a.groupby(
+            GROUPING_COLUMNS_OPERAT_A,
             dropna=False,
         )["weight"]
         .sum()
@@ -183,28 +180,16 @@ def build_operat_A(operat_A_with_trash_input: pd.DataFrame, ratio_threshold_A: f
     else:
         selected_trash_groups = (
             trash_groups.assign(prop=lambda dataframe: dataframe["suma_wag"] / total_weight)
-            .query("prop <= @ratio_threshold_A")
-            .assign(new_cwu=lambda dataframe: dataframe["centralne"])
+            .query("prop <= @ratio_threshold_a")
+            .assign(new_cwu=lambda dataframe: dataframe[COLUMN_CO_SOURCE])
         )
 
     number_of_trash_groups = len(selected_trash_groups)
 
     affected_rows = (
-        operat_A.merge(
-            selected_trash_groups[
-                [
-                    "centralne",
-                    "cwu",
-                    "kategoria_funkcjonalna_top_down",
-                    "h3_connectivity",
-                ]
-            ],
-            on=[
-                "centralne",
-                "cwu",
-                "kategoria_funkcjonalna_top_down",
-                "h3_connectivity",
-            ],
+        operat_a.merge(
+            selected_trash_groups[GROUPING_COLUMNS_OPERAT_A],
+            on=GROUPING_COLUMNS_OPERAT_A,
             how="inner",
         ).shape[0]
         if number_of_trash_groups > 0
@@ -217,34 +202,23 @@ def build_operat_A(operat_A_with_trash_input: pd.DataFrame, ratio_threshold_A: f
     )
 
     if number_of_trash_groups > 0:
-        operat_A = operat_A.merge(
-            selected_trash_groups[
-                [
-                    "centralne",
-                    "cwu",
-                    "kategoria_funkcjonalna_top_down",
-                    "h3_connectivity",
-                    "new_cwu",
-                ]
-            ],
-            on=[
-                "centralne",
-                "cwu",
-                "kategoria_funkcjonalna_top_down",
-                "h3_connectivity",
-            ],
+        operat_a = operat_a.merge(
+            selected_trash_groups[[*GROUPING_COLUMNS_OPERAT_A, "new_cwu"]],
+            on=GROUPING_COLUMNS_OPERAT_A,
             how="left",
         )
-        operat_A["cwu"] = np.where(operat_A["new_cwu"].notna(), operat_A["new_cwu"], operat_A["cwu"])
-        operat_A = operat_A.drop(columns=["new_cwu"], errors="ignore")
+        operat_a[COLUMN_CWU_SOURCE] = np.where(
+            operat_a["new_cwu"].notna(), operat_a["new_cwu"], operat_a[COLUMN_CWU_SOURCE]
+        )
+        operat_a = operat_a.drop(columns=["new_cwu"], errors="ignore")
 
-    return operat_A.assign(losowania="A")
+    return operat_a.assign(losowania="A")
 
 
-def build_operat_B(
+def build_operat_b(
     revised_inventory: pd.DataFrame,
     tourism_functions: set[str],
-    ratio_trash_B: float,
+    threshold_b_ratio: float,
     float_tolerance: float,
 ) -> pd.DataFrame:
     """
@@ -254,7 +228,7 @@ def build_operat_B(
     Args:
         revised_inventory : input CEEB-like inventory.
         tourism_functions : functions treated as tourism for A→B extraction.
-        ratio_trash_B : max share threshold for marking groups as trash.
+        threshold_b_ratio : max share threshold for marking groups as trash.
         float_tolerance : tolerance for comparing areas.
 
     Returns:
@@ -264,30 +238,30 @@ def build_operat_B(
         logger.warning("build_operat_B: revised_inventory is empty – returning empty B.")
         return revised_inventory.copy()
 
-    _require_columns(
+    require_columns(
         revised_inventory,
         [
             "merged_id",
             "typ_deklaracji",
             "pow_obrysu_m2",
             "pow_uzytkowa_m2",
-            "kategoria_funkcjonalna_top_down",
+            COLUMN_FUNCTIONAL_CATEGORY_TOP_DOWN,
             "funkcja_szczegolowa_budynku",
             "id",
-            "centralne",
-            "cwu",
-            "h3_connectivity",
+            COLUMN_CO_SOURCE,
+            COLUMN_CWU_SOURCE,
+            COLUMN_H3_CONNECTIVITY,
         ],
-        context="build_operat_B",
+        context="build_operat_b",
     )
 
     ceeb = revised_inventory.copy()
 
     declaration_type_sets = ceeb.groupby("merged_id")["typ_deklaracji"].agg(lambda series: set(series))
-    only_B_ids = [merged_id for merged_id, declaration_set in declaration_type_sets.items() if declaration_set == {"B"}]
-    first_part = ceeb[ceeb["merged_id"].isin(only_B_ids)].copy()
+    only_b_ids = [merged_id for merged_id, declaration_set in declaration_type_sets.items() if declaration_set == {"B"}]
+    first_part = ceeb[ceeb["merged_id"].isin(only_b_ids)].copy()
 
-    residential_mask = first_part["kategoria_funkcjonalna_top_down"].eq(
+    residential_mask = first_part[COLUMN_FUNCTIONAL_CATEGORY_TOP_DOWN].eq(
         "Budynki o dwóch mieszkaniach i wielomieszkaniowe"
     )
     equal_mask = equal_or_nan_with_tolerance(
@@ -312,7 +286,7 @@ def build_operat_B(
                 lambda series: len(set(series)),
             ),
             category=(
-                "kategoria_funkcjonalna_top_down",
+                COLUMN_FUNCTIONAL_CATEGORY_TOP_DOWN,
                 lambda series: series.iloc[0],
             ),
         )
@@ -335,7 +309,7 @@ def build_operat_B(
     fourth_part = ceeb[(ceeb["merged_id"].isin(fourth_ids)) & (ceeb["typ_deklaracji"] == "B")].copy()
 
     excluded_ids = set(fourth_part["id"].tolist())
-    operat_B = pd.concat(
+    operat_b = pd.concat(
         [
             first_part[~first_part["id"].isin(excluded_ids)],
             second_part[~second_part["id"].isin(excluded_ids)],
@@ -345,27 +319,31 @@ def build_operat_B(
         ignore_index=True,
     )
 
-    if operat_B.empty:
-        logger.warning("build_operat_B: operat_B empty after combining parts.")
-        return operat_B.assign(losowania="B")
+    if operat_b.empty:
+        logger.warning("build_operat_b: operat_b empty after combining parts.")
+        return operat_b.assign(losowania="B")
 
-    counts = operat_B.groupby(["centralne", "cwu", "h3_connectivity"], dropna=False).size().reset_index(name="n")
+    counts = (
+        operat_b.groupby([COLUMN_CO_SOURCE, COLUMN_CWU_SOURCE, COLUMN_H3_CONNECTIVITY], dropna=False)
+        .size()
+        .reset_index(name="n")
+    )
     total_count = counts["n"].sum()
     if total_count == 0 or pd.isna(total_count):
         logger.warning("B: sum of group sizes = 0/NaN – I ignore hot water exchanges.")
-        trash_B = counts.iloc[0:0].copy()
+        trash_b = counts.iloc[0:0].copy()
     else:
-        trash_B = (
+        trash_b = (
             counts.assign(prop=lambda dataframe: dataframe["n"] / total_count)
-            .query("prop <= @ratio_trash_B")
-            .assign(new_cwu=lambda dataframe: dataframe["centralne"])
+            .query("prop <= @threshold_b_ratio")
+            .assign(new_cwu=lambda dataframe: dataframe[COLUMN_CO_SOURCE])
         )
 
-    number_of_trash_groups = len(trash_B)
+    number_of_trash_groups = len(trash_b)
     affected_rows = (
-        operat_B.merge(
-            trash_B[["centralne", "cwu", "h3_connectivity"]],
-            on=["centralne", "cwu", "h3_connectivity"],
+        operat_b.merge(
+            trash_b[GROUPING_COLUMNS_OPERAT_B],
+            on=GROUPING_COLUMNS_OPERAT_B,
             how="inner",
         ).shape[0]
         if number_of_trash_groups > 0
@@ -378,21 +356,28 @@ def build_operat_B(
     )
 
     if number_of_trash_groups > 0:
-        operat_B = operat_B.merge(
-            trash_B[["centralne", "cwu", "h3_connectivity", "new_cwu"]],
-            on=["centralne", "cwu", "h3_connectivity"],
+        operat_b = operat_b.merge(
+            trash_b[
+                [
+                    *GROUPING_COLUMNS_OPERAT_B,
+                    "new_cwu",
+                ]
+            ],
+            on=GROUPING_COLUMNS_OPERAT_B,
             how="left",
         )
-        operat_B["cwu"] = np.where(operat_B["new_cwu"].notna(), operat_B["new_cwu"], operat_B["cwu"])
-        operat_B = operat_B.drop(columns=["new_cwu"], errors="ignore")
+        operat_b[COLUMN_CWU_SOURCE] = np.where(
+            operat_b["new_cwu"].notna(), operat_b["new_cwu"], operat_b[COLUMN_CWU_SOURCE]
+        )
+        operat_b = operat_b.drop(columns=["new_cwu"], errors="ignore")
 
-    return operat_B.assign(losowania="B")
+    return operat_b.assign(losowania="B")
 
 
 def assign_building_kind(
     operat: pd.DataFrame,
-    operat_A: pd.DataFrame,
-    operat_B: pd.DataFrame,
+    operat_a: pd.DataFrame,
+    operat_b: pd.DataFrame,
     by_general: dict[str, set[str]],
     by_specific: dict[str, set[str]],
 ) -> pd.DataFrame:
@@ -406,26 +391,26 @@ def assign_building_kind(
         logger.warning("assign_building_kind: operat is empty – nothing to assign.")
         return operat
 
-    _require_columns(
+    require_columns(
         operat,
         [
             "nazwa_funkcji_ogolnej",
             "funkcja_szczegolowa_budynku",
             "losowania",
             "merged_id",
-            "kategoria_funkcjonalna_top_down",
+            COLUMN_FUNCTIONAL_CATEGORY_TOP_DOWN,
         ],
         context="assign_building_kind – operat",
     )
-    _require_columns(
-        operat_A,
-        ["merged_id", "kategoria_funkcjonalna_top_down"],
-        context="assign_building_kind – operat_A",
+    require_columns(
+        operat_a,
+        ["merged_id", COLUMN_FUNCTIONAL_CATEGORY_TOP_DOWN],
+        context="assign_building_kind – operat_a",
     )
-    _require_columns(
-        operat_B,
-        ["merged_id", "kategoria_funkcjonalna_top_down"],
-        context="assign_building_kind – operat_B",
+    require_columns(
+        operat_b,
+        ["merged_id", COLUMN_FUNCTIONAL_CATEGORY_TOP_DOWN],
+        context="assign_building_kind – operat_b",
     )
 
     building_kind_series = pd.Series("inny", index=operat.index)
@@ -442,12 +427,16 @@ def assign_building_kind(
     operat = operat.copy()
     operat["Rodzaj_budynku"] = building_kind_series
 
-    B_ids_non_public = operat_B.loc[operat_B["kategoria_funkcjonalna_top_down"] != "Budynki publiczne", "merged_id"]
-    A_ids_non_public = operat_A.loc[operat_A["kategoria_funkcjonalna_top_down"] != "Budynki publiczne", "merged_id"]
-    x_diff = set(pd.unique(B_ids_non_public)) - set(pd.unique(A_ids_non_public))
+    non_public_id_list_b = operat_b.loc[
+        operat_b[COLUMN_FUNCTIONAL_CATEGORY_TOP_DOWN] != "Budynki publiczne", "merged_id"
+    ]
+    non_public_id_list_a = operat_a.loc[
+        operat_a[COLUMN_FUNCTIONAL_CATEGORY_TOP_DOWN] != "Budynki publiczne", "merged_id"
+    ]
+    x_diff = set(pd.unique(non_public_id_list_b)) - set(pd.unique(non_public_id_list_a))
 
-    mask_B_in_diff = (operat["losowania"] == "B") & (operat["merged_id"].isin(x_diff))
-    operat.loc[mask_B_in_diff, "Rodzaj_budynku"] = "inny"
+    mask_b_in_diff = (operat["losowania"] == "B") & (operat["merged_id"].isin(x_diff))
+    operat.loc[mask_b_in_diff, "Rodzaj_budynku"] = "inny"
 
     return operat
 
@@ -465,7 +454,7 @@ def apply_kamienica_rules(
     if dataframe.empty:
         logger.warning("apply_kamienica_rules: dataframe is empty – nothing to do.")
         return
-    _require_columns(
+    require_columns(
         dataframe,
         ["Rodzaj_budynku"],
         context="apply_kamienica_rules",
@@ -486,63 +475,54 @@ def apply_kamienica_rules(
 
 
 def run_creating_operat_losowania(
-    base_city_dir: Path,
     engine: Engine,
-    cfg_path: str = "config_postprocessing.yaml",
+    config: PostprocessingConfig,
 ) -> None:
     """
     Build sampling operat (A + B + non-merged BDOT), apply rules, and save to Excel.
 
     Args:
-        base_city_dir : Path, Base directory with city-specific inputs/outputs.
-        cfg_path : Path to YAML config controlling thresholds and rules.
+        config : PostprocessingConfig instance.
     """
-    config = load_config(cfg_path)
+    thresholds = config.thresholds
 
-    thresholds = config.get("thresholds")
-    if not isinstance(thresholds, dict):
-        raise RuntimeError(f"Missing or invalid 'thresholds' section in YAML config ({cfg_path}).")
-    for key in ("ratio_thesh_A", "ratio_trash_B", "float_tol"):
-        if key not in thresholds:
-            raise RuntimeError(f"Missing '{key}' in 'thresholds' section of YAML config ({cfg_path}).")
+    revised_inventory, non_merged_bdot = read_inputs(engine)
 
-    revised_inventory, non_merged_bdot, output_operat_path, _ = read_inputs(base_city_dir, engine)
-
-    normalization_config = config.get("normalize", {})
+    normalization_config = config.normalize
     normalize_string(
         revised_inventory,
-        normalization_config.get("columns", []),
-        lowercase=bool(normalization_config.get("lowercase", False)),
+        normalization_config.columns,
+        lowercase=normalization_config.lowercase,
     )
 
     apply_connectivity_flags(revised_inventory)
 
-    if bool(config.get("print_summaries", {}).get("enabled", True)):
+    if config.print_summaries.enabled:
         print_summary_statistics(revised_inventory)
 
-    solar_config = config.get("solar_to_electric", {})
-    subset_A = make_A_subset_with_optional_solar_swap(
+    solar_config = config.solar_to_electric
+    subset_a = make_a_subset_with_optional_solar_swap(
         revised_inventory=revised_inventory,
-        solar_enabled=bool(solar_config.get("enabled", True)),
-        solar_centralne_value=solar_config.get("centralne_value", "Kolektory słoneczne"),
-        solar_cwu_value=solar_config.get("cwu_value", "Kolektory słoneczne"),
-        solar_replacement_value=solar_config.get("replacement", "Ogrzewanie elektryczne"),
+        solar_enabled=solar_config.enabled,
+        solar_centralne_value=solar_config.centralne_value,
+        solar_cwu_value=solar_config.cwu_value,
+        solar_replacement_value=solar_config.replacement,
     )
 
-    operat_losowania_A = build_operat_A(
-        subset_A,
-        ratio_threshold_A=float(thresholds["ratio_thesh_A"]),
+    operat_losowania_a = build_operat_a(
+        subset_a,
+        ratio_threshold_a=thresholds.threshold_a_ratio,
     )
 
-    operat_losowania_B = build_operat_B(
+    operat_losowania_b = build_operat_b(
         revised_inventory=revised_inventory,
-        tourism_functions=set(config.get("tourism_functions", [])),
-        ratio_trash_B=float(thresholds["ratio_trash_B"]),
-        float_tolerance=float(thresholds["float_tol"]),
+        tourism_functions=set(config.tourism_functions),
+        threshold_b_ratio=thresholds.threshold_b_ratio,
+        float_tolerance=thresholds.float_tol,
     )
 
     operat_losowania = pd.concat(
-        [operat_losowania_A, operat_losowania_B],
+        [operat_losowania_a, operat_losowania_b],
         ignore_index=True,
     )
 
@@ -553,29 +533,26 @@ def run_creating_operat_losowania(
     else:
         logger.warning("run_creating_operat_losowania: non_merged_bdot is empty.")
 
-    building_kind_config = config.get("building_kind", {})
-    by_general = {key: set(value) for key, value in building_kind_config.get("by_general", {}).items()}
-    by_specific = {key: set(value) for key, value in building_kind_config.get("by_specific", {}).items()}
+    building_kind_config = config.building_kind
+    by_general = {key: set(value) for key, value in building_kind_config.by_general.model_dump().items()}
+    by_specific = {key: set(value) for key, value in building_kind_config.by_specific.model_dump().items()}
     operat_losowania = assign_building_kind(
         operat=operat_losowania,
-        operat_A=operat_losowania_A,
-        operat_B=operat_losowania_B,
+        operat_a=operat_losowania_a,
+        operat_b=operat_losowania_b,
         by_general=by_general,
         by_specific=by_specific,
     )
 
-    kamienica_config = config.get("kamienica_rules", {})
+    kamienica_config = config.kamienica_rules
     apply_kamienica_rules(
         operat_losowania,
-        enabled=bool(kamienica_config.get("enabled", False)),
-        monument_column=kamienica_config.get("monument_col", "zabytek"),
-        kamienica_column=kamienica_config.get("kamienica_col", "kamienica"),
-        apply_over=set(kamienica_config.get("apply_over", ["jednorodzinny", "wielorodzinny"])),
+        enabled=kamienica_config.enabled,
+        monument_column=kamienica_config.monument_col,
+        kamienica_column=kamienica_config.kamienica_col,
+        apply_over=set(kamienica_config.apply_over),
     )
 
-    Path(output_operat_path).parent.mkdir(parents=True, exist_ok=True)
-    operat_losowania.to_excel(output_operat_path, index=False)
-    save_data_to_database(engine, operat_losowania, "operat_losowania")
+    save_dataframe_to_db(engine, operat_losowania, TABLE_OPERAT_LOSOWANIA)
     logger.info("Saved operat_losowania to database.")
-    logger.info("Saved: %s", output_operat_path)
     logger.info("Ended part Creating_operat_losowania.")

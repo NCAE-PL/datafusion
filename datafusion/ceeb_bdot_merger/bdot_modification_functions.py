@@ -33,6 +33,7 @@ import numpy as np
 import pandas as pd
 
 from datafusion.configs.merge_config import MergeConfig
+from datafusion.constants import COLUMN_FUNCTIONAL_CATEGORY_TOP_DOWN
 
 from .constants import POSITIVE_CLASSIFICATION_LABELS
 from .evaluation import miernik_syntetyczny, prep_to_evaluation
@@ -113,6 +114,7 @@ class BdotModificationPipeline:
             *bp.bdot_binary_var,
             bp.bdot_geom_var,
             bp.bdot_merge_var,
+            COLUMN_FUNCTIONAL_CATEGORY_TOP_DOWN,
         ]
         for col in extra_cols + bp.bdot_col_output:
             if col not in col_keep:

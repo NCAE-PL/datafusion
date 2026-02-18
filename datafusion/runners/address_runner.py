@@ -53,8 +53,7 @@ def address_runner(config_path: Path):
 @click.option(
     "-c",
     "--config",
-    default=Path("config.yml"),
-    required=True,
+    default=Path("configs/config.yml"),
     type=click.Path(exists=True, dir_okay=False),
 )
 def address_runner_cli(config: Path) -> None:

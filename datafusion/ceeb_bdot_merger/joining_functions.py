@@ -101,6 +101,12 @@ def deterministic_join(
     # inner join many-to-many by key; drop duplicate address columns from right side
     columns_to_drop = [col for col in [number_var, street_var, ColumnNames.ULICA_MOD] if col in ceeb_data.columns]
     ceeb_data_for_join = ceeb_data.drop(columns=columns_to_drop, errors="ignore")
+
+    # Handle potential ID column conflicts by renaming CEEB's ID column
+    # This ensures we have a clean 'id' column in the merged data for downstream processing
+    if "id" in building_data.columns and "id" in ceeb_data_for_join.columns:
+        ceeb_data_for_join = ceeb_data_for_join.rename(columns={"id": "id_ceeb"})
+
     merged_data = building_data.merge(ceeb_data_for_join, how="inner", on=join_key)
     matched_keys_index = pd.Index(merged_data[join_key].unique()) if join_key in merged_data.columns else pd.Index([])
     unmerged_building_data = building_data.loc[~building_data[join_key].isin(matched_keys_index)].copy()
@@ -214,10 +220,16 @@ def similarity_join(
         column for column in [number_var, street_var, ColumnNames.ULICA_MOD] if column in ceeb_working_data.columns
     ]
 
+    # Handle potential ID column conflicts by renaming CEEB's ID column
+    # This ensures we have a clean 'id' column in the merged data for downstream processing
+    ceeb_working_data_clean = ceeb_working_data.drop(columns=columns_to_drop)
+    if "id" in building_target_data.columns and "id" in ceeb_working_data_clean.columns:
+        ceeb_working_data_clean = ceeb_working_data_clean.rename(columns={"id": "id_ceeb"})
+
     # Perform the inner join
     merged_data = pd.merge(
         building_target_data,
-        ceeb_working_data.drop(columns=columns_to_drop),
+        ceeb_working_data_clean,
         on=address_key,
         how="inner",
     )
@@ -306,6 +318,12 @@ def number_remover_join(
         col for col in [number_var, street_var, ColumnNames.ULICA_MOD] if col in ceeb_target_data.columns
     ]
     ceeb_data_for_join = ceeb_target_data.drop(columns=columns_to_drop, errors="ignore")
+
+    # Handle potential ID column conflicts by renaming CEEB's ID column
+    # This ensures we have a clean 'id' column in the merged data for downstream processing
+    if "id" in data_to_join.columns and "id" in ceeb_data_for_join.columns:
+        ceeb_data_for_join = ceeb_data_for_join.rename(columns={"id": "id_ceeb"})
+
     merged_data = data_to_join.merge(ceeb_data_for_join, how="left", on=address_key)
     return {"merged_data": merged_data, "unmerged_data": unmerged_data}
 

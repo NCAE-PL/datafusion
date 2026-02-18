@@ -3,7 +3,7 @@ import logging
 import numpy as np
 import pandas as pd
 
-from datafusion.postprocessing.helpers.helpers_global import _require_columns
+from datafusion.utils.validation import require_columns
 
 logger = logging.getLogger(__name__)
 
@@ -91,7 +91,7 @@ def ensure_all_blank_ids_done(
 
 
 def distinct_keep_first(dataframe: pd.DataFrame, key_column: str) -> pd.DataFrame:
-    _require_columns(dataframe, [key_column], context="distinct_keep_first")
+    require_columns(dataframe, [key_column], context="distinct_keep_first")
     return dataframe[~dataframe[key_column].duplicated(keep="first")].copy()
 
 
@@ -119,7 +119,7 @@ def left_join_sample_features(
         logger.warning("left_join_sample_features: random_sample is empty.")
         return inventory.copy()
 
-    _require_columns(random_sample, ["merged_id"], context="left_join_sample_features(random_sample)")
+    require_columns(random_sample, ["merged_id"], context="left_join_sample_features(random_sample)")
 
     columns_to_use = ["merged_id"] + [variable for variable in distinct_variables if variable in random_sample.columns]
     if len(columns_to_use) == 1:
@@ -159,13 +159,13 @@ def join_evaluation_and_scores(
         "Ocieplenie_ścian",
         "Okna",
     ]
-    _require_columns(
+    require_columns(
         inventory,
         required_inventory_columns,
         context="join_evaluation_and_scores(inventory)",
     )
 
-    _require_columns(
+    require_columns(
         thermal_evaluation,
         ["Ocieplenie_ścian", "Okna", "Rodzaj_budynku"],
         context="join_evaluation_and_scores(thermal_evaluation)",
@@ -210,7 +210,7 @@ def apply_termo_scoring(
     """
     dataframe = inventory.copy()
 
-    _require_columns(
+    require_columns(
         dataframe,
         [promotion_column, building_type_column, roof_column, age_column],
         context="apply_termo_scoring(inventory)",
@@ -371,7 +371,208 @@ def normalize_merged_id(series: pd.Series) -> pd.Series:
     return s
 
 
-def normalize_colnames(df: pd.DataFrame) -> pd.DataFrame:
+def normalize_col_names(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
     df.columns = pd.Index(df.columns).map(lambda c: str(c).replace("\u00a0", " ").strip())
     return df
+
+
+def get_demand_data() -> pd.DataFrame:
+    """
+    Returns hardcoded demand data with building thermal characteristics.
+    Columns: Rodzaj_budynku, Klasa_termo, heat, heat_water, cold
+    Values use Polish number format (comma as decimal separator).
+    """
+    data = {
+        "Rodzaj_budynku": [
+            "jednorodzinny",
+            "jednorodzinny",
+            "jednorodzinny",
+            "jednorodzinny",
+            "jednorodzinny",
+            "jednorodzinny",
+            "wielorodzinny",
+            "wielorodzinny",
+            "wielorodzinny",
+            "wielorodzinny",
+            "wielorodzinny",
+            "wielorodzinny",
+            "kamienica",
+            "kamienica",
+            "kamienica",
+            "kamienica",
+            "kamienica",
+            "kamienica",
+            "inny",
+            "inny",
+            "inny",
+            "inny",
+            "inny",
+            "inny",
+            "biuro",
+            "biuro",
+            "biuro",
+            "biuro",
+            "biuro",
+            "biuro",
+            "handlowy",
+            "handlowy",
+            "handlowy",
+            "handlowy",
+            "handlowy",
+            "handlowy",
+        ],
+        "Klasa_termo": [
+            "F",
+            "E",
+            "D",
+            "C",
+            "B",
+            "A",
+            "F",
+            "E",
+            "D",
+            "C",
+            "B",
+            "A",
+            "F",
+            "E",
+            "D",
+            "C",
+            "B",
+            "A",
+            "F",
+            "E",
+            "D",
+            "C",
+            "B",
+            "A",
+            "F",
+            "E",
+            "D",
+            "C",
+            "B",
+            "A",
+            "F",
+            "E",
+            "D",
+            "C",
+            "B",
+            "A",
+        ],
+        "heat": [
+            251.04,
+            196.1,
+            119.43,
+            74.58,
+            47.16,
+            31.7,
+            230.97,
+            164.45,
+            131.65,
+            80.2,
+            56.24,
+            30.11,
+            246.46,
+            193.32,
+            118.29,
+            69.3,
+            55.47,
+            40.02,
+            202.94,
+            188.67,
+            148.22,
+            83.77,
+            56.92,
+            37.42,
+            228.13,
+            175.57,
+            121.05,
+            84.73,
+            54.47,
+            36.31,
+            222.2,
+            150.87,
+            137.38,
+            70.61,
+            51.35,
+            37.99,
+        ],
+        "heat_water": [
+            24.1,
+            24.1,
+            24.1,
+            24.1,
+            24.1,
+            24.1,
+            16.2,
+            17.62,
+            17.64,
+            19.36,
+            21.12,
+            21.46,
+            18.14,
+            19.74,
+            19.74,
+            21.68,
+            21.12,
+            24.04,
+            19.76,
+            21.5,
+            22.03,
+            23.62,
+            24.29,
+            26.18,
+            20.25,
+            21.87,
+            22.68,
+            23.49,
+            24.3,
+            25.92,
+            19.44,
+            21.15,
+            22.03,
+            23.23,
+            24.29,
+            25.76,
+        ],
+        "cold": [
+            18.25,
+            20,
+            22.8,
+            28.51,
+            33.17,
+            34.1,
+            27.66,
+            27.66,
+            27.66,
+            27.66,
+            27.66,
+            27.66,
+            27.73,
+            27.73,
+            27.73,
+            27.73,
+            27.73,
+            27.73,
+            5.73,
+            5.73,
+            5.73,
+            5.73,
+            6.59,
+            5.73,
+            4.98,
+            4.98,
+            4.98,
+            4.98,
+            4.98,
+            4.98,
+            7.56,
+            7.56,
+            7.56,
+            7.56,
+            8.69,
+            7.56,
+        ],
+    }
+    return pd.DataFrame(data)

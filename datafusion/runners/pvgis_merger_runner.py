@@ -32,8 +32,7 @@ def run_pvgis_merger(config_path: Path) -> None:
 @click.option(
     "-c",
     "--config",
-    default=Path("config.yml"),
-    required=True,
+    default=Path("configs/config.yml"),
     type=click.Path(exists=True, dir_okay=False),
 )
 def pvgis_merger_cli(config: Path) -> None:

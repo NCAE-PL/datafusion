@@ -6,25 +6,24 @@ from pathlib import Path
 import pandas as pd
 from sqlalchemy.engine import Engine
 
+from datafusion.configs.postprocessing_config import PostprocessingConfig
+from datafusion.constants import TABLE_BUILDING_INVENTORY, TABLE_SAMPLED_BUILDINGS
 from datafusion.postprocessing.helpers.helpers_assign_termo import (
     apply_termo_scoring,
     attach_termo_flags,
     ensure_all_blank_ids_done,
+    get_demand_data,
     join_evaluation_and_scores,
     left_join_sample_features,
     log_missing_patterns,
     log_termo_summary,
-    normalize_colnames,
+    normalize_col_names,
     post_adjustments_and_join_demand,
     trim_whitespace,
 )
-from datafusion.postprocessing.helpers.helpers_global import (
-    _require_columns,
-    load_config,
-    load_data_from_database,
-    save_data_to_database,
-)
 from datafusion.postprocessing.helpers.vim_knn import vim_knn_impute
+from datafusion.utils.crud import load_dataframe_from_db, save_dataframe_to_db
+from datafusion.utils.validation import require_columns
 
 logger = logging.getLogger(__name__)
 
@@ -48,33 +47,19 @@ def read_inputs_assign(
       inventory_df, random_sample_df, demand_df, blank_inventory_df
     """
 
-    demand_path = (base_directory / "nowe_zapotrzebowanie.xlsx").resolve()
-    inventory_directory = (base_directory / "inwentaryzacja").resolve()
+    # Use hardcoded demand data instead of reading from Excel
+    demand = get_demand_data()
 
-    if not demand_path.exists():
-        raise FileNotFoundError(f"Demand file not found: {demand_path}")
-    if not inventory_directory.exists() or not inventory_directory.is_dir():
-        raise FileNotFoundError(f"Inventory folder not found: {inventory_directory}")
+    inventory_directory = (base_directory / "inventory_files").resolve()
 
-    logger.info(
-        "Inputs: demand=%s, inventory_folder=%s",
-        demand_path,
-        inventory_directory,
-    )
-
-    demand = pd.read_excel(demand_path, engine="openpyxl")
-
-    blank_inventory = load_data_from_database(engine, "inwentaryzacja3")
-    random_sample = load_data_from_database(engine, "wylosowane3")
+    blank_inventory = load_dataframe_from_db(engine, TABLE_BUILDING_INVENTORY)
+    random_sample = load_dataframe_from_db(engine, TABLE_SAMPLED_BUILDINGS)
 
     if blank_inventory.empty:
         raise ValueError("Inventory is empty")
 
     if random_sample.empty:
         raise ValueError("Wylosowane is empty")
-
-    if demand.empty:
-        logger.warning("Demand file is empty: %s", demand_path)
 
     key_columns = [
         "id",
@@ -163,9 +148,9 @@ def read_inputs_assign(
     if "rodzaj_budynku" in inventory.columns:
         inventory = inventory.rename(columns={"rodzaj_budynku": "Rodzaj_budynku"})
 
-    blank_inventory = normalize_colnames(blank_inventory)
-    random_sample = normalize_colnames(random_sample)
-    demand = normalize_colnames(demand)
+    blank_inventory = normalize_col_names(blank_inventory)
+    random_sample = normalize_col_names(random_sample)
+    demand = normalize_col_names(demand)
 
     return (inventory, random_sample, demand, blank_inventory)
 
@@ -180,14 +165,14 @@ def load_evaluation_tables(
     inventory_type: str,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """
-    Load Excel sheets from (base_directory.parent)/'termo_data/punktacja_termo.xlsx'
+    Load Excel sheets from (input)/'punktacja_termo.xlsx'
 
     - thermal_evaluation: sheet = inventory_type (e.g. 'Stara_inwentaryzacja')
     - scoring           : sheet = 'punktacja'
     - roof_scoring_table: filtered + first column renamed to 'Dach'
     - age_scoring_table : filtered + first column renamed to 'Wiek_budynku_p_modern'
     """
-    evaluation_workbook_path = (base_directory.parent / "termo_data" / "punktacja_termo.xlsx").resolve()
+    evaluation_workbook_path = (Path("input") / "punktacja_termo.xlsx").resolve()
     if not evaluation_workbook_path.exists():
         raise FileNotFoundError(f"Evaluation workbook not found: {evaluation_workbook_path}")
 
@@ -267,21 +252,23 @@ def load_evaluation_tables(
 
 
 def run_assign_termo_class(
-    base_city_directory: Path,
+    base_directory: Path,
     engine: Engine,
-    config_path: str | Path = "config_postprocessing.yaml",
+    config: PostprocessingConfig,
 ) -> None:
     """
     Runner of assign_termo_class.
+
+    Args:
+        base_directory : Path, Base directory with city-specific inputs/outputs.
+        config : PostprocessingConfig instance.
 
     Returns:
         None, saves estimation and updated inventory to Excel files and logs summaries.
 
     """
     logger.info("Starting assign termo for city.")
-    config = load_config(config_path)
-    params = dict(config.get("params", {}))
-    inventory_type = str(params.get("type_inw", "Stara_inwentaryzacja"))
+    inventory_type = str(config.params.inventory_type)
 
     distinct_variables = [
         "pow_uzytkowa_m2",
@@ -301,19 +288,24 @@ def run_assign_termo_class(
         random_sample,
         demand,
         blank_inventory,
-    ) = read_inputs_assign(base_city_directory, engine)
+    ) = read_inputs_assign(base_directory, engine)
 
     ensure_all_blank_ids_done(blank_inventory, inventory)
+    require_columns(
+        random_sample,
+        ["merged_id", "Rodzaj_budynku"],
+        context="run_assign_termo_class: random_sample merge",
+    )
 
     inventory = left_join_sample_features(inventory, random_sample, distinct_variables)
 
-    _require_columns(
+    require_columns(
         inventory,
         imputation_variables,
         context="run_assign_termo_class: imputation_variables",
     )
 
-    imputation_seed = int(params.get("seed_impl", 359))
+    imputation_seed = int(config.params.seed_imputation)
     inventory[imputation_variables] = vim_knn_impute(
         inventory[imputation_variables],
         variables=imputation_variables,
@@ -331,7 +323,7 @@ def run_assign_termo_class(
         _,
         roof_scoring_table,
         age_scoring_table,
-    ) = load_evaluation_tables(base_city_directory, inventory_type)
+    ) = load_evaluation_tables(base_directory, inventory_type)
 
     inventory = join_evaluation_and_scores(inventory, thermal_evaluation, roof_scoring_table, age_scoring_table)
 
@@ -348,6 +340,8 @@ def run_assign_termo_class(
     )
 
     inventory = post_adjustments_and_join_demand(inventory, demand)
+    print("inventory.head()")
+    print(inventory.head())
 
     selected_columns = [
         "merged_id",
@@ -367,22 +361,15 @@ def run_assign_termo_class(
             missing_inventory_columns,
         )
 
-    _require_columns(
-        random_sample,
-        ["merged_id", "Rodzaj_budynku"],
-        context="run_assign_termo_class: random_sample merge",
-    )
-
     sample_for_estimation = random_sample.merge(
         inventory[columns_to_join],
         on=["merged_id", "Rodzaj_budynku"],
         how="left",
     )
 
-    save_data_to_database(engine, sample_for_estimation, "data_to_estimation")
-    save_data_to_database(engine, inventory, "termo_inwentaryzacja")
-    logger.info("Saved estimation to database")
-    logger.info("Saved termo_inwentaryzacja to database")
+    save_dataframe_to_db(engine, sample_for_estimation, "data_to_estimation")
+    save_dataframe_to_db(engine, inventory, "termo_inwentaryzacja")
+    logger.info("Saved estimation and termo_inwentaryzacja to database")
 
     log_termo_summary(inventory)
     log_missing_patterns(inventory)

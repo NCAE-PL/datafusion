@@ -1,11 +1,26 @@
 ##############################
-#Part to Creating_operat_losowania
+# Postprocessing Configuration
 ##############################
 
-# Threshholds & settings
+terc: !include global.yml
+
+##############################
+# Shared Column Names
+##############################
+
+# Define column names once and reuse throughout the config
+column_names:
+  co_source: &co_source "co_source"
+  cwu_source: &cwu_source "cwu_source"
+
+##############################
+# Part 1: Creating_operat_losowania
+##############################
+
+# Thresholds & settings
 thresholds:
-  ratio_thesh_A: 0.03 # próg wag dla trash zones w A
-  ratio_trash_B: 0.01 # próg liczebności dla trash zones w B
+  threshold_a_ratio: 0.03 # próg wag dla trash zones w A
+  threshold_b_ratio: 0.01 # próg liczebności dla trash zones w B
   float_tol: 0 # tolerancja porównań zmiennoprzecinkowych
 
 # Text normalization (optional lower-case)
@@ -13,8 +28,8 @@ normalize:
   lowercase: false
   columns:
     - Typ_deklaracji
-    - centralne
-    - cwu
+    - *co_source
+    - *cwu_source
     - nazwa_funkcji_ogolnej
     - funkcja_szczegolowa_budynku
 
@@ -66,7 +81,7 @@ building_kind:
       - "stacja transformatorowa"
       - "elewator"
 
-# The “tenement house” rule (on/off and column names)
+# The "tenement house" rule (on/off and column names)
 kamienica_rules:
   enabled: false
   monument_col: "zabytek" # 1 = zabytek
@@ -75,7 +90,7 @@ kamienica_rules:
     - "jednorodzinny"
     - "wielorodzinny"
 
-# Change “Solar collectors” -> “Electric heating”
+# Change "Solar collectors" -> "Electric heating"
 solar_to_electric:
   enabled: true
   centralne_value: "Kolektory słoneczne"
@@ -86,7 +101,7 @@ print_summaries:
   enabled: true
 
 ##############################
-#Part to sampling_miasta & estimation
+# Part 2: Sampling & Inventory
 ##############################
 
 # Columns used across the pipeline
@@ -100,10 +115,10 @@ columns:
   geom_wkt: "geom_wkt"
   funk_ogolna: "nazwa_funkcji_ogolnej"
   rodzaj_budynku: "Rodzaj_budynku"
-  centralne: "centralne"
+  centralne: *co_source
   h3: "h3_connectivity"
   h3_estimation: "h3_7"
-  cwu: "cwu"
+  cwu: *cwu_source
   status: "status"
   inwentaryzacja_flag: "inwentaryzacja"
   lon: "longitude_centroid"
@@ -114,16 +129,14 @@ columns:
 filters:
   drop_if_status_in: ["non_join"] # drop rows with status in this list
   drop_if_inwentaryzacja_in: ["nie"] # drop rows with inwentaryzacja in this list
-  require_non_null: ["centralne"] # rows must be non-null in these columns
+  require_non_null: [*co_source] # rows must be non-null in these columns
 
 # Sampling configuration
 sampling:
   # main stratification column
   strata_col: "Rodzaj_budynku"
-
   # multiway strata combined key (categoricals)
-  multiway_cols: ["centralne", "h3_connectivity", "cwu"]
-
+  multiway_cols: [*co_source, "h3_connectivity", *cwu_source]
   # PPS sizes: preferred form is an explicit mapping by stratum value
   size_by_stratum:
     "jednorodzinny": 0.02
@@ -131,13 +144,8 @@ sampling:
     "biuro": 0.3
     "handlowy": 0.15
     "inny": 0.1
-    # "nie_ujęte": 0.03
-
-  # size_vector: [0.3, 0.15, 0.1, 0.02, 0.03]
-
   # Auxiliary variables for balancing (numeric)
   aux_vars: ["longitude_centroid", "latitude_centroid"]
-
   # Balanced-sampling approximation settings
   cube_seed: 5693
   float_tol: 0.0 # set to 0.0 to mimic '==' in R; >0 to allow tolerance
@@ -152,52 +160,44 @@ inventory_assignment:
 # Output options
 output:
   add_empty_inventory_cols:
-    [
-      "przydzial",
-      "Dach",
-      "Okna",
-      "Wiek_budynku_p_modern",
-      "Ocieplenie_ścian",
-      "Uwagi",
-      "Zrobione",
-      "street_view",
-    ]
+    - "przydzial"
+    - "Dach"
+    - "Okna"
+    - "Wiek_budynku_p_modern"
+    - "Ocieplenie_ścian"
+    - "Uwagi"
+    - "Zrobione"
+    - "street_view"
 
 ##############################
-#Part to find_global_values & assign_termo_class
+# Part 3: Estimation & Global Values
 ##############################
 
 params:
-  type_inw: "Stara_inwentaryzacja"
-
+  inventory_type: "Stara_inwentaryzacja"
   calib_area: true
   calib_heat: true
   calib_wiel: false
   calib_gas: true
   calib_wiek: false
-
   heat_strat: "h3_connectivity"
   h3: "h3_7"
-
   gus_factor: 0.8403
   hex_size: 0.65
   electric_h: 0.95
   heat_pump: 3
   pv_power: 0.20956
-
   seed_open: 789
   seed_term: 542
   seed_lass: 123
   seed_h3: 598
   seed_imputation: 359
-
   mieszkalne_r: 0
   niemieszkalne_r: 0
   mieszkalne_pv: 0.18
   pps_method: "systematic"
-  raking_bounds_operat_B: [-inf, inf]
-  raking_bounds_termo_B: [-inf, inf]
-
+  raking_bounds_operat_b: [-inf, inf]
+  raking_bounds_termo_b: [-inf, inf]
   electric_heater: 0.98
 
 taxonomy:
@@ -207,7 +207,6 @@ taxonomy:
       - "budynek o dwóch mieszkaniach"
     jednorodzinny:
       - "budynek jednorodzinny"
-
   by_specific:
     handlowy:
       - "centrum handlowe"
@@ -216,17 +215,14 @@ taxonomy:
       - "hala targowa -  do spawdzenia"
       - "hipermarket lub supermarket"
       - "dom towarowy lub handlowy"
-
     biuro:
       - "siedziba firmy lub firm"
       - "inny urząd administracji publicznej"
       - "bank"
       - "sąd"
       - "prokuratura"
-
     przemysł:
       - "produkcyjny"
-
     nie_ujęte:
       - "szklarnia lub cieplarnia"
       - "garaż"
@@ -245,7 +241,7 @@ taxonomy:
       - "elewator"
 
 ##############################
-#Part to protostrefy
+# Part 4: Protostrefy
 ##############################
 
 protostrefy:
@@ -274,7 +270,6 @@ protostrefy:
     - cwu_Pompa_ciepła
     - ee_heat_demand
     - ee_demand
-
   new_cols:
     - zefir_termo
     - building_type
@@ -300,13 +295,11 @@ protostrefy:
     - cwu_Pompa_ciepła_[%]
     - ee_heat_demand_[kwh]
     - ee_demand_[kwh]
-
   ee_living:
     ee_total: 635852000 # całkowite zużycie kWh
     multi_area: 5317384 # powierzchnia wielorodzinna [m2]
     single_area: 5499600 # powierzchnia jednorodzinna [m2]
     ee_factor: 1.1 # korekta "więcej ee na m2" w wielorodzinnych
-
   ee_intensity:
     inny: 44.62207
     biuro: 44.62207

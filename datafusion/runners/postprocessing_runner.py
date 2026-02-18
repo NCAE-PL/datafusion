@@ -1,19 +1,19 @@
 from __future__ import annotations
 
 import logging
-import os
 from pathlib import Path
 
 import click
-from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
+from datafusion.configs.config import Config
+from datafusion.configs.postprocessing_config import PostprocessingConfig
 from datafusion.database.db_settings import DBSettings
-from datafusion.database.session import create_engine, get_engine
+from datafusion.database.session import get_engine
 from datafusion.postprocessing.assign_termo_class import run_assign_termo_class
 from datafusion.postprocessing.creating_operat_losowania import run_creating_operat_losowania
-from datafusion.postprocessing.estimation_A import run_estimation_a
-from datafusion.postprocessing.estimation_B import run_estimation_b
+from datafusion.postprocessing.estimation_a import run_estimation_a
+from datafusion.postprocessing.estimation_b import run_estimation_b
 from datafusion.postprocessing.find_global_values import run_find_global_values
 from datafusion.postprocessing.protostrefy import run_protostrefy
 from datafusion.postprocessing.sampling_miasta import run_sampling_miasta
@@ -24,91 +24,93 @@ setup_logging()
 _logger = logging.getLogger(__name__)
 
 
-def _env(name: str) -> str:
-    v = os.environ.get(name)
-    if not v:
-        raise RuntimeError(f"Brak zmiennej środowiskowej: {name}")
-    return v
-
-
-def base_city_dir() -> Path:
+def get_base_directories(terc: str) -> dict[str, Path]:
     """
-    Returns: DATAFUSION_INPUT_DIR / data_zefir / MIASTO (Path absolutny)
+    Returns: Path to the base city directory, where all postprocessing files are stored.
     """
-    root = Path(_env("DATAFUSION_INPUT_DIR")).expanduser().resolve()
-    city = _env("MIASTO")
-    return (root / "data_zefir" / city).resolve()
+    output_base_dir = Path("output") / terc / "postprocessing"
+    input_base_dir = Path("input") / terc / "postprocessing"
+    input_base_dir.mkdir(parents=True, exist_ok=True)
+    output_base_dir.mkdir(parents=True, exist_ok=True)
+
+    return {
+        "input": input_base_dir,
+        "output": output_base_dir,
+    }
 
 
 class Postprocessing(Runner):
     """Runner of postprocessing"""
 
-    def __init__(self, config: Path, engine: Engine, db_settings: DBSettings) -> None:
+    def __init__(self, config: PostprocessingConfig, engine: Engine, db_settings: DBSettings) -> None:
         super().__init__(config=config, engine=engine)
         self.db_settings = db_settings
 
     def run(self) -> None:
-        _logger.info("Postprocessing started (shared config_postprocessing.yaml)")
+        _logger.info("Postprocessing started")
 
-        cfg_path = Path(self.config).expanduser().resolve()
-        if not cfg_path.exists():
-            raise FileNotFoundError(f"Config not found: {cfg_path}")
-
-        base_dir = base_city_dir()
-        _logger.info("Base city dir: %s", base_dir)
-
-        engine = self.engine
+        io_dirs = get_base_directories(self.config.terc)
+        input_dir, output_dir = io_dirs["input"], io_dirs["output"]
 
         _logger.info("Step 1/6: creating_operat_losowania...")
-        run_creating_operat_losowania(base_dir, engine, cfg_path)
+        run_creating_operat_losowania(self.engine, self.config)
 
         _logger.info("Step 2/6: find_global_values...")
-        run_find_global_values(base_dir, engine, cfg_path)
+        global_values = run_find_global_values(self.engine, self.config)
 
         _logger.info("Step 3/6: sampling_miasta...")
-        run_sampling_miasta(base_dir, engine, cfg_path)
+        run_sampling_miasta(output_dir, self.engine, self.config)
+
+        # Pause for manual visual inventory - user needs to provide data in input folder
+        _logger.warning("=" * 60)
+        _logger.warning("ACTION REQUIRED: Please place data files in folder:")
+        _logger.warning("  %s", input_dir + "/inventory_files/")
+        _logger.warning("After placing the files, press Enter to continue...")
+        _logger.warning("=" * 60)
+        input("Press Enter to continue after placing data files in input folder...")
 
         _logger.info("Step 4/6: assign_termo_class...")
-        run_assign_termo_class(base_dir, engine, cfg_path)
+        run_assign_termo_class(input_dir, self.engine, self.config)
 
         _logger.info("Step 5A/6: estimation_A...")
-        run_estimation_a(base_dir, engine, cfg_path)
+        run_estimation_a(self.engine, self.config, global_values)
 
         _logger.info("Step 5B/6: estimation_B...")
-        run_estimation_b(base_dir, engine, cfg_path)
+        run_estimation_b(self.engine, self.config, global_values)
 
         _logger.info("Step 6/6: protostrefy...")
-        run_protostrefy(base_dir, engine, cfg_path)
+        run_protostrefy(output_dir, self.engine, self.config)
 
-        _logger.info("Postprocessing finished")
+        _logger.info(" 🏁Postprocessing finished")
 
 
 def postprocessing_runner(config_path: Path) -> None:
-    base_engine = get_engine()
-    url = base_engine.url
-    engine = create_engine(
-        url,
-        connect_args={"options": "-c client_encoding=UTF8"},
-        future=True,
-    )
+    """Run the postprocessing pipeline with the given configuration."""
+    _logger.info("Starting postprocessing runner")
+    config = Config.from_file(config_path)
+    engine = get_engine()
     db_settings = DBSettings()
 
-    with engine.connect() as conn:
-        _logger.info("DB client_encoding = %s", conn.execute(text("SHOW client_encoding")).scalar())
-        _logger.info("DB server_encoding = %s", conn.execute(text("SHOW server_encoding")).scalar())
-
-    Postprocessing(config=config_path, engine=engine, db_settings=db_settings).run()
+    runner = Postprocessing(
+        config=config.postprocessing,
+        engine=engine,
+        db_settings=db_settings,
+    )
+    runner.run()
 
 
 @click.command()
 @click.option(
     "-c",
     "--config",
-    required=True,
-    type=click.Path(exists=True, dir_okay=False, path_type=Path),
-    help="Path to shared config_postprocessing.yaml",
+    default=Path("configs/config.yml"),
+    type=click.Path(exists=True, dir_okay=False),
+    help="Path to config.yml",
 )
 def postprocessing_runner_cli(config: Path) -> None:
+    """CLI interface for the postprocessing runner."""
+    if not isinstance(config, Path):
+        config = Path(config)
     postprocessing_runner(config)
 
 

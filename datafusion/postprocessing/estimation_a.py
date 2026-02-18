@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import logging
 import textwrap
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -11,6 +10,7 @@ from statsmodels.genmod import families
 from statsmodels.genmod.generalized_linear_model import GLM
 from statsmodels.tools import add_constant
 
+from datafusion.configs.postprocessing_config import PostprocessingConfig
 from datafusion.postprocessing.helpers.helpers_estimations import (
     h3_get_parent,
     pps_systematic,
@@ -20,11 +20,8 @@ from datafusion.postprocessing.helpers.helpers_estimations import (
     survey_ratio_point,
     survey_weighted_sum_table,
 )
-from datafusion.postprocessing.helpers.helpers_global import (
-    _require_columns,
-    load_config,
-    save_data_to_database,
-)
+from datafusion.utils.crud import save_dataframe_to_db
+from datafusion.utils.validation import require_columns
 
 # ---------------------------
 # Estimation_A
@@ -32,43 +29,51 @@ from datafusion.postprocessing.helpers.helpers_global import (
 
 
 class EstimationA:
-    def __init__(self, base_city_dir: Path, engine: Engine, config_yaml: dict):
-        self.base = Path(base_city_dir).expanduser().resolve()
+    def __init__(self, engine: Engine, config: PostprocessingConfig, global_values: pd.DataFrame):
         self.engine = engine
-        self.config = config_yaml
+        self.config = config
+        self.global_values = global_values
 
-        columns_config = config_yaml.get("columns") or {}
-        self.usable_area_column = columns_config.get("pow_uzytkowa", "pow_uzytkowa_m2")
-        self.footprint_area_column = columns_config.get("pow_obrysu", "pow_obrysu_m2")
-        self.weight_column = columns_config.get("weight", "weight")
-        self.building_type_column = columns_config.get("rodzaj_budynku", "Rodzaj_budynku")
-        self.central_heating_column = columns_config.get("centralne", "centralne")
-        self.hot_water_column = columns_config.get("cwu", "cwu")
-        self.general_function_column = columns_config.get("funk_ogolna", "nazwa_funkcji_ogolnej")
-        self.h3_sampling_column = columns_config.get("h3", "h3_7")
-        self.h3_estimation_column = columns_config.get("h3_estimation", self.h3_sampling_column)
+        columns_config = config.columns
+        self.usable_area_column = columns_config.pow_uzytkowa
+        self.footprint_area_column = columns_config.pow_obrysu
+        self.weight_column = columns_config.weight
+        self.building_type_column = columns_config.rodzaj_budynku
+        self.central_heating_column = columns_config.centralne
+        self.hot_water_column = columns_config.cwu
+        self.general_function_column = columns_config.funk_ogolna
+        self.h3_sampling_column = columns_config.h3
+        self.h3_estimation_column = columns_config.h3_estimation or self.h3_sampling_column
 
-        params_config = config_yaml.get("params") or {}
-        self.gus_factor = float(params_config.get("gus_factor", 1.0))
-        self.hex_size = float(params_config.get("hex_size", 0.65))
-        self.heat_strat_column = params_config.get("heat_strat", "h3_connectivity")
-        self.pv_power = float(params_config.get("pv_power", 0.21))
-        self.mieszkalne_pv = float(params_config.get("mieszkalne_pv", params_config.get("mieszkalne_r", 0.0)))
+        params_config = config.params
+        self.gus_factor = float(params_config.gus_factor)
+        self.hex_size = float(params_config.hex_size)
+        self.heat_strat_column = params_config.heat_strat
+        self.pv_power = float(params_config.pv_power)
+        self.mieszkalne_pv = float(params_config.mieszkalne_pv or params_config.mieszkalne_r or 0.0)
 
-        self.seed_h3 = int(params_config.get("seed_h3", 598))
-        self.seed_lasso = int(params_config.get("seed_lass", params_config.get("seed_lasso", 123)))
-        self.seed_operat = int(params_config.get("seed_open", params_config.get("seed_operat", 789)))
-        self.seed_termo = int(params_config.get("seed_term", params_config.get("seed_termo", 542)))
+        self.seed_h3 = int(params_config.seed_h3)
+        self.seed_lasso = int(params_config.seed_lass or params_config.seed_lasso or 123)
+        self.seed_operat = int(params_config.seed_open or params_config.seed_operat or 789)
+        self.seed_termo = int(params_config.seed_term or params_config.seed_termo or 542)
 
-        self.raking_bounds_operat = params_config.get("raking_bounds_A")
-        self.raking_bounds_termo = params_config.get("raking_bounds_B")
+        self.raking_bounds_operat = (
+            params_config.raking_bounds_operat_a
+            if params_config.raking_bounds_operat_a is not None
+            else params_config.raking_bounds_operat_b
+        )
+        self.raking_bounds_termo = (
+            params_config.raking_bounds_termo_a
+            if params_config.raking_bounds_termo_a is not None
+            else params_config.raking_bounds_termo_b
+        )
 
-        self.pps_method = str(params_config.get("pps_method", "systematic")).lower()
+        self.pps_method = str(params_config.pps_method).lower()
 
-        self.calibrate_area = bool(params_config.get("calib_area", True))
-        self.calibrate_heat = bool(params_config.get("calib_heat", True))
-        self.calibrate_gas = bool(params_config.get("calib_gas", True))
-        self.calibrate_age = bool(params_config.get("calib_wiek", params_config.get("calib_wiel", False)))
+        self.calibrate_area = bool(params_config.calib_area)
+        self.calibrate_heat = bool(params_config.calib_heat)
+        self.calibrate_gas = bool(params_config.calib_gas)
+        self.calibrate_age = bool(params_config.calib_wiek or params_config.calib_wiel or False)
 
         self.living_building_types = ("jednorodzinny", "wielorodzinny", "kamienica")
 
@@ -77,18 +82,17 @@ class EstimationA:
 
     # ───────── Read inputs ─────────
 
-    def load_inputs(self) -> None:
+    def load_inputs(
+        self,
+    ) -> None:
         """Loads inputs."""
         data = read_estimations_inputs(self.engine)
 
         self.operat_raw = data["operat"].copy()
         self.termo_raw = data["estimation"].copy()
-        self.global_values = data["global"].copy()
 
         if self.operat_raw.empty:
             raise ValueError("load_inputs: operat_raw is empty.")
-        if self.global_values.empty:
-            raise ValueError("load_inputs: global_values is empty.")
 
         if "h3_8" in self.operat_raw.columns:
             try:
@@ -114,13 +118,13 @@ class EstimationA:
         operat_dataframe = self.operat_raw.copy()
         termo_dataframe = self.termo_raw.copy()
 
-        _require_columns(
+        require_columns(
             operat_dataframe,
             [self.weight_column, self.usable_area_column, self.building_type_column],
             context="compute_latent_area – operat",
         )
         if not termo_dataframe.empty:
-            _require_columns(
+            require_columns(
                 termo_dataframe,
                 [self.usable_area_column, self.building_type_column],
                 context="compute_latent_area – termo",
@@ -168,12 +172,12 @@ class EstimationA:
 
     def build_global_calibration_vectors(self) -> None:
         """
-        Bulid calibration targets and wide-format design variables for area, heat and
+        Build calibration targets and wide-format design variables for area, heat and
         gas based on global values and operat/termo data.
         """
         global_values_dataframe = self.global_values
 
-        _require_columns(
+        require_columns(
             global_values_dataframe,
             ["global_par", "global_value"],
             context="build_global_calibration_vectors – global_values",
@@ -396,7 +400,7 @@ class EstimationA:
     def estimate_propensity(self) -> None:
         operat_dataframe = self.operat.copy()
 
-        _require_columns(
+        require_columns(
             operat_dataframe,
             [self.central_heating_column],
             context="estimate_propensity – operat",
@@ -470,7 +474,7 @@ class EstimationA:
             self.initial_heat_structure_wide = pd.DataFrame()
             return
 
-        _require_columns(
+        require_columns(
             sample_dataframe,
             [self.building_type_column, self.central_heating_column, "latent_area"],
             context="build_initial_heat_structure – sample",
@@ -537,7 +541,7 @@ class EstimationA:
         if sample_dataframe.empty:
             raise ValueError("calibrate_operat_and_build_super_global: no rows with central heating info.")
 
-        _require_columns(
+        require_columns(
             sample_dataframe,
             [
                 "latent_area",
@@ -613,7 +617,7 @@ class EstimationA:
         if termo_dataframe.empty:
             raise ValueError("final_estimation: termo dataframe is empty.")
 
-        _require_columns(
+        require_columns(
             termo_dataframe,
             [
                 "Klasa_termo",
@@ -990,22 +994,26 @@ class EstimationA:
 
 
 def run_estimation_a(
-    base_city_dir: Path,
     engine: Engine,
-    cfg_path: str | Path = "config_postprocessing.yaml",
+    config: PostprocessingConfig,
+    global_values: pd.DataFrame,
 ) -> None:
     """
     Run full Estimation A workflow: load inputs, calibrate, aggregate results,
     and save outputs to Excel/CSV.
 
+    Args:
+        config : PostprocessingConfig instance.
+        global_values : DataFrame with global values.
+
     Returns:
         Final domain-level A estimation results.
     """
-    config = load_config(cfg_path)
 
-    base = Path(base_city_dir).expanduser().resolve()
+    if global_values.empty:
+        raise ValueError("run_estimation_a: global_values is empty.")
 
-    estimation = EstimationA(base, engine, config)
+    estimation = EstimationA(engine, config, global_values)
     estimation.load_inputs()
     estimation.compute_latent_area()
     estimation.build_global_calibration_vectors()
@@ -1019,17 +1027,17 @@ def run_estimation_a(
 
     print("DEBUG columns:", [c for c in result.columns if "kocio" in c.lower()])
 
-    save_data_to_database(estimation.engine, result, "protostrefy_a")
+    save_dataframe_to_db(estimation.engine, result, "protostrefy_a")
 
     if getattr(estimation, "initial_heat_structure_long", None) is not None:
-        save_data_to_database(
+        save_dataframe_to_db(
             estimation.engine,
             estimation.initial_heat_structure_long,
             "protostrefy_a_precalib_heat_structure_long",
         )
 
     if getattr(estimation, "initial_heat_structure_wide", None) is not None:
-        save_data_to_database(
+        save_dataframe_to_db(
             estimation.engine,
             estimation.initial_heat_structure_wide,
             "protostrefy_a_precalib_heat_structure_wide",

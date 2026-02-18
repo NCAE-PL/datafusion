@@ -3,7 +3,8 @@ import logging
 import numpy as np
 import pandas as pd
 
-from datafusion.postprocessing.helpers.helpers_global import _require_columns
+from datafusion.configs.postprocessing_config import ColumnsConfig, PostprocessingConfig
+from datafusion.utils.validation import require_columns
 
 logger = logging.getLogger(__name__)
 
@@ -21,10 +22,14 @@ def normalize_size_map(sampling_frame: pd.DataFrame, strata_column: str, size_by
         logger.warning("normalize_size_map: sampling_frame is empty – returning empty size map.")
         return {}
 
-    _require_columns(sampling_frame, [strata_column], context="normalize_size_map(strata_column)")
+    require_columns(sampling_frame, [strata_column], context="normalize_size_map(strata_column)")
 
     levels = sorted(sampling_frame[strata_column].dropna().astype(str).unique().tolist())
-    normalized_map = {str(key): float(value) for key, value in (size_by_stratum or {}).items()}
+
+    try:
+        normalized_map = {str(key): float(value) for key, value in (size_by_stratum or {}).items()}
+    except (ValueError, TypeError) as e:
+        raise ValueError(f"size_by_stratum contains non-numeric values: {e}") from e
 
     missing = [level for level in levels if level not in normalized_map]
     extra = [key for key in normalized_map.keys() if key not in levels]
@@ -36,33 +41,35 @@ def normalize_size_map(sampling_frame: pd.DataFrame, strata_column: str, size_by
     if extra:
         logger.warning("Extra keys in size_by_stratum not present in data: %s", extra)
 
-    invalid = [key for key, value in normalized_map.items() if not (0.0 <= float(value) < 1.0)]
+    invalid = [key for key, value in normalized_map.items() if not (0.0 <= value < 1.0)]
+
     if invalid:
         raise ValueError(f"Fractions must be in [0,1): {invalid}")
 
     return normalized_map
 
 
-def apply_filters(dataframe: pd.DataFrame, config: dict, columns: dict[str, str]) -> pd.DataFrame:
+def apply_filters(dataframe: pd.DataFrame, config: PostprocessingConfig, columns: ColumnsConfig) -> pd.DataFrame:
     """Apply initial row filters."""
     if dataframe.empty:
         logger.warning("apply_filters: input dataframe is empty – nothing to filter.")
         return dataframe.copy()
 
-    status_column = columns["status"]
-    inventory_flag_column = columns["inwentaryzacja_flag"]
+    status_column = columns.status
+    inventory_flag_column = columns.inwentaryzacja_flag
 
     mask = pd.Series(True, index=dataframe.index)
 
-    drop_status = set(config.get("filters", {}).get("drop_if_status_in", []))
+    filters_config = config.filters
+    drop_status = set(filters_config.drop_if_status_in)
     if status_column in dataframe.columns and drop_status:
         mask &= ~dataframe[status_column].isin(drop_status)
 
-    drop_inventory = set(config.get("filters", {}).get("drop_if_inwentaryzacja_in", []))
+    drop_inventory = set(filters_config.drop_if_inwentaryzacja_in)
     if inventory_flag_column in dataframe.columns and drop_inventory:
         mask &= ~dataframe[inventory_flag_column].isin(drop_inventory)
 
-    for column_name in config.get("filters", {}).get("require_non_null", []):
+    for column_name in filters_config.require_non_null:
         if column_name in dataframe.columns:
             mask &= dataframe[column_name].notna() & (dataframe[column_name].astype(str).str.strip().str.len() > 0)
 
@@ -72,16 +79,16 @@ def apply_filters(dataframe: pd.DataFrame, config: dict, columns: dict[str, str]
     return filtered
 
 
-def fill_power_columns(dataframe: pd.DataFrame, columns: dict[str, str]) -> pd.DataFrame:
+def fill_power_columns(dataframe: pd.DataFrame, columns: ColumnsConfig) -> pd.DataFrame:
     """Fix pow_uzytkowa_m2 using pow_obrysu_m2 for NA/0."""
     if dataframe.empty:
         logger.warning("fill_power_columns: input dataframe is empty.")
         return dataframe.copy()
 
-    usable_area_column = columns["pow_uzytkowa"]
-    footprint_area_column = columns["pow_obrysu"]
+    usable_area_column = columns.pow_uzytkowa
+    footprint_area_column = columns.pow_obrysu
 
-    _require_columns(
+    require_columns(
         dataframe,
         [usable_area_column, footprint_area_column],
         context="fill_power_columns",
@@ -101,18 +108,18 @@ def fill_power_columns(dataframe: pd.DataFrame, columns: dict[str, str]) -> pd.D
     return output
 
 
-def add_strata_label(dataframe: pd.DataFrame, columns: dict[str, str]) -> pd.DataFrame:
+def add_strata_label(dataframe: pd.DataFrame, columns: ColumnsConfig) -> pd.DataFrame:
     """Create composite 'strata' label."""
     if dataframe.empty:
         logger.warning("add_strata_label: input dataframe is empty.")
         return dataframe.copy()
 
-    building_type_column = columns["rodzaj_budynku"]
-    central_heating_column = columns["centralne"]
-    h3_column = columns["h3"]
-    hot_water_column = columns["cwu"]
+    building_type_column = columns.rodzaj_budynku
+    central_heating_column = columns.centralne
+    h3_column = columns.h3
+    hot_water_column = columns.cwu
 
-    _require_columns(
+    require_columns(
         dataframe,
         [building_type_column, central_heating_column, h3_column, hot_water_column],
         context="add_strata_label",
@@ -131,16 +138,16 @@ def add_strata_label(dataframe: pd.DataFrame, columns: dict[str, str]) -> pd.Dat
     return output
 
 
-def add_latent_area(dataframe: pd.DataFrame, columns: dict[str, str]) -> pd.DataFrame:
+def add_latent_area(dataframe: pd.DataFrame, columns: ColumnsConfig) -> pd.DataFrame:
     """latent_area = pow_uzytkowa_m2 * weight (or pow_uzytkowa_m2 if weight NA)."""
     if dataframe.empty:
         logger.warning("add_latent_area: input dataframe is empty.")
         return dataframe.copy()
 
-    usable_area_column = columns["pow_uzytkowa"]
-    weight_column = columns["weight"]
+    usable_area_column = columns.pow_uzytkowa
+    weight_column = columns.weight
 
-    _require_columns(
+    require_columns(
         dataframe,
         [usable_area_column, weight_column],
         context="add_latent_area",
@@ -226,7 +233,7 @@ def pps_multiway(
         logger.warning("pps_multiway: input data is empty – returning empty dataframe.")
         return data.copy()
 
-    _require_columns(
+    require_columns(
         data,
         [strata_col, size_variable] + list(multiway_cols),
         context="pps_multiway",
@@ -284,7 +291,7 @@ def _build_balancing_matrices(
     """Build feature_matrix, pik, target for balancing."""
     needed_cols = [pik_col] + list(marginal_strata) + list(aux_vars)
     needed_cols = [c for c in needed_cols if c]  # na wszelki wypadek
-    _require_columns(temp_df, needed_cols, context="_build_balancing_matrices")
+    require_columns(temp_df, needed_cols, context="_build_balancing_matrices")
 
     onehots = []
     for col in marginal_strata:
@@ -376,7 +383,7 @@ def strata_multiway_balanced_heur(
         logger.warning("strata_multiway_balanced_heur: input data is empty.")
         return data.copy()
 
-    _require_columns(
+    require_columns(
         data,
         [pik_col, strata_col] + list(marginal_strata) + list(aux_vars),
         context="strata_multiway_balanced_heur",
@@ -531,7 +538,7 @@ def strata_multiway_cubeish(
         logger.warning("strata_multiway_cubeish: input data is empty.")
         return data.copy()
 
-    _require_columns(
+    require_columns(
         data,
         [pik_col, strata_col] + list(marginal_strata) + list(aux_vars),
         context="strata_multiway_cubeish",

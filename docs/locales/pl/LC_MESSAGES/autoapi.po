@@ -2767,8 +2767,8 @@ msgstr ""
 #~ msgstr ""
 
 #~ msgid ""
-#~ ":py:obj:`get_kiut_layername_to_id_dict "
-#~ "<datafusion.utils.crud.get_kiut_layername_to_id_dict>`\\ \\(→"
+#~ ":py:obj:`get_kiut_layer_name_to_id_dict "
+#~ "<datafusion.utils.crud.get_kiut_layer_name_to_id_dict>`\\ \\(→"
 #~ " dict\\[str\\, int\\]\\)"
 #~ msgstr ""
 

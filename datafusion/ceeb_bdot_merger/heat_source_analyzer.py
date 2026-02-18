@@ -10,6 +10,11 @@ import math
 import pandas as pd
 
 from datafusion.configs.merge_config import HeatSourceAnalysisParams
+from datafusion.constants import (
+    COLUMN_CO_SOURCE,
+    COLUMN_CWU_SOURCE,
+    COLUMN_PAIR_WEIGHT,
+)
 
 from .heat_source_defaults import DEFAULT_FLOOR_AREA_RATIO
 from .helpers import _to_bool_series, _validate_columns_exist
@@ -17,7 +22,9 @@ from .helpers import _to_bool_series, _validate_columns_exist
 _logger = logging.getLogger(__name__)
 
 # CEEB device-specific columns that should be excluded from building-level output
-# These columns vary per heating device/declaration and are not building-level attributes
+# These columns vary per heating device/declaration and are not building-level attributes.
+# Building-level columns like typ_deklaracji, pow_obrysu_m2, pow_uzytkowa_m2, and id
+# are preserved via BUILDING_LEVEL_COLUMNS constant (see below).
 CEEB_DEVICE_SPECIFIC_COLUMNS = {
     "Źródło_ciepła",  # Heat source (varies per device)
     "C.O.",  # Central heating flag (varies per device)
@@ -28,7 +35,6 @@ CEEB_DEVICE_SPECIFIC_COLUMNS = {
     "Klasa_4",
     "Klasa_3",
     "Poniżej_klasy_3_lub_brak_informacji",
-    "Typ_deklaracji",  # Declaration type
     "Liczba_eksploatowanych_źródeł_ciepła",  # Device counts
     "Liczba_zainstalowanych_źródeł_ciepła",
     "Numer_lokalu",  # Apartment/unit number (varies per declaration)
@@ -36,6 +42,16 @@ CEEB_DEVICE_SPECIFIC_COLUMNS = {
     "ulica_mod",  # Processing artifact from address cleaning
     "bdot_key",  # Processing artifact from joining
     "ulica_sim",  # Processing artifact from similarity matching
+    "id_ceeb",  # CEEB identifier (conflicts with BDOT id, renamed during merge)
+}
+
+# Building-level columns that should be preserved (excluded from device-specific filtering)
+# These columns have consistent values across all declarations for a given building
+BUILDING_LEVEL_COLUMNS = {
+    "pow_obrysu_m2",  # Building footprint area
+    "pow_uzytkowa_m2",  # Usable area
+    "typ_deklaracji",  # Declaration type (A or B) - taken from first declaration per building
+    "id",  # Building identifier
 }
 
 
@@ -114,6 +130,9 @@ class HeatSourceAnalyzer:
         # Note: We optimize to categorical AFTER processing to avoid fillna issues
         result_df = self._process_buildings(merged_df)
 
+        # Convert all column names to lowercase
+        result_df.columns = result_df.columns.str.lower()
+
         _logger.info("Heat source analysis completed.")
         return result_df
 
@@ -182,7 +201,7 @@ class HeatSourceAnalyzer:
         grouped = df.groupby("merged_id")
         classified_groups = []
 
-        for merged_id, group in grouped:
+        for _merged_id, group in grouped:
             classified_group = self._assign_classes_for_building(group)
             classified_groups.append(classified_group)
 
@@ -389,7 +408,7 @@ class HeatSourceAnalyzer:
     def _create_pairs_and_weights(self, co_df: pd.DataFrame, cwu_df: pd.DataFrame, max_weight: float) -> pd.DataFrame:
         """Create cartesian product of CO and CWU sources with calculated weights."""
         if co_df.empty or cwu_df.empty:
-            return pd.DataFrame(columns=["co_source", "cwu_source", "pair_weight"])
+            return pd.DataFrame(columns=[COLUMN_CO_SOURCE, COLUMN_CWU_SOURCE, COLUMN_PAIR_WEIGHT])
 
         # Create cartesian product
         co_df_repeated = co_df.loc[co_df.index.repeat(len(cwu_df))].reset_index(drop=True)
@@ -400,9 +419,9 @@ class HeatSourceAnalyzer:
 
         result_df = pd.DataFrame(
             {
-                "co_source": co_df_repeated["heat_source_classified"],
-                "cwu_source": cwu_df_repeated["heat_source_classified"],
-                "pair_weight": pair_weights,
+                COLUMN_CO_SOURCE: co_df_repeated["heat_source_classified"],
+                COLUMN_CWU_SOURCE: cwu_df_repeated["heat_source_classified"],
+                COLUMN_PAIR_WEIGHT: pair_weights,
             }
         )
 
@@ -416,22 +435,22 @@ class HeatSourceAnalyzer:
         df = pairs_df.copy()
 
         # While min weight < threshold and more than 1 row
-        while df["pair_weight"].min() < self.trash_threshold and len(df) > 1:
-            min_weight = df["pair_weight"].min()
-            min_rows = df["pair_weight"] == min_weight
+        while df[COLUMN_PAIR_WEIGHT].min() < self.trash_threshold and len(df) > 1:
+            min_weight = df[COLUMN_PAIR_WEIGHT].min()
+            min_rows = df[COLUMN_PAIR_WEIGHT] == min_weight
 
             if min_rows.sum() == 1:
                 # Remove single min-weight row
                 df = df[~min_rows].copy()
                 # Redistribute its weight equally to remaining rows
-                df["pair_weight"] += min_weight / len(df)
+                df[COLUMN_PAIR_WEIGHT] += min_weight / len(df)
             else:
                 # Multiple rows with same min weight, remove one randomly
                 # For deterministic behavior, remove the first one
                 first_min_index = df[min_rows].index[0]
                 df = df.drop(first_min_index).copy()
                 # Redistribute its weight equally to remaining rows
-                df["pair_weight"] += min_weight / len(df)
+                df[COLUMN_PAIR_WEIGHT] += min_weight / len(df)
 
         return df
 
@@ -440,7 +459,7 @@ class HeatSourceAnalyzer:
 
         Building-level attributes are those that have consistent values across all
         rows for a given merged_id (e.g., spatial data, building classification).
-        CEEB device-specific columns are excluded.
+        CEEB device-specific columns are excluded, but building-level columns are preserved.
 
         Args:
             group_df: DataFrame containing all rows for a single merged_id
@@ -454,7 +473,10 @@ class HeatSourceAnalyzer:
         # Extract all columns except device-specific ones
         metadata = {}
         for col in group_df.columns:
-            if col not in CEEB_DEVICE_SPECIFIC_COLUMNS:
+            # Include columns that are either:
+            # 1. Not in the device-specific exclusion list, OR
+            # 2. Explicitly marked as building-level columns
+            if col not in CEEB_DEVICE_SPECIFIC_COLUMNS or col in BUILDING_LEVEL_COLUMNS:
                 metadata[col] = first_row[col]
 
         return metadata
@@ -468,7 +490,7 @@ class HeatSourceAnalyzer:
 
         _logger.info(f"Processing {len(grouped)} buildings...")
 
-        for merged_id, group in grouped:
+        for _merged_id, group in grouped:
             # Extract all building-level metadata once per building
             building_metadata = self._extract_building_metadata(group)
 
@@ -497,14 +519,22 @@ class HeatSourceAnalyzer:
 
                 # Map to final canonical names
                 # Convert to string first to avoid categorical fillna issues
-                co_source_orig = pairs["co_source"].astype(str)
-                cwu_source_orig = pairs["cwu_source"].astype(str)
+                co_source_orig = pairs[COLUMN_CO_SOURCE].astype(str)
+                cwu_source_orig = pairs[COLUMN_CWU_SOURCE].astype(str)
 
-                pairs["co_source"] = co_source_orig.map(self.final_mapping).fillna(co_source_orig)
-                pairs["cwu_source"] = cwu_source_orig.map(self.final_mapping).fillna(cwu_source_orig)
+                pairs[COLUMN_CO_SOURCE] = co_source_orig.map(self.final_mapping).fillna(co_source_orig)
+                pairs[COLUMN_CWU_SOURCE] = cwu_source_orig.map(self.final_mapping).fillna(cwu_source_orig)
 
-                # Rename weight column for clarity
-                pairs = pairs.rename(columns={"pair_weight": "proportion"})
+                # Preserve original weight column from source selection before renaming pair_weight
+                # The 'weight' column contains the source weight from co_sources
+                # This is needed for downstream processing (e.g., creating_operat_losowania)
+                if not co_sources.empty:
+                    pairs["weight"] = (
+                        co_sources["weight"]
+                        .repeat(len(cwu_sources) if len(cwu_sources) > 0 else 1)
+                        .reset_index(drop=True)
+                    )
+                pairs = pairs.rename(columns={COLUMN_PAIR_WEIGHT: "proportion"})
 
                 # Add analysis-derived columns
                 pairs["n_apartments"] = n_apartments
@@ -528,8 +558,9 @@ class HeatSourceAnalyzer:
             return pd.DataFrame(
                 columns=[
                     "merged_id",
-                    "co_source",
-                    "cwu_source",
+                    COLUMN_CO_SOURCE,
+                    COLUMN_CWU_SOURCE,
+                    "weight",
                     "proportion",
                     "n_apartments",
                     "max_heat_sources",

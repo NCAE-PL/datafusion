@@ -65,8 +65,7 @@ def run_all(config_path: Path) -> None:
 @click.option(
     "-c",
     "--config",
-    default=Path("config.yml"),
-    required=True,
+    default=Path("configs/config.yml"),
     type=click.Path(exists=True, dir_okay=False),
     help="Path to configuration file",
 )

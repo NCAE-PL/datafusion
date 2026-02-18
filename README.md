@@ -38,17 +38,18 @@ POSTGRES_DB_AIRFLOW=airflow
 LOG_CFG=logging.yml
 ```
 
-3. Copy and configure the config file:
-```bash
-cp template_config.yml config.yml
-```
-
-4. Setup database:
+3. Setup database:
 ```bash
 make build-database
 ```
 
-See [Configuration](#configuration) for detailed config options.
+4. Configure the modular configuration files in the `configs/` directory:
+   - Edit `configs/global.yml` to set your TERC code
+   - Configure data source settings in `configs/data_sources/`
+   - Adjust processing parameters in `configs/processing/`
+   - Modify postprocessing settings in `configs/postprocessing/`
+
+See [configs/README.md](configs/README.md) for detailed configuration documentation.
 
 ---
 
@@ -60,17 +61,17 @@ Import data to your database using the following commands (run in order):
 
 | Command | Description | Source |
 |---------|-------------|--------|
-| `bdot -c config.yml` | Topographic Objects Database | [Geoportal](https://www.geoportal.gov.pl/en/data/topographic-objects-database-bdot10k/) |
-| `borders -c config.yml` | Administrative Boundaries | [Geoportal](https://www.geoportal.gov.pl/en/data/national-register-of-boundaries/) |
-| `kiut -c config.yml` | Utilities Network (heating, gas) | [Geoportal](https://www.geoportal.gov.pl/en/data/utilities-network-gesut/) |
-| `ceeb -c config.yml` | Heating devices data | [GUNB](https://www.gunb.gov.pl/podmenu/1713) |
-| `prg -c config.yml` | National Register of Boundaries | [Geoportal](https://www.geoportal.gov.pl/en/data/national-register-of-boundaries/) |
-| `pvgis -c config.yml` | Solar potential data | [PVGIS](https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/) |
-| `pvgis_merger -c config.yml` | Merge address with PVGIS data | - |
-| `report -c config.yml` | Generate Excel report | - |
-| `merge -c config.yml` | Merge CEEB with BDOT data | - |
+| `bdot` | Topographic Objects Database | [Geoportal](https://www.geoportal.gov.pl/en/data/topographic-objects-database-bdot10k/) |
+| `borders` | Administrative Boundaries | [Geoportal](https://www.geoportal.gov.pl/en/data/national-register-of-boundaries/) |
+| `kiut` | Utilities Network (heating, gas) | [Geoportal](https://www.geoportal.gov.pl/en/data/utilities-network-gesut/) |
+| `ceeb` | Heating devices data | [GUNB](https://www.gunb.gov.pl/podmenu/1713) |
+| `prg` | National Register of Boundaries | [Geoportal](https://www.geoportal.gov.pl/en/data/national-register-of-boundaries/) |
+| `pvgis` | Solar potential data | [PVGIS](https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/) |
+| `pvgis_merger` | Merge address with PVGIS data | - |
+| `report` | Generate Excel report | - |
+| `merge` | Merge CEEB with BDOT data | - |
 | `start` | Launch DataFusion GUI | - |
-| `all_runner -c config.yml` | Run full pipeline | - |
+| `all_runner` | Run full pipeline | - |
 
 > **Note:** Running commands out of order may cause errors due to dependencies.
 
@@ -92,90 +93,16 @@ TERC codes can be searched on the [eTeryt](https://eteryt.stat.gov.pl/eTeryt/rej
 
 ### Configuration
 
-The config file uses a global `terc` code that is automatically used across all sections.
+The configuration system uses a modular structure with a global `terc` code that is automatically injected into all sub-configurations.
 
-```yaml
-# Global configuration
-global:
-  terc: "2212011"
+For detailed configuration documentation, see [configs/README.md](configs/README.md).
 
-bdot:
-  layer_name: OT_BUBD_A
-  tmp_table_name: bdot10k
-  tmp_table_schema: tmp
-  geom_col_name: geometria
-
-borders:
-  url: https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WFS/AdministrativeBoundaries
-  layer_name: A05_Granice_jednostek_ewidencyjnych
-  tmp_table_name: tmp_administative_boundaries
-  wfs_version: 1.1.0
-  timeout: 600
-  tmp_table_schema: tmp
-
-kiut:
-  terc_urzedowy_xml_path: tests/resources/kiut/TERC_Urzedowy.xml
-  layers:
-    - przewod_gazowy
-    - przewod_cieplowniczy
-  polygonization:
-    grid_existence_threshold: 0.005
-    method: ANALYZE_COLORS_ON_MAP
-    background_rgba: 0, 0, 0, 0
-  wms:
-    bbox_size: 500
-    image_size: 1000
-    url: https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaUzbrojeniaTerenu
-    version: 1.3.0
-    srid: 2180
-  number_of_slices_of_image_side: 50
-
-ceeb:
-  ceeb_devices_file_path: path/to/devices.csv
-  ceeb_class_file_path: path/to/classes.csv
-  tmp_table_schema: tmp
-
-address:
-  url: https://mapy.geoportal.gov.pl/wss/ext/KrajowaIntegracjaNumeracjiAdresowej
-  layer_name: ms:prg-adresy
-  tmp_table_name: tmp_address_point_02
-  tmp_table_schema: tmp
-  geometry_column_name: msgeometry
-  wfs_version: 2.0.0
-  timeout: 600
-  srid: 2180
-
-report:
-  output_path: path/to/report
-
-pvgis:
-  lat: 54.577803833671275
-  lon: 16.853082386620372
-  peakpower: 1.
-  loss: 14
-  startyear: 2023
-  endyear: 2023
-  radius: 500.
-  tmp_table_schema: tmp
-  output_path: path/to/pvgis
-
-merge_config:
-  h3_resolution: 7
-  gini_in_topsis: FALSE
-  gini_lorenz: FALSE
-  gini_method: "trapz"
-  classification_method: "topsis"
-  coord_system: "EPSG:2180"
-  complex_distance: 10
-  string_max_distance: 0.1
-  string_param: 1
-  string_method: "cosine"
-  expanded_logs: TRUE
-  trash_threshold: 0.25
-  h3_name: "h3_index"
-  avg_flat: 68.3
-  output_path: path/to/merge/output
-```
+**Key configuration files:**
+- `configs/config.yml` - Main entry point that imports all sub-configurations
+- `configs/global.yml` - Global settings (TERC code)
+- `configs/data_sources/` - Data source configurations (BDOT, Borders, KIUT, CEEB, Address, PVGIS)
+- `configs/processing/` - Processing and merge configurations
+- `configs/postprocessing/` - Postprocessing configurations (thresholds, sampling, estimation)
 
 ---
 
@@ -235,6 +162,13 @@ datafusion/
 ├── pvgis/             # Solar potential data processing
 ├── postprocessing/    # Data post-processing
 └── ceeb_bdot_merger/  # CEEB and BDOT merging
+
+configs/               # Modular configuration files
+├── config.yml         # Main configuration entry point
+├── global.yml         # Global settings (TERC code)
+├── data_sources/      # Data source configurations
+├── processing/        # Processing and merge configurations
+└── postprocessing/    # Postprocessing configurations
 ```
 
 ### Running Tests

@@ -52,8 +52,7 @@ def bdot_run(config: Path) -> None:
 @click.option(
     "-c",
     "--config",
-    default=Path("config.yml"),
-    required=True,
+    default=Path("configs/config.yml"),
     type=click.Path(exists=True, dir_okay=False),
 )
 def bdot_runner_cli(config: Path) -> None:

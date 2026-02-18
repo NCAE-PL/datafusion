@@ -55,7 +55,7 @@ def merge_runner(config_path: Path) -> None:
 @click.option(
     "-c",
     "--config",
-    default=Path("config.yml"),
+    default=Path("configs/config.yml"),
     type=click.Path(exists=True, dir_okay=False),
 )
 def merge_runner_cli(config: Path) -> None:

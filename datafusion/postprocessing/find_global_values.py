@@ -1,19 +1,16 @@
 from __future__ import annotations
 
 import logging
-from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
 from sqlalchemy.engine import Engine
 
-from datafusion.postprocessing.helpers.helpers_global import (
-    _require_columns,
-    load_config,
-    load_data_from_database,
-    save_data_to_database,
-)
+from datafusion.configs.postprocessing_config import PostprocessingConfig
+from datafusion.constants import COLUMN_BUILDING_TYPE, TABLE_OPERAT_LOSOWANIA, TABLE_PROCESSED_BDOT
+from datafusion.utils.crud import load_dataframe_from_db
+from datafusion.utils.validation import require_columns
 
 _logger = logging.getLogger(__name__)
 
@@ -23,20 +20,19 @@ _logger = logging.getLogger(__name__)
 
 
 def read_global_inputs(
-    base_directory: Path,
     engine: Engine,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
     Read inputs from database.
     """
 
-    bdot_frame = load_data_from_database(engine, "delicious_bdot")
-    sampling_frame = load_data_from_database(engine, "operat_losowania")
+    bdot_frame = load_dataframe_from_db(engine, TABLE_PROCESSED_BDOT)
+    sampling_frame = load_dataframe_from_db(engine, TABLE_OPERAT_LOSOWANIA)
 
     if bdot_frame.empty:
         raise ValueError("Delicious bdot is empty.")
     if sampling_frame.empty:
-        _logger.warning("Operat losowania is empty.")
+        _logger.warning("Heat source result is empty.")
 
     return bdot_frame, sampling_frame
 
@@ -106,7 +102,7 @@ def assign_building_kind_from_specific(dataframe: pd.DataFrame, config: dict | N
         _logger.warning("assign_building_kind_from_specific: dataframe is empty – returning empty Series.")
         return pd.Series([], dtype="object")
 
-    _require_columns(
+    require_columns(
         dataframe,
         ["funkcja_szczegolowa_budynku"],
         context="assign_building_kind_from_specific",
@@ -127,7 +123,7 @@ def assign_building_kind_from_specific(dataframe: pd.DataFrame, config: dict | N
                 "centrum handlowe",
                 "pawilon handlowo-usługowy",
                 "apteka",
-                "hala targowa -  do spawdzenia",
+                "hala targowa -  do sprawdzenia",
                 "hipermarket lub supermarket",
                 "dom towarowy lub handlowy",
             ],
@@ -199,7 +195,7 @@ def prepare_bdot_frame(bdot_frame: pd.DataFrame, gus_factor: float) -> pd.DataFr
         _logger.warning("prepare_bdot_frame: input BDOT is empty – returning empty.")
         return bdot_frame.copy()
 
-    _require_columns(
+    require_columns(
         bdot_frame,
         [
             "merged_id",
@@ -211,14 +207,14 @@ def prepare_bdot_frame(bdot_frame: pd.DataFrame, gus_factor: float) -> pd.DataFr
     )
 
     bdot_frame = distinct_by_key(bdot_frame, "merged_id")
-    bdot_frame["Rodzaj_budynku"] = assign_building_kind_from_specific(bdot_frame)
-    bdot_frame = bdot_frame[~bdot_frame["Rodzaj_budynku"].isin(["nie_ujęte", "przemysł"])].copy()
+    bdot_frame[COLUMN_BUILDING_TYPE] = assign_building_kind_from_specific(bdot_frame)
+    bdot_frame = bdot_frame[~bdot_frame[COLUMN_BUILDING_TYPE].isin(["nie_ujęte", "przemysł"])].copy()
 
     if bdot_frame.empty:
         _logger.warning("prepare_bdot_frame: all rows filtered out after Rodzaj_budynku filter.")
         return bdot_frame
 
-    residential_mask = bdot_frame["Rodzaj_budynku"].isin(["wielorodzinny", "jednorodzinny"])
+    residential_mask = bdot_frame[COLUMN_BUILDING_TYPE].isin(["wielorodzinny", "jednorodzinny"])
     bdot_frame["latent_area"] = (
         bdot_frame["pow_uzytkowa_m2"]
         * bdot_frame["wspolczynnik_powierzchni_uzytkowej_do_powierzchni_zabudowy"]
@@ -237,10 +233,10 @@ def prepare_sampling_frame(sampling_frame: pd.DataFrame) -> pd.DataFrame:
         _logger.warning("prepare_sampling_frame: input sampling_frame is empty.")
         return sampling_frame.copy()
 
-    _require_columns(
+    require_columns(
         sampling_frame,
         [
-            "Rodzaj_budynku",
+            COLUMN_BUILDING_TYPE,
             "losowania",
             "nazwa_funkcji_ogolnej",
             "pow_uzytkowa_m2",
@@ -251,15 +247,17 @@ def prepare_sampling_frame(sampling_frame: pd.DataFrame) -> pd.DataFrame:
     )
 
     frame = sampling_frame.copy()
-    to_other_mask = frame["Rodzaj_budynku"].isin(["jednorodzinny", "wielorodzinny"]) & (frame["losowania"] == "B")
-    frame.loc[to_other_mask, "Rodzaj_budynku"] = "inny"
+    to_other_mask = frame[COLUMN_BUILDING_TYPE].isin(["jednorodzinny", "wielorodzinny"]) & (frame["losowania"] == "B")
+    frame.loc[to_other_mask, COLUMN_BUILDING_TYPE] = "inny"
 
     allowed_general = {
         "Budynki mieszkalne jednorodzinne",
         "Budynki o trzech i więcej mieszkaniach",
         "Budynki o dwóch mieszkaniach i wielomieszkaniowe",
     }
-    frame = frame[(frame["Rodzaj_budynku"] == "inny") & (frame["nazwa_funkcji_ogolnej"].isin(allowed_general))].copy()
+    frame = frame[
+        (frame[COLUMN_BUILDING_TYPE] == "inny") & (frame["nazwa_funkcji_ogolnej"].isin(allowed_general))
+    ].copy()
 
     if frame.empty:
         _logger.warning(
@@ -283,15 +281,15 @@ def aggregate_flag(dataframe: pd.DataFrame, flag_column: str) -> pd.DataFrame:
         _logger.warning("aggregate_flag: dataframe is empty – returning empty summary.")
         return pd.DataFrame(columns=["type", "count", "area"])
 
-    _require_columns(
+    require_columns(
         dataframe,
-        ["Rodzaj_budynku", flag_column, "latent_area"],
+        [COLUMN_BUILDING_TYPE, flag_column, "latent_area"],
         context=f"aggregate_flag({flag_column})",
     )
 
     aggregated = (
-        dataframe.groupby(["Rodzaj_budynku", flag_column], dropna=False)
-        .agg(count=("Rodzaj_budynku", "size"), area=("latent_area", "sum"))
+        dataframe.groupby([COLUMN_BUILDING_TYPE, flag_column], dropna=False)
+        .agg(count=(COLUMN_BUILDING_TYPE, "size"), area=("latent_area", "sum"))
         .reset_index()
     )
     flag_label = boolean_to_label(
@@ -299,7 +297,7 @@ def aggregate_flag(dataframe: pd.DataFrame, flag_column: str) -> pd.DataFrame:
         f"{flag_column.split('_')[0]}_connect",
         f"{flag_column.split('_')[0]}_disconnect",
     )
-    aggregated["type"] = aggregated["Rodzaj_budynku"].astype(str) + "_" + flag_label.astype("string")
+    aggregated["type"] = aggregated[COLUMN_BUILDING_TYPE].astype(str) + "_" + flag_label.astype("string")
     return aggregated[["type", "count", "area"]]
 
 
@@ -317,20 +315,20 @@ def build_residential_area(
         _logger.warning("build_residential_area: both bdot_prepared and sampling_prepared are empty.")
 
     if not bdot_prepared.empty:
-        _require_columns(
+        require_columns(
             bdot_prepared,
-            ["Rodzaj_budynku", "latent_area"],
+            [COLUMN_BUILDING_TYPE, "latent_area"],
             context="build_residential_area – bdot_prepared",
         )
     if not sampling_prepared.empty:
-        _require_columns(
+        require_columns(
             sampling_prepared,
             ["latent_area"],
             context="build_residential_area – sampling_prepared",
         )
 
     residential_mask_bdot = (
-        bdot_prepared["Rodzaj_budynku"].isin(["wielorodzinny", "jednorodzinny"])
+        bdot_prepared[COLUMN_BUILDING_TYPE].isin(["wielorodzinny", "jednorodzinny"])
         if not bdot_prepared.empty
         else pd.Series([], dtype=bool)
     )
@@ -351,36 +349,32 @@ def build_residential_area(
 
 
 def run_find_global_values(
-    base_directory: Path,
     engine: Engine,
-    cfg_path: str | Path = "config_postprocessing.yaml",
-) -> None:
+    config: PostprocessingConfig,
+) -> pd.DataFrame:
     """
-    Compute global residential-area values using BDOT and sampling frames,
-    then save the results to a CSV file.
-    """
-    config = load_config(cfg_path)
-    params: dict[str, Any] = dict(config.get("params", {}))
-    gus_factor = float(params.get("gus_factor", 1.0))
+    Compute global residential-area values using BDOT and sampling frames.
 
-    bdot_frame, sampling_frame = read_global_inputs(base_directory, engine)
+    Args:
+        config : PostprocessingConfig instance.
+
+    Returns:
+        DataFrame with global values.
+    """
+    params = config.params
+    gus_factor = float(params.gus_factor)
+
+    bdot_frame, sampling_frame = read_global_inputs(engine)
 
     bdot_prepared = prepare_bdot_frame(bdot_frame, gus_factor=gus_factor)
     sampling_prepared = prepare_sampling_frame(sampling_frame)
 
-    key_name = str(
-        load_config(cfg_path)
-        .get("output", {})
-        .get(
-            "residential_key",
-            "powierzchnia_mieszkalna",
-        )
-    )
     output = build_residential_area(
         bdot_prepared,
         sampling_prepared,
-        key_name=key_name,
+        key_name="powierzchnia_mieszkalna",
     )
 
-    save_data_to_database(engine, output, "find_global_values")
-    _logger.info("Saved find_global_values to database.")
+    _logger.info("Computed find_global_values - returning DataFrame.")
+    return output
+    return output

@@ -8,12 +8,8 @@ import numpy as np
 import pandas as pd
 from sqlalchemy.engine import Engine
 
-from datafusion.postprocessing.helpers.helpers_global import (
-    _require_columns,
-    load_config,
-    load_data_from_database,
-    save_data_to_database,
-)
+from datafusion.configs.postprocessing_config import ColumnsConfig, PostprocessingConfig
+from datafusion.constants import TABLE_BUILDING_INVENTORY, TABLE_OPERAT_LOSOWANIA, TABLE_SAMPLED_BUILDINGS
 from datafusion.postprocessing.helpers.helpers_sampling_miasta import (
     add_latent_area,
     add_strata_label,
@@ -23,6 +19,8 @@ from datafusion.postprocessing.helpers.helpers_sampling_miasta import (
     pps_multiway,
     strata_multiway_cubeish,
 )
+from datafusion.utils.crud import load_dataframe_from_db, save_dataframe_to_db
+from datafusion.utils.validation import require_columns
 
 _logger = logging.getLogger(__name__)
 
@@ -31,12 +29,12 @@ _logger = logging.getLogger(__name__)
 # ---------------------------
 
 
-def read_inputs_sampling(base_directory: Path, engine: Engine) -> tuple[pd.DataFrame]:
+def read_inputs_sampling(engine: Engine) -> tuple[pd.DataFrame]:
     """
     Returns: sampling_frame, sampling_input_path, inventory_output_path, sample_output_path.
     """
 
-    sampling_frame = load_data_from_database(engine, "operat_losowania")
+    sampling_frame = load_dataframe_from_db(engine, TABLE_OPERAT_LOSOWANIA)
 
     if sampling_frame.empty:
         raise ValueError("read_inputs_sampling: input operat_losowania.xlsx is empty")
@@ -49,63 +47,66 @@ def read_inputs_sampling(base_directory: Path, engine: Engine) -> tuple[pd.DataF
 # ---------------------------
 
 
-def make_inventory_df(sample_frame: pd.DataFrame, config: dict, columns: dict[str, str]) -> pd.DataFrame:
+def make_inventory_df(sample_frame: pd.DataFrame, config: PostprocessingConfig, columns: ColumnsConfig) -> pd.DataFrame:
     """One row per merged_id, choose max pow_uzytkowa_m2 within id."""
     if sample_frame.empty:
         _logger.warning("make_inventory_df: sample_frame is empty.")
         keep_columns = [
-            columns.get("merged_id"),
-            columns.get("street"),
-            columns.get("house_no"),
-            columns.get("geom_wkt"),
-            columns.get("funk_ogolna"),
+            columns.merged_id,
+            columns.street,
+            columns.house_no,
+            columns.geom_wkt,
+            columns.funk_ogolna,
         ]
         keep_columns = [c for c in keep_columns if c]
         return pd.DataFrame(columns=keep_columns)
 
     keep_columns = [
-        columns["merged_id"],
-        columns["street"],
-        columns["house_no"],
-        columns["geom_wkt"],
-        columns["funk_ogolna"],
+        columns.merged_id,
+        columns.street,
+        columns.house_no,
+        columns.geom_wkt,
+        columns.funk_ogolna,
     ]
 
-    _require_columns(
+    require_columns(
         sample_frame,
-        [columns["merged_id"]],
+        [columns.merged_id],
         context="make_inventory_df(merged_id)",
     )
 
-    dataframe = sample_frame.copy().dropna(subset=[columns["merged_id"]])
+    dataframe = sample_frame.copy().dropna(subset=[columns.merged_id])
 
-    area_column = config["columns"].get("pow_uzytkowa")
+    area_column = columns.pow_uzytkowa
     if area_column and area_column in dataframe.columns:
-        dataframe = dataframe.sort_values([columns["merged_id"], area_column], ascending=[True, False])
+        dataframe = dataframe.sort_values([columns.merged_id, area_column], ascending=[True, False])
     else:
-        dataframe = dataframe.sort_values([columns["merged_id"]])
+        dataframe = dataframe.sort_values([columns.merged_id])
 
-    dataframe = dataframe.drop_duplicates(subset=[columns["merged_id"]], keep="first")
+    dataframe = dataframe.drop_duplicates(subset=[columns.merged_id], keep="first")
     dataframe = dataframe.loc[:, [c for c in keep_columns if c in dataframe.columns]].copy()
 
-    for new_column in config.get("output", {}).get("add_empty_inventory_cols", []):
+    for new_column in config.output.add_empty_inventory_cols:
         if new_column not in dataframe.columns:
             dataframe[new_column] = pd.NA
     return dataframe
 
 
-def assign_surveyors_by_street(inventory_frame: pd.DataFrame, config: dict, columns: dict) -> pd.DataFrame:
+def assign_surveyors_by_street(
+    inventory_frame: pd.DataFrame, config: PostprocessingConfig, columns: ColumnsConfig
+) -> pd.DataFrame:
     """Round-robin within each street."""
     if inventory_frame.empty:
         _logger.warning("assign_surveyors_by_street: inventory_frame is empty.")
         return inventory_frame.copy()
 
-    street_column = columns["street"]
-    _require_columns(inventory_frame, [street_column], context="assign_surveyors_by_street")
+    street_column = columns.street
+    require_columns(inventory_frame, [street_column], context="assign_surveyors_by_street")
 
-    num_surveyors = int(config.get("inventory_assignment", {}).get("num_surveyors", 6))
-    label_prefix = str(config.get("inventory_assignment", {}).get("label_prefix", "Osoba_"))
-    start_label = int(config.get("inventory_assignment", {}).get("start_label", 1))
+    inventory_assignment = config.inventory_assignment
+    num_surveyors = int(inventory_assignment.num_surveyors)
+    label_prefix = str(inventory_assignment.label_prefix)
+    start_label = int(inventory_assignment.start_label)
     labels = [f"{label_prefix}{i}" for i in range(start_label, start_label + num_surveyors)]
     output = inventory_frame.copy()
     output["__row_index_within_street"] = output.groupby(street_column).cumcount()
@@ -123,7 +124,7 @@ def summarize_sample_by_kind(
     if sample_frame.empty:
         return pd.DataFrame(columns=[kind_col, "n", "w_sum", "w_share"])
 
-    _require_columns(
+    require_columns(
         sample_frame,
         [kind_col, weight_col],
         context="summarize_sample_by_kind",
@@ -157,13 +158,13 @@ def balance_quality(
         )
 
     if not pop_df.empty:
-        _require_columns(
+        require_columns(
             pop_df,
             [weight_col] + list(marginal_strata) + list(aux_vars),
             context="balance_quality(pop_df)",
         )
     if not sample_df.empty:
-        _require_columns(
+        require_columns(
             sample_df,
             [weight_col] + list(marginal_strata) + list(aux_vars),
             context="balance_quality(sample_df)",
@@ -210,21 +211,16 @@ def balance_quality(
 
 
 def run_sampling_miasta(
-    base_city_directory: Path,
+    base_directory: Path,
     engine: Engine,
-    cfg_path: str | Path = "config_postprocessing.yaml",
+    config: PostprocessingConfig,
 ) -> None:
     _logger.info("Starting sampling_miasta part.")
     try:
-        config = load_config(cfg_path)
+        columns = config.columns
+        sampling_config = config.sampling
 
-        if "columns" not in config or "sampling" not in config:
-            raise KeyError(f"Config '{cfg_path}' must contain 'columns' and 'sampling' sections.")
-
-        columns = config["columns"]
-        sampling_config = config["sampling"]
-
-        sampling_frame = read_inputs_sampling(base_city_directory, engine)
+        sampling_frame = read_inputs_sampling(engine)
         _logger.info("Number of lines in the input file: %d", len(sampling_frame))
 
         sampling_frame = apply_filters(sampling_frame, config, columns)
@@ -235,19 +231,19 @@ def run_sampling_miasta(
 
         sampling_frame = fill_power_columns(sampling_frame, columns)
 
-        strata_column = sampling_config["strata_col"]
-        multiway_columns = sampling_config["multiway_cols"]
+        strata_column = sampling_config.strata_col
+        multiway_columns = sampling_config.multiway_cols
 
-        _require_columns(
+        require_columns(
             sampling_frame,
-            [strata_column, columns["rodzaj_budynku"]],
+            [strata_column, columns.rodzaj_budynku],
             context="run_sampling_miasta – base columns",
         )
 
         levels_alpha = sorted(sampling_frame[strata_column].dropna().astype(str).unique().tolist())
         _logger.info("Available building divisions (by filters): %s", levels_alpha)
 
-        building_type_column = columns["rodzaj_budynku"]
+        building_type_column = columns.rodzaj_budynku
 
         by_building_kind = (
             sampling_frame[building_type_column]
@@ -269,7 +265,7 @@ def run_sampling_miasta(
         sampling_frame = add_strata_label(sampling_frame, columns)
         sampling_frame = add_latent_area(sampling_frame, columns)
 
-        _require_columns(
+        require_columns(
             sampling_frame,
             ["Rodzaj_budynku", "latent_area"],
             context="run_sampling_miasta – latent summary",
@@ -286,22 +282,18 @@ def run_sampling_miasta(
         )
         _logger.info("Latent_area per stratum:\n%s", latent_summary.to_string(index=False))
 
-        _logger.info("CFG path: %s", Path(cfg_path).resolve())
         _logger.info(
             "CFG sampling.size_by_stratum (raw): %s",
-            config["sampling"].get("size_by_stratum"),
+            sampling_config.size_by_stratum,
         )
-        _logger.info("CFG sampling.size_vector (raw): %s", config["sampling"].get("size_vector"))
+        _logger.info("CFG sampling.size_vector (raw): %s", sampling_config.size_vector)
 
-        size_map = normalize_size_map(sampling_frame, strata_column, config["sampling"]["size_by_stratum"])
+        size_map = normalize_size_map(sampling_frame, strata_column, sampling_config.size_by_stratum)
         _logger.info("size_by_stratum used (normalized): %s", size_map)
 
         levels = sorted(sampling_frame[strata_column].dropna().astype(str).str.strip().str.lower().unique().tolist())
         level_fraction_pairs = {level: size_map.get(level, None) for level in levels}
         _logger.info("Levels → fractions: %s", level_fraction_pairs)
-
-        size_map = normalize_size_map(sampling_frame, strata_column, sampling_config["size_by_stratum"])
-        _logger.info("size_by_stratum used: %s", size_map)
 
         frame_for_sampling = pps_multiway(
             data=sampling_frame,
@@ -309,7 +301,7 @@ def run_sampling_miasta(
             multiway_cols=multiway_columns,
             size_variable="latent_area",
             size_by_stratum=size_map,
-            size_vector=None,
+            size_vector=sampling_config.size_vector,
         )
 
         sampled_frame = strata_multiway_cubeish(
@@ -317,12 +309,12 @@ def run_sampling_miasta(
             pik_col="prob",
             strata_col=strata_column,
             marginal_strata=multiway_columns,
-            aux_vars=sampling_config.get("aux_vars", []),
-            seed=int(sampling_config.get("cube_seed", 5693)),
-            iters=int(sampling_config.get("balance_iters", 2000)),
+            aux_vars=sampling_config.aux_vars,
+            seed=int(sampling_config.cube_seed),
+            iters=int(sampling_config.balance_iters),
         )
 
-        sample_flag_column = columns["sample_flag"]
+        sample_flag_column = columns.sample_flag
         if sample_flag_column not in sampled_frame.columns:
             raise KeyError(f"Missing column '{sample_flag_column}' in sampling result.")
         sampled_frame = sampled_frame.loc[sampled_frame[sample_flag_column] > (1 - 1e-6)].copy()
@@ -330,7 +322,7 @@ def run_sampling_miasta(
 
         by_building_kind_sample = summarize_sample_by_kind(
             sampled_frame,
-            kind_col=sampling_config.get("strata_col", "Rodzaj_budynku"),
+            kind_col=sampling_config.strata_col or "Rodzaj_budynku",
             weight_col="latent_area",
         )
         _logger.info(
@@ -342,7 +334,7 @@ def run_sampling_miasta(
             pop_df=sampling_frame,
             sample_df=sampled_frame,
             marginal_strata=multiway_columns,
-            aux_vars=sampling_config.get("aux_vars", []),
+            aux_vars=sampling_config.aux_vars,
             weight_col="latent_area",
         )
         if not df_marg_ratio.empty:
@@ -356,14 +348,19 @@ def run_sampling_miasta(
 
         inventory_frame = make_inventory_df(sampled_frame.copy(), config, columns)
         inventory_frame = assign_surveyors_by_street(inventory_frame, config, columns)
+        save_dataframe_to_db(engine, inventory_frame, TABLE_BUILDING_INVENTORY)
+        save_dataframe_to_db(engine, sampled_frame, TABLE_SAMPLED_BUILDINGS)
+        inventory_frame.to_excel(base_directory / "inwentaryzacja.xls", index=False, engine="openpyxl")
+        sampled_frame.to_excel(base_directory / "wylosowane.xls", index=False, engine="openpyxl")
 
-        save_data_to_database(engine, inventory_frame, "inwentaryzacja")
-        save_data_to_database(engine, sampled_frame, "wylosowane")
-
-        _logger.info("Saved inwentaryzacja to database")
-        _logger.info("Saved wylosowane to database")
+        _logger.info("Saved inwentaryzacja")
+        _logger.info("Saved wylosowane")
         _logger.info("Ended part of sampling_miasta.")
 
+    except (ValueError, RuntimeError) as e:
+        _logger.error(f"Expected error in sampling pipeline: {e}")
+        raise
     except Exception:
-        _logger.exception("Pipeline failed")
+        _logger.exception("Unexpected pipeline failure")
         traceback.print_exc()
+        raise

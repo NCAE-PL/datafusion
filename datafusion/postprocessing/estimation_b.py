@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import logging
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from sqlalchemy.engine import Engine
 
+from datafusion.configs.postprocessing_config import PostprocessingConfig
 from datafusion.postprocessing.helpers.helpers_estimations import (
     pps_systematic,
     raking_calibration,
@@ -14,11 +14,8 @@ from datafusion.postprocessing.helpers.helpers_estimations import (
     survey_ratio_point,
     survey_weighted_sum_table,
 )
-from datafusion.postprocessing.helpers.helpers_global import (
-    _require_columns,
-    load_config,
-    save_data_to_database,
-)
+from datafusion.utils.crud import save_dataframe_to_db
+from datafusion.utils.validation import require_columns
 
 # ---------------------------
 # Estimation_B
@@ -26,39 +23,39 @@ from datafusion.postprocessing.helpers.helpers_global import (
 
 
 class EstimationB:
-    def __init__(self, base_city_dir: Path, engine: Engine, config_yaml: dict):
-        self.base = Path(base_city_dir).expanduser().resolve()
+    def __init__(self, engine: Engine, config: PostprocessingConfig, global_values: pd.DataFrame):
         self.engine = engine
-        self.config = config_yaml
+        self.config = config
+        self.global_values = global_values
 
-        columns_config = config_yaml.get("columns") or {}
-        self.usable_area_column = columns_config.get("pow_uzytkowa", "pow_uzytkowa_m2")
-        self.footprint_area_column = columns_config.get("pow_obrysu", "pow_obrysu_m2")
-        self.weight_column = columns_config.get("weight", "weight")
-        self.building_type_column = columns_config.get("rodzaj_budynku", "Rodzaj_budynku")
-        self.central_heating_column = columns_config.get("centralne", "centralne")
-        self.hot_water_column = columns_config.get("cwu", "cwu")
-        self.h3_sampling_column = columns_config.get("h3", "h3_7")
-        self.h3_estimation_column = columns_config.get("h3_estimation", self.h3_sampling_column)
+        columns_config = config.columns
+        self.usable_area_column = columns_config.pow_uzytkowa
+        self.footprint_area_column = columns_config.pow_obrysu
+        self.weight_column = columns_config.weight
+        self.building_type_column = columns_config.rodzaj_budynku
+        self.central_heating_column = columns_config.centralne
+        self.hot_water_column = columns_config.cwu
+        self.h3_sampling_column = columns_config.h3
+        self.h3_estimation_column = columns_config.h3_estimation or self.h3_sampling_column
 
-        params_config = config_yaml.get("params") or {}
-        self.gus_factor = float(params_config.get("gus_factor", 1.0))
-        self.krakow_factor = float(params_config.get("krakow_factor", 1.0))
-        self.hex_size = float(params_config.get("hex_size", 0.65))
-        self.heat_strat_column = params_config.get("heat_strat", "h3_connectivity")
-        self.pv_power = float(params_config.get("pv_power", 0.21))
-        self.non_residential_pv_factor = float(params_config.get("niemieszkalne_pv", 0.0))
+        params_config = config.params
+        self.gus_factor = params_config.gus_factor
+        self.krakow_factor = params_config.krakow_factor
+        self.hex_size = float(params_config.hex_size)
+        self.heat_strat_column = params_config.heat_strat
+        self.pv_power = float(params_config.pv_power)
+        self.non_residential_pv_factor = params_config.niemieszkalne_pv
 
-        self.seed_h3 = int(params_config.get("seed_h3", 598))
-        self.seed_operat = int(params_config.get("seed_operat", 789))
-        self.seed_termo = int(params_config.get("seed_termo", 542))
+        self.seed_h3 = int(params_config.seed_h3)
+        self.seed_operat = int(params_config.seed_open or params_config.seed_operat or 789)
+        self.seed_termo = int(params_config.seed_term or params_config.seed_termo or 542)
 
-        self.raking_bounds_operat = params_config.get("raking_bounds_operat_B", None)
-        self.raking_bounds_termo = params_config.get("raking_bounds_termo_B", None)
+        self.raking_bounds_operat = params_config.raking_bounds_operat_b
+        self.raking_bounds_termo = params_config.raking_bounds_termo_b
 
-        self.calibrate_area = bool(params_config.get("calib_area", True))
-        self.calibrate_heat = bool(params_config.get("calib_heat", True))
-        self.calibrate_gas = bool(params_config.get("calib_gas", True))
+        self.calibrate_area = bool(params_config.calib_area)
+        self.calibrate_heat = bool(params_config.calib_heat)
+        self.calibrate_gas = bool(params_config.calib_gas)
 
         self.building_types = ("inny", "biuro", "handlowy")
 
@@ -73,12 +70,9 @@ class EstimationB:
 
         self.operat_raw = data["operat"].copy()
         self.termo_raw = data["estimation"].copy()
-        self.global_values = data["global"].copy()
 
         if self.operat_raw.empty:
             raise ValueError("EstimationB.load_inputs: operat dataframe is empty.")
-        if self.global_values.empty:
-            raise ValueError("EstimationB.load_inputs: global_values dataframe is empty.")
         if self.termo_raw.empty:
             raise ValueError("EstimationB.load_inputs: estimation/termo dataframe is empty.")
 
@@ -95,13 +89,13 @@ class EstimationB:
         operat_dataframe = self.operat_raw.copy()
         termo_dataframe = self.termo_raw.copy()
 
-        _require_columns(
+        require_columns(
             operat_dataframe,
             [self.usable_area_column, self.building_type_column],
             context="EstimationB.compute_latent_area – operat",
         )
         if not termo_dataframe.empty:
-            _require_columns(
+            require_columns(
                 termo_dataframe,
                 [self.usable_area_column, self.building_type_column],
                 context="EstimationB.compute_latent_area – termo",
@@ -146,12 +140,12 @@ class EstimationB:
 
     def build_global_calibration_vectors(self) -> None:
         """
-        Bulid calibration targets and wide-format design variables for area, heat and
+        Build calibration targets and wide-format design variables for area, heat and
         gas based on global values and operat/termo data.
         """
         global_values_dataframe = self.global_values.copy()
 
-        _require_columns(
+        require_columns(
             global_values_dataframe,
             ["global_par", "global_value"],
             context="EstimationB.build_global_calibration_vectors – global_values",
@@ -353,7 +347,7 @@ class EstimationB:
         """
         operat_dataframe = self.operat.copy()
 
-        _require_columns(
+        require_columns(
             operat_dataframe,
             [self.central_heating_column, "latent_area"],
             context="EstimationB.calibrate_operat_and_build_super_global – operat",
@@ -437,7 +431,7 @@ class EstimationB:
         if termo_dataframe.empty:
             raise ValueError("EstimationB.final_estimation: termo dataframe is empty.")
 
-        _require_columns(
+        require_columns(
             termo_dataframe,
             [
                 "Klasa_termo",
@@ -761,30 +755,33 @@ class EstimationB:
 
 
 def run_estimation_b(
-    base_city_dir: Path,
     engine: Engine,
-    cfg_path: str | Path = "config_postprocessing.yaml",
+    config: PostprocessingConfig,
+    global_values: pd.DataFrame,
 ) -> None:
     """
     Run full Estimation B workflow: load inputs, calibrate, aggregate results,
     and save outputs to database.
 
+    Args:
+        config : PostprocessingConfig instance.
+        global_values : DataFrame with global values.
+
     Returns:
         Final domain-level B estimation results.
     """
-    config = load_config(cfg_path)
+    if global_values.empty:
+        raise ValueError("EstimationB.load_inputs: global_values dataframe is empty.")
 
-    base = Path(base_city_dir).expanduser().resolve()
-
-    estimation = EstimationB(base, engine, config)
+    estimation = EstimationB(engine, config, global_values)
     estimation.load_inputs()
     estimation.compute_latent_area()
     estimation.build_global_calibration_vectors()
     estimation.calibrate_operat_and_build_super_global()
     result, avg_params = estimation.final_estimation()
 
-    save_data_to_database(estimation.engine, result, "protostrefy_b")
-    save_data_to_database(estimation.engine, avg_params, "avg_paramsb")
+    save_dataframe_to_db(estimation.engine, result, "protostrefy_b")
+    save_dataframe_to_db(estimation.engine, avg_params, "avg_params_b")
 
     logging.info("B: Saved results to database.")
     logging.info("End of Estimation B.")

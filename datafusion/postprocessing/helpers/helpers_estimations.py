@@ -7,10 +7,9 @@ import numpy as np
 import pandas as pd
 from sqlalchemy.engine import Engine
 
-from datafusion.postprocessing.helpers.helpers_global import (
-    _require_columns,
-    load_data_from_database,
-)
+from datafusion.constants import TABLE_OPERAT_LOSOWANIA
+from datafusion.utils.crud import load_dataframe_from_db
+from datafusion.utils.validation import require_columns
 
 logger = logging.getLogger(__name__)
 
@@ -21,13 +20,11 @@ logger = logging.getLogger(__name__)
 
 def read_estimations_inputs(
     engine: Engine,
-) -> tuple[dict[str, pd.DataFrame], dict[str, Path]]:
+) -> dict[str, pd.DataFrame]:
     """Reads inputs for estimations parts."""
 
-    operat_dataframe = load_data_from_database(engine, "operat_losowania")
-    global_values_dataframe = load_data_from_database(engine, "find_global_values")
-
-    estimation_dataframe = load_data_from_database(engine, "data_to_estimation")
+    operat_dataframe = load_dataframe_from_db(engine, TABLE_OPERAT_LOSOWANIA)
+    estimation_dataframe = load_dataframe_from_db(engine, "data_to_estimation")
 
     if estimation_dataframe.empty:
         logging.info("Optional estimation file not found: %s — creating empty DataFrame.")
@@ -42,7 +39,6 @@ def read_estimations_inputs(
     data = {
         "operat": operat_dataframe,
         "estimation": estimation_dataframe,
-        "global": global_values_dataframe,
     }
     return data
 
@@ -71,12 +67,18 @@ def _normalize_bool_cols(df: pd.DataFrame, cols: Iterable[str]) -> None:
         s = df[col]
         mask_str = s.map(lambda x: isinstance(x, str))
         s2 = s.copy()
-        s2.loc[mask_str] = s2.loc[mask_str].str.strip().str.upper()
+        # Only apply string operations if there are actual string values
+        if mask_str.any():
+            try:
+                s2.loc[mask_str] = s2.loc[mask_str].str.strip().str.upper()
+            except AttributeError:
+                # Fallback: convert to string first, then process
+                s2.loc[mask_str] = s2.loc[mask_str].astype(str).str.strip().str.upper()
         df[col] = s2.map(lambda x: mapping.get(x, pd.NA)).astype("boolean")
 
 
 def _ensure_directory(path: Path) -> None:
-    """Ensures that praent directory of the given path exists."""
+    """Ensures that parent directory of the given path exists."""
     path.parent.mkdir(parents=True, exist_ok=True)
 
 
@@ -142,7 +144,7 @@ def survey_weighted_sum_table(
         logging.warning("survey_weighted_sum_table: empty dataframe – returning empty result.")
         return pd.DataFrame(columns=group_by + ["Freq"])
 
-    _require_columns(
+    require_columns(
         dataframe,
         list(group_by) + [value_column, weight_column],
         context="survey_weighted_sum_table",
@@ -208,7 +210,7 @@ def survey_ratio_point(
         weighted ratio (0.0 if denominator is zero).
     """
 
-    _require_columns(
+    require_columns(
         dataframe,
         [numerator_value_column, denominator_value_column, weight_column],
         context="survey_ratio_point",
@@ -243,7 +245,7 @@ def survey_ratio_jackknife(
         dataframe : input data.
         numerator_mask : Rows included in the numerator.
         denominator_mask : Rows included in the denominator.
-        numerator_value_column : Vaule column for the numerator.
+        numerator_value_column : Value column for the numerator.
         denominator_value_column : Value column for the denominator.
         weight_column : column containing base weights.
         cluster_column : PSU identifier for delete-1 clusters; if None, delete-1 units.
@@ -252,7 +254,7 @@ def survey_ratio_jackknife(
     Returns:
         point estimate of the ratio and its jackknife standard error.
     """
-    _require_columns(
+    require_columns(
         dataframe,
         [numerator_value_column, denominator_value_column, weight_column],
         context="survey_ratio_jackknife",
@@ -340,7 +342,7 @@ def raking_calibration(
     """
     feature_columns = list(feature_columns)
 
-    _require_columns(
+    require_columns(
         dataframe,
         [base_weight_column] + feature_columns,
         context="raking_calibration",
@@ -385,7 +387,7 @@ def raking_calibration(
 
 def pps_systematic(sample_sizes: np.ndarray, n: int, rng: np.random.Generator) -> np.ndarray:
     """
-    Systematic Propability Proportional Size.
+    Systematic Probability Proportional Size.
     """
     measures = np.maximum(sample_sizes.astype(float), 0.0)
     total = measures.sum()

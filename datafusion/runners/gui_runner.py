@@ -40,7 +40,7 @@ class PipelineWorker(QThread):
             self.log_signal.emit("Processing started...")
 
             # Run the all_runner with the provided config and TERC code
-            config_path = Path("config.yml")
+            config_path = Path("configs/config.yml")
             run_all(config_path, self.terc_code)
 
             # Update GUI to show completion

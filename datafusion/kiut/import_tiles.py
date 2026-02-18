@@ -13,7 +13,7 @@ from datafusion.database.session import SessionContext
 from datafusion.kiut.array_slicer import ArraySlicer
 from datafusion.kiut.geomap_array import GeomapRGBAArray
 from datafusion.kiut.map_analyze.layer_checkers.interface import LayerChecker
-from datafusion.utils.crud import get_kiut_layername_to_id_dict
+from datafusion.utils.crud import get_kiut_layer_name_to_id_dict
 from datafusion.utils.image.color import is_background
 from datafusion.utils.image.serialize import image_to_bytes
 from datafusion.utils.typings import LayernameToId_DictT
@@ -99,7 +99,7 @@ def import_tiles(
     """
     with SessionContext(db_engine) as db:
         maps = db.execute(stm).mappings().all()
-        layername2id = get_kiut_layername_to_id_dict(db)
+        layername2id = get_kiut_layer_name_to_id_dict(db)
         error_count, maps_number = 0, len(maps)
         _logger.info("Fetched %d maps from table maps", maps_number)
         for map_data in maps:

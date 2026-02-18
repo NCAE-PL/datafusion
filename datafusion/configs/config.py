@@ -12,6 +12,7 @@ from datafusion.configs.ceeb_config import CEEBConfig
 from datafusion.configs.global_config import GlobalConfig
 from datafusion.configs.kiut_config import KIUTConfig
 from datafusion.configs.merge_config import MergeConfig
+from datafusion.configs.postprocessing_config import PostprocessingConfig
 from datafusion.configs.pvgis_config import PVGISConfig
 from datafusion.configs.report_config import ReportConfig
 
@@ -25,6 +26,40 @@ class ConfigError(Exception):
 _ALLOWED_EXTENSION = [".json", ".yml", ".yaml"]
 
 
+# Global variable to store the current config directory for include resolution
+_current_config_dir = None
+
+
+def include_constructor(loader, node):
+    """Custom YAML constructor for !include directive."""
+    global _current_config_dir
+    filename = loader.construct_scalar(node)
+
+    # Resolve the path relative to the current config directory
+    if _current_config_dir is None:
+        raise ConfigError("Config directory not set for include resolution")
+
+    include_path = _current_config_dir / filename
+
+    if not include_path.exists():
+        raise ConfigError(f"Included file not found: {include_path}")
+
+    # Save the current directory and set it to the included file's directory
+    old_dir = _current_config_dir
+    _current_config_dir = include_path.parent
+
+    try:
+        with open(include_path) as f:
+            return yaml.safe_load(f)
+    finally:
+        # Restore the previous directory
+        _current_config_dir = old_dir
+
+
+# Register the !include constructor
+yaml.SafeLoader.add_constructor("!include", include_constructor)
+
+
 class Config(BaseModel):
     global_config: GlobalConfig
     bdot: BDOTConfig
@@ -35,11 +70,12 @@ class Config(BaseModel):
     report: ReportConfig
     pvgis: PVGISConfig
     merge_config: MergeConfig
+    postprocessing: PostprocessingConfig
 
     @classmethod
     def from_file(cls, path: Path):
         config = None
-        if not path.exists or path.suffix not in _ALLOWED_EXTENSION:
+        if not path.exists() or path.suffix not in _ALLOWED_EXTENSION:
             raise ConfigError(f"File: {path} does not exist or it is not in expected extensions: {_ALLOWED_EXTENSION}")
         if path.suffix == ".json":
             config = cls.from_json(path)
@@ -49,7 +85,11 @@ class Config(BaseModel):
 
     @classmethod
     def from_yml(cls, yml_path: Path):
+        global _current_config_dir
         try:
+            # Set the current config directory for include resolution
+            _current_config_dir = yml_path.parent
+
             with open(yml_path) as f:
                 config = yaml.safe_load(f)
 
@@ -73,6 +113,8 @@ class Config(BaseModel):
                     config["report"]["terc"] = terc
                 if "merge_config" in config:
                     config["merge_config"]["terc"] = terc
+                if "postprocessing" in config:
+                    config["postprocessing"]["terc"] = terc
 
                 # Add global_config back to the config dict
                 config["global_config"] = global_config
@@ -80,10 +122,17 @@ class Config(BaseModel):
                 return Config(**config)
         except yaml.YAMLError as e:
             _logger.error("Error parsing YML file: %s %s", yml_path, e)
+        finally:
+            # Reset the current config directory
+            _current_config_dir = None
 
     @classmethod
     def from_json(cls, json_path: Path):
+        global _current_config_dir
         try:
+            # Set the current config directory for include resolution
+            _current_config_dir = json_path.parent
+
             with open(json_path) as f:
                 config = json.load(f)
 
@@ -107,6 +156,8 @@ class Config(BaseModel):
                     config["report"]["terc"] = terc
                 if "merge_config" in config:
                     config["merge_config"]["terc"] = terc
+                if "postprocessing" in config:
+                    config["postprocessing"]["terc"] = terc
 
                 # Add global_config back to the config dict
                 config["global_config"] = global_config
@@ -114,3 +165,6 @@ class Config(BaseModel):
                 return Config(**config)
         except json.JSONDecodeError as e:
             _logger.error("Error parsing JSON file: %s %s", json_path, e)
+        finally:
+            # Reset the current config directory
+            _current_config_dir = None

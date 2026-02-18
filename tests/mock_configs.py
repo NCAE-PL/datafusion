@@ -127,7 +127,7 @@ MERGE_CONFIG = {
     "string_param": 1,
     "string_method": "cosine",
     "heat_threshold": 0.5,
-    "heat_development": "h3",  # "h3", "none", "distance"
+    "heat_development": "h3",
     "expanded_logs": True,
     "trash_treshold": 0.25,
     "avg_flat": 68.3,
@@ -301,4 +301,9 @@ MERGE_CONFIG = {
             "Budynki mieszkalne jednorodzinne",
         ],
     },
+}
+
+
+POSTPROCESSING_CONFIG = {
+    "terc": "1863011",
 }

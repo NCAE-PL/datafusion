@@ -853,7 +853,7 @@ def mieszkania_modification(
     data: pd.DataFrame,
     duplication_id: str,
     living_indicator: str,
-    BorA: str,
+    declaration_type: str,
     var_div2: str,
     var_div1: str,
 ) -> pd.DataFrame:
@@ -866,8 +866,8 @@ def mieszkania_modification(
     duplication_id : str
         Column name that points that record came from same record before replication.
     living_indicator : str
-        Value of BorA which indicates living building.
-    BorA : str
+        Value of declaration_type which indicates living building.
+    declaration_type : str
         Column name that points to declaration type.
     var_div2 : str
         Column name which should be decreased.
@@ -887,7 +887,7 @@ def mieszkania_modification(
     df = data.copy()
 
     # Filter records to modify
-    state_to_modify = df[duplication_id].notna() & df[BorA].isin(living_indicator)
+    state_to_modify = df[duplication_id].notna() & df[declaration_type].isin(living_indicator)
 
     data_to_modify = df[state_to_modify].copy()
     data_to_keep = df[~state_to_modify].copy()
@@ -964,7 +964,7 @@ class AddressCleaner:
         Duplication identifier column name.
     living_indicator : Iterable[str]
         Living building indicators.
-    BorA : str
+    declaration_type : str
         Building type column name.
     var_div2 : str
         Second variable to divide column name.
@@ -991,7 +991,7 @@ class AddressCleaner:
         self.flags_list = flags_list
         self.duplication_id = duplication_id
         self.living_indicator = ceeb_params.ceeb_living
-        self.BorA = ceeb_params.ceeb_declare_col
+        self.declaration_type = ceeb_params.ceeb_declare_col
         self.var_div2 = ceeb_params.ceeb_nmb_col
         self.var_div1 = ceeb_params.ceeb_eksp_col
         self.log_file = log_file
@@ -1073,7 +1073,7 @@ class AddressCleaner:
             df,
             self.duplication_id,
             self.living_indicator,
-            self.BorA,
+            self.declaration_type,
             self.var_div2,
             self.var_div1,
         )

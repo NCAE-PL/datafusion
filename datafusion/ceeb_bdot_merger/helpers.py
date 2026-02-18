@@ -9,6 +9,8 @@ from collections.abc import Iterable
 
 import pandas as pd
 
+from datafusion.utils.validation import require_columns
+
 from .exceptions import ValidationError
 
 
@@ -39,12 +41,7 @@ def _validate_columns_exist(df: pd.DataFrame, columns: Iterable[str], context: s
 
     Raises ValidationError listing missing columns if any are absent.
     """
-    missing = [col for col in columns if col not in df.columns]
-    if missing:
-        context_str = f" in {context}" if context else ""
-        raise ValidationError(
-            f"Missing required columns{context_str}: {missing}. Available columns: {list(df.columns)}"
-        )
+    require_columns(df, list(columns), context, ValidationError)
 
 
 def _validate_coordinate_system(crs: str) -> None:

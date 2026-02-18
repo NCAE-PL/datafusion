@@ -13,6 +13,7 @@ from datafusion.configs.config import Config
 from datafusion.configs.global_config import GlobalConfig
 from datafusion.configs.kiut_config import KIUTConfig
 from datafusion.configs.merge_config import MergeConfig
+from datafusion.configs.postprocessing_config import PostprocessingConfig
 from datafusion.configs.pvgis_config import PVGISConfig
 from datafusion.configs.report_config import ReportConfig
 from datafusion.database.db_settings import DBSettings
@@ -24,6 +25,7 @@ from tests.mock_configs import (
     GLOBAL_CONFIG,
     KIUT_CONFIG,
     MERGE_CONFIG,
+    POSTPROCESSING_CONFIG,
     PVGIS_CONFIG,
     REPORT_CONFIG,
 )
@@ -57,6 +59,7 @@ def mock_config() -> Config:
         report=ReportConfig(**REPORT_CONFIG),
         pvgis=PVGISConfig(**PVGIS_CONFIG),
         merge_config=MergeConfig(**MERGE_CONFIG),
+        postprocessing=PostprocessingConfig(**POSTPROCESSING_CONFIG),
     )
 
 

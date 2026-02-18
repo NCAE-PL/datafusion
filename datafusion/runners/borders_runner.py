@@ -52,8 +52,7 @@ def import_borders(config: Path) -> None:
 @click.option(
     "-c",
     "--config",
-    default=Path("config.yml"),
-    required=True,
+    default=Path("configs/config.yml"),
     type=click.Path(exists=True, dir_okay=False),
 )
 def import_borders_cli(config: Path) -> None:

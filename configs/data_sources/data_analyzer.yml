@@ -1,0 +1,3 @@
+# Data Analyzer Configuration
+# 'TERC number is now defined globally at the top of this config file'
+output_path: results/analyzer

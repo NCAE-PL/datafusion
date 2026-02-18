@@ -87,7 +87,7 @@ dev = ["ruff>=0.15.0"]
 
 [tool.ruff]
 # Start with all rules enabled, then customize
-lint.ignore = []
+lint.ignore = ["B905"]
 lint.select = ["E", "F", "I", "B", "Q", "N", "W", "UP", "YTT"]
 # C = complexity, D = docstring, S = security
 line-length = 120

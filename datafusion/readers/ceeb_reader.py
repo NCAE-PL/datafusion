@@ -151,5 +151,12 @@ class CEEBReader(Reader):
             if col in data.columns:
                 data[col] = data[col].astype("boolean")
 
+        # Rename columns with variant names to expected names
+        column_renames = {
+            "Liczba eksploatowanych źródeł ciepła - suma": "Liczba eksploatowanych źródeł ciepła",
+            "Liczba zainstalowanych źródeł ciepła - suma": "Liczba zainstalowanych źródeł ciepła",
+        }
+        data = data.rename(columns=column_renames)
+
         _logger.info("File has been read")
         return data

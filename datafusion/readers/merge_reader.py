@@ -5,9 +5,7 @@ import pandas as pd
 from sqlalchemy import inspect
 from sqlalchemy.engine import Engine
 
-from datafusion.ceeb_bdot_merger.bdot_modification_functions import (
-    BdotModificationPipeline,
-)
+from datafusion.ceeb_bdot_merger.bdot_modification_functions import BdotModificationPipeline
 
 # Helper modules used to reproduce r_to_py/main.py logic
 from datafusion.ceeb_bdot_merger.ceeb_cooking_function import CeebPipeline
@@ -20,8 +18,16 @@ from datafusion.ceeb_bdot_merger.heat_source_analyzer import HeatSourceAnalyzer
 from datafusion.ceeb_bdot_merger.joining_functions import magic_join
 from datafusion.configs.merge_config import MergeConfig
 from datafusion.configs.report_config import ReportConfig
+from datafusion.constants import (
+    TABLE_CEEB_CLASSES,
+    TABLE_CEEB_DEVICES,
+    TABLE_HEAT_SOURCE_RESULT,
+    TABLE_NON_MERGED_BDOT,
+    TABLE_PROCESSED_BDOT,
+)
 from datafusion.database.db_settings import DBSettings
 from datafusion.reporting.reporting import Reporting
+from datafusion.utils.crud import save_dataframe_to_db
 
 _logger = logging.getLogger(__name__)
 
@@ -69,13 +75,7 @@ class MergeReader:
         _logger.info("Saving '%s' to database", table_name)
         df = df.copy()
         df["terc"] = self.config.terc
-        df.to_sql(
-            name=table_name,
-            con=self.engine,
-            if_exists="replace",
-            index=False,
-            index_label="id",
-        )
+        save_dataframe_to_db(self.engine, df, table_name)
 
     def _save_result_to_excel(self, df: pd.DataFrame, filename: str) -> None:
         if self.config.output_path is None:
@@ -88,8 +88,8 @@ class MergeReader:
         _logger.info("Running MergeReader...")
 
         # Load inputs from DB
-        ceeb_devices = self._load_ceeb_dataframe("ceeb_devices")
-        ceeb_classes = self._load_ceeb_dataframe("ceeb_classes")
+        ceeb_devices = self._load_ceeb_dataframe(TABLE_CEEB_DEVICES)
+        ceeb_classes = self._load_ceeb_dataframe(TABLE_CEEB_CLASSES)
         buildings_report = self._load_buildings_report()
 
         # Pull config shortcuts
@@ -130,7 +130,7 @@ class MergeReader:
             config=self.config,
         )
         pyszny_bdot = bdot_pipeline.run(clean_buildings_report)
-        self._save_result_to_database(pyszny_bdot, "pyszny_bdot")
+        self._save_result_to_database(pyszny_bdot, TABLE_PROCESSED_BDOT)
 
         """ Join CEEB data with BDOT """
         merged_ceeb_bdot = magic_join(
@@ -150,7 +150,8 @@ class MergeReader:
         heat_source_result = heat_analyzer.run(merged_ceeb_bdot["merged_data"])
 
         # Persist results
-        self._save_result_to_database(heat_source_result, "heat_source_result")
+        self._save_result_to_database(heat_source_result, TABLE_HEAT_SOURCE_RESULT)
+        self._save_result_to_database(merged_ceeb_bdot["unmerged_building_data"], TABLE_NON_MERGED_BDOT)
         # self._save_result_to_excel(pyszny_bdot, f"pyszny_bdot_{self.config.terc}.xlsx")
 
         _logger.info("MergeReader done.")

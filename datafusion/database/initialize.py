@@ -10,13 +10,13 @@ from datafusion.database.models.terc import Terc
 from datafusion.database.session import SessionContext
 from datafusion.kiut.layers import AllowedLayerNames
 from datafusion.teryt_codes.teryt_codes import import_terc_codes
-from datafusion.utils.crud import get_kiut_layername_to_id_dict
+from datafusion.utils.crud import get_kiut_layer_name_to_id_dict
 
 logger = logging.getLogger(__name__)
 
 
 def _add_kiut_layers(db: Session) -> None:
-    layers_in_db = get_kiut_layername_to_id_dict(db)
+    layers_in_db = get_kiut_layer_name_to_id_dict(db)
     for id_, layer in enumerate(AllowedLayerNames, 1):
         layername = layer.value
         if layername not in layers_in_db:
