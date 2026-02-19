@@ -24,13 +24,15 @@ cache:
 
 lint:
   stage: test
-  image: ghcr.io/astral-sh/ruff:alpine
+  image: python:3.12-alpine
   rules:
     - changes:
         - datafusion/**/*
         - pyproject.toml
       when: on_success
     - when: never
+  before_script:
+    - pip install ruff
   script:
     - ruff check --output-format=gitlab --output-file=code-quality-report.json .
     - ruff format --check .
