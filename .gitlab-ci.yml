@@ -4,7 +4,6 @@ workflow:
       when: never
     - when: always
 
-
 stages:
   - image_build
   - test
@@ -17,6 +16,27 @@ variables:
   POSTGRES_HOST: db
   POSTGRES_DB_AIRFLOW: airflow
   CI: true
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+
+cache:
+  paths:
+    - .cache/pip
+
+lint:
+  stage: test
+  image: ghcr.io/astral-sh/ruff:alpine
+  rules:
+    - changes:
+        - datafusion/**/*
+        - pyproject.toml
+      when: on_success
+    - when: never
+  script:
+    - ruff check --output-format=gitlab --output-file=code-quality-report.json .
+    - ruff format --check .
+  artifacts:
+    reports:
+      codequality: code-quality-report.json
 
 run_tests:
   stage: test
@@ -26,7 +46,16 @@ run_tests:
   image:
     name: docker.nexus.services.idea.edu.pl/datafusion/airflow:latest
     entrypoint: [""]
-
+  rules:
+    - changes:
+        - datafusion/**/*
+        - tests/**/*
+        - pyproject.toml
+        - .gitlab-ci.yml
+        - tests/conftest.py
+        - datafusion/alembic/**/*
+      when: on_success
+    - when: never
   before_script:
     - pip install --upgrade pip setuptools wheel
     - pip install .[dev]
@@ -40,13 +69,11 @@ run_tests:
     reports:
       junit: report.xml
 
-
-
 airflow_image_build:
   stage: image_build
   image:
     name: docker.nexus.services.idea.edu.pl/kaniko-project/executor:debug
-    entrypoint: [ "" ]
+    entrypoint: [""]
   script:
     - >
       /kaniko/executor --context $CI_PROJECT_DIR \
@@ -65,7 +92,7 @@ database_image_build:
   stage: image_build
   image:
     name: docker.nexus.services.idea.edu.pl/kaniko-project/executor:debug
-    entrypoint: [ "" ]
+    entrypoint: [""]
   script:
     - >
       /kaniko/executor --context $CI_PROJECT_DIR \
