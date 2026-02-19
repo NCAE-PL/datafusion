@@ -11,3 +11,4 @@ class BordersConfig(BaseModel):
     timeout: int
     tmp_table_schema: str
     tmp_dir_root: str = Field(default_factory=tempfile.gettempdir)
+    terc: str | None = None

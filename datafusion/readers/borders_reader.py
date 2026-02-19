@@ -1,6 +1,7 @@
 import logging
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from xml.etree.ElementTree import Element, SubElement, tostring
 
 from owslib.wfs import WebFeatureService
 from sqlalchemy import Table, select, text
@@ -75,6 +76,7 @@ class BordersReader(Reader):
                     layer_name=self.config.layer_name,
                     wfs_version=self.config.wfs_version,
                     timeout=self.config.timeout,
+                    terc=self.config.terc,
                 )
                 raw_table = Table(
                     self.config.tmp_table_name,
@@ -101,6 +103,7 @@ class BordersReader(Reader):
         layer_name: str,
         wfs_version: str,
         timeout: int,
+        terc: str | None = None,
     ) -> None:
         """
         This functino import raw data from Państwowy Rejestr Granic.
@@ -112,9 +115,9 @@ class BordersReader(Reader):
             layer_name (str): Name of the layer frow which the data will be imported.
             wfs_version (str): WFS version of the WFS service
             timeout (int): Timeout in seconds.
+            terc (str | None): TERC code to filter by (e.g., "0207011").
 
         """
-        # not working with default version (2.0.0), thus version 1.1 is hardcoded
         _logger.info("Starting importing gmina boundaries")
         _logger.debug("WFS_version %s", wfs_version)
         wfs = WebFeatureService(url, version=wfs_version, timeout=timeout)
@@ -126,7 +129,13 @@ class BordersReader(Reader):
         _logger.info("Sending WFS get feature request to %s", wfs.url)
         _logger.info("Timeout is set to %s s", timeout)
         _logger.info("Please be patient as it take time to handle the request")
-        response = wfs.getfeature(typename=layer_name)
+
+        filter_xml = None
+        if terc:
+            filter_xml = self._build_terc_filter(terc)
+            _logger.info("Filtering by TERC code: %s", terc)
+
+        response = wfs.getfeature(typename=layer_name, filter=filter_xml)
         _logger.info("Received response from WFS service")
         with TemporaryDirectory(dir=tmp_dir_root) as tmp_dir:
             tmp_dir_path = Path(tmp_dir)
@@ -143,6 +152,33 @@ class BordersReader(Reader):
             ogr = OgrCaller(table_name=full_table_name, layer_name=layer_name)
             ogr(gml_path, self.db_settings)
             _logger.debug("Finishing saving results to database")
+
+    @staticmethod
+    def _build_terc_filter(terc: str) -> str:
+        """
+        Build OGC Filter XML for filtering by TERC code.
+        Args:
+            terc (str): TERC code (e.g., "0207011")
+        Returns:
+            str: OGC Filter XML string
+        """
+        pattern = f"{terc[:6]}*{terc[6]}" if len(terc) >= 7 else f"{terc}*"
+
+        filter_elem = Element("ogc:Filter", xmlns="http://www.opengis.net/ogc")
+        filter_elem.set("xmlns:ogc", "http://www.opengis.net/ogc")
+
+        prop_is_like = SubElement(filter_elem, "ogc:PropertyIsLike")
+        prop_is_like.set("wildCard", "*")
+        prop_is_like.set("singleChar", "#")
+        prop_is_like.set("escapeChar", "\\")
+
+        prop_name = SubElement(prop_is_like, "ogc:PropertyName")
+        prop_name.text = "jpt_kod_je"
+
+        literal = SubElement(prop_is_like, "ogc:Literal")
+        literal.text = pattern
+
+        return tostring(filter_elem, encoding="unicode")
 
     @staticmethod
     def _process_boundaries_normalization(db: Session, raw_table: Table, import_id: int) -> None:

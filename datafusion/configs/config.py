@@ -109,6 +109,8 @@ class Config(BaseModel):
                     config["ceeb"]["terc"] = terc
                 if "address" in config:
                     config["address"]["terc"] = terc
+                if "borders" in config:
+                    config["borders"]["terc"] = terc
                 if "report" in config:
                     config["report"]["terc"] = terc
                 if "merge_config" in config:
@@ -152,6 +154,8 @@ class Config(BaseModel):
                     config["ceeb"]["terc"] = terc
                 if "address" in config:
                     config["address"]["terc"] = terc
+                if "borders" in config:
+                    config["borders"]["terc"] = terc
                 if "report" in config:
                     config["report"]["terc"] = terc
                 if "merge_config" in config:
