@@ -1645,17 +1645,6 @@ msgid ""
 msgstr ""
 
 msgid ""
-"Raises: Exception: If any errors occur during the execution of the Data "
-"Analyzer process."
-msgstr ""
-
-msgid ""
-"This function is the command-line interface for running the Data Analyzer"
-" process. It takes a configuration file path as input and executes the "
-"Data Analyzer runner with the specified configuration."
-msgstr ""
-
-msgid ""
 "Args: config (Path): The path to the configuration file in YAML format. "
 "This file contains the necessary settings and parameters for the Data "
 "Analyzer process."

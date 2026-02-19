@@ -17,7 +17,6 @@ configs/
 │   ├── address.yml               # Address points configuration
 │   ├── pvgis.yml                 # Solar data configuration
 │   ├── report.yml                # Report output configuration
-│   └── data_analyzer.yml         # Data analyzer configuration
 ├── processing/
 │   ├── merge_config.yml          # Main merge configuration
 │   └── merge_params/
@@ -78,7 +77,6 @@ Each data source has its own configuration file:
 - **`address.yml`**: Address points (WFS URL, layer name, geometry column)
 - **`pvgis.yml`**: Solar data (coordinates, power settings)
 - **`report.yml`**: Report output path
-- **`data_analyzer.yml`**: Data analyzer output path
 
 ### Processing Configurations
 
@@ -126,7 +124,6 @@ The global TERC code is automatically injected into all sub-configurations that 
 - `ceeb`
 - `address`
 - `report`
-- `data_analyzer`
 - `merge_config`
 
 This is handled automatically by the configuration loading code in `datafusion/configs/config.py`.
