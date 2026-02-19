@@ -30,12 +30,9 @@ def test_run_single_data_success(ceeb_reader: CEEBReader) -> None:
         patch("datafusion.readers.ceeb_reader.validate_dataframe_by_schema"),
         patch.object(ceeb_reader, "_save_dataframe_to_db") as mock_save_method,
     ):
-
         ceeb_reader._import_id = 123
 
-        ceeb_reader._run_single_data(
-            ceeb_reader.config.ceeb_class_file_path, "ceeb_classes"
-        )
+        ceeb_reader._run_single_data(ceeb_reader.config.ceeb_class_file_path, "ceeb_classes")
 
         mock_save_method.assert_called_once()
         assert "import_id" in mock_df.columns
@@ -46,21 +43,14 @@ def test_run_single_data_success(ceeb_reader: CEEBReader) -> None:
 
 def test_run_method(ceeb_reader: CEEBReader) -> None:
     with (
-        patch.object(
-            ceeb_reader, "_get_import_id", return_value=123
-        ) as mock_get_import_id,
+        patch.object(ceeb_reader, "_get_import_id", return_value=123) as mock_get_import_id,
         patch.object(ceeb_reader, "_run_single_data") as mock_run_single_data,
     ):
-
         ceeb_reader.run()
 
         mock_get_import_id.assert_called_once()
-        mock_run_single_data.assert_any_call(
-            ceeb_reader.config.ceeb_class_file_path, "ceeb_classes"
-        )
-        mock_run_single_data.assert_any_call(
-            ceeb_reader.config.ceeb_devices_file_path, "ceeb_devices"
-        )
+        mock_run_single_data.assert_any_call(ceeb_reader.config.ceeb_class_file_path, "ceeb_classes")
+        mock_run_single_data.assert_any_call(ceeb_reader.config.ceeb_devices_file_path, "ceeb_devices")
 
 
 def test_save_dataframe_to_db(ceeb_reader: CEEBReader) -> None:
@@ -72,14 +62,9 @@ def test_save_dataframe_to_db(ceeb_reader: CEEBReader) -> None:
 
 def test_read_from_file(ceeb_reader: CEEBReader) -> None:
     with (
-        patch(
-            "pandas.read_csv", return_value=pd.DataFrame({"col1": [1], "col2": [2]})
-        ) as mock_read_csv,
-        patch(
-            "datafusion.readers.ceeb_reader.find_delimiter", return_value=","
-        ) as mock_find_delimiter,
+        patch("pandas.read_csv", return_value=pd.DataFrame({"col1": [1], "col2": [2]})) as mock_read_csv,
+        patch("datafusion.readers.ceeb_reader.find_delimiter", return_value=",") as mock_find_delimiter,
     ):
-
         df = ceeb_reader.read_from_file(Path("mock/path/to/file.csv"))
 
         assert df.shape == (1, 2)

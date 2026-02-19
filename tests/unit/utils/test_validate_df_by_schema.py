@@ -10,9 +10,7 @@ def test_validate_dataframe_by_schema_missing_column() -> None:
     df = pd.DataFrame({"A": [1, 2, 3], "B": [4, 5, 6]})
     expected_schema = {"object": ["C", "D"]}
 
-    with pytest.raises(
-        ValueError, match=re.escape("Required column C not found in DataFrame")
-    ):
+    with pytest.raises(ValueError, match=re.escape("Required column C not found in DataFrame")):
         validate_dataframe_by_schema(df, expected_schema)
 
 
@@ -42,9 +40,7 @@ def test_validate_dataframe_by_schema_single_required_column() -> None:
     df = pd.DataFrame({"B": [1, 2, 3]})
     expected_schema = {"object": ["A"]}
 
-    with pytest.raises(
-        ValueError, match=re.escape("Required column A not found in DataFrame")
-    ):
+    with pytest.raises(ValueError, match=re.escape("Required column A not found in DataFrame")):
         validate_dataframe_by_schema(df, expected_schema)
 
 

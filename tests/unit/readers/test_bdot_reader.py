@@ -16,11 +16,7 @@ def test_bdot_fetch_layer(bdot_reader: BDOTReader) -> None:
         tested_layer = tested_layer.rename(tested_layer.parent / "tested_xml.xml")
 
         with ZipFile(content) as _zip:
-            building_xmls = [
-                file
-                for file in _zip.infolist()
-                if bdot_reader.config.layer_name in file.filename
-            ]
+            building_xmls = [file for file in _zip.infolist() if bdot_reader.config.layer_name in file.filename]
             if len(building_xmls) == 1:
                 building_xml = building_xmls[0]
             filepath = _zip.extract(building_xml.filename, path=tmp_dir)

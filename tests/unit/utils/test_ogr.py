@@ -55,9 +55,7 @@ _EXPECTED_N_ROWS: int = 40009
 
 @pytest.fixture
 def ogr(mock_config: Config) -> OgrCaller:
-    table_name = (
-        f"{mock_config.bdot.tmp_table_schema}.{mock_config.bdot.tmp_table_name}"
-    )
+    table_name = f"{mock_config.bdot.tmp_table_schema}.{mock_config.bdot.tmp_table_name}"
     return OgrCaller(
         table_name=table_name,
         layer_name=mock_config.bdot.layer_name,

@@ -34,12 +34,8 @@ def test_ceeb_run(
             table_name="ceeb_classes",
             con=conn,
         )
-    mock_file_devices = get_resources(
-        f"{ResourcesSubDirectory.CEEB}/{CEEB_DEVICES_MOCK_FILE}"
-    )
-    mock_file_classes = get_resources(
-        f"{ResourcesSubDirectory.CEEB}/{CEEB_CLASSES_MOCK_FILE}"
-    )
+    mock_file_devices = get_resources(f"{ResourcesSubDirectory.CEEB}/{CEEB_DEVICES_MOCK_FILE}")
+    mock_file_classes = get_resources(f"{ResourcesSubDirectory.CEEB}/{CEEB_CLASSES_MOCK_FILE}")
     expected_df_devices = pd.read_csv(
         mock_file_devices,
         true_values=TRUE_VALUES,
@@ -51,14 +47,8 @@ def test_ceeb_run(
         false_values=FALSE_VALUES,
     )
 
-    assert (
-        tested_df_device["import_id"].iloc[0] == tested_df_classes["import_id"].iloc[0]
-    )
-    assert (
-        tested_df_device["terc"].iloc[0]
-        == tested_df_classes["terc"].iloc[0]
-        == "2212011"
-    )
+    assert tested_df_device["import_id"].iloc[0] == tested_df_classes["import_id"].iloc[0]
+    assert tested_df_device["terc"].iloc[0] == tested_df_classes["terc"].iloc[0] == "2212011"
 
     id_import_value = tested_df_device["import_id"].iloc[0]
     terc_value = tested_df_device["terc"].iloc[0]
@@ -67,15 +57,7 @@ def test_ceeb_run(
     expected_df_devices["terc"] = terc_value
     expected_df_classes["import_id"] = id_import_value
     expected_df_classes["terc"] = terc_value
-    expected_df_devices = expected_df_devices.reset_index().rename(
-        columns={"index": "id"}
-    )
-    expected_df_classes = expected_df_classes.reset_index().rename(
-        columns={"index": "id"}
-    )
-    pd.testing.assert_frame_equal(
-        expected_df_devices, tested_df_device, check_like=True, check_dtype=False
-    )
-    pd.testing.assert_frame_equal(
-        expected_df_classes, tested_df_classes, check_like=True, check_dtype=False
-    )
+    expected_df_devices = expected_df_devices.reset_index().rename(columns={"index": "id"})
+    expected_df_classes = expected_df_classes.reset_index().rename(columns={"index": "id"})
+    pd.testing.assert_frame_equal(expected_df_devices, tested_df_device, check_like=True, check_dtype=False)
+    pd.testing.assert_frame_equal(expected_df_classes, tested_df_classes, check_like=True, check_dtype=False)
