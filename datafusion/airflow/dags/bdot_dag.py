@@ -34,5 +34,3 @@ with DAG(
         task_id="load_bdot_data",
         python_callable=bdot_runner_task,
     )
-
-task

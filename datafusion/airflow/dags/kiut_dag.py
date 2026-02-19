@@ -33,5 +33,3 @@ with DAG(
         task_id="load_kiut_data",
         python_callable=kiut_runner_task,
     )
-
-task

@@ -14,10 +14,10 @@ class AdministrativeBoundary(Base):
     geom = Column(Geometry("Multipolygon", spatial_index=False, srid=db_settings.DB_SRID))  # type: ignore # noqa
 
     @declared_attr
-    def __table_args__(cls) -> tuple[Index]:
+    def __table_args__(self) -> tuple[Index]:
         return (
             Index(
-                f"idx_{cls.__tablename__}_geom",
+                f"idx_{self.__tablename__}_geom",
                 "geom",
                 postgresql_using="gist",
             ),

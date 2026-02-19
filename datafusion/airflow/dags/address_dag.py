@@ -32,5 +32,3 @@ with DAG(
         task_id="load_prg_data",
         python_callable=address_runner_task,
     )
-
-task

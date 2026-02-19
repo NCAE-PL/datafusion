@@ -26,9 +26,9 @@ DEFAULT_SOURCE_TRANSLATION: dict[str, str] = {
     "Kocioł gazowy / bojler gazowy / podgrzewacz gazowy przepływowy / kominek gazowy": "gas_boiler",
     "Kocioł gazowy": "gas_boiler",
     "Kocioł olejowy": "oil_boiler",
-    "Kocioł na paliwo stałe (węgiel, drewno, pellet lub inny rodzaj biomasy) z automatycznym podawaniem paliwa / z podajnikiem": "solid_fuel_auto",
+    "Kocioł na paliwo stałe (węgiel, drewno, pellet lub inny rodzaj biomasy) z automatycznym podawaniem paliwa / z podajnikiem": "solid_fuel_auto",  # noqa: E501
     "Kocioł na paliwo stałe - pod. automatyczne": "solid_fuel_auto",
-    "Kocioł na paliwo stałe (węgiel, drewno, pellet lub inny rodzaj biomasy) z ręcznym podawaniem paliwa / zasypowy": "solid_fuel_manual",
+    "Kocioł na paliwo stałe (węgiel, drewno, pellet lub inny rodzaj biomasy) z ręcznym podawaniem paliwa / zasypowy": "solid_fuel_manual",  # noqa: E501
     "Kocioł na paliwo stałe - pod. ręczne": "solid_fuel_manual",
     "Ekoprojekt": "boiler_new",
     "Klasa_5": "boiler_new",
@@ -43,7 +43,7 @@ DEFAULT_SOURCE_TRANSLATION: dict[str, str] = {
     "Trzon kuchenny": "kitchen_stove",
     "Piec kaflowy na paliwo stałe (węgiel, drewno, pellet lub inny rodzaj biomasy)": "tile_stove",
     "Piec kaflowy": "tile_stove",
-    "Kominek / koza / ogrzewacz powietrza na paliwo stałe (drewno, pellet lub inny rodzaj biomasy, węgiel)": "fireplace",
+    "Kominek / koza / ogrzewacz powietrza na paliwo stałe (drewno, pellet lub inny rodzaj biomasy, węgiel)": "fireplace",  # noqa: E501
     "Kominek": "fireplace",
     "Inne": "other",
     "Brak informacji": "no_info",

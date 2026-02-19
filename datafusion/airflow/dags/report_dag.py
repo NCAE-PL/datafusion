@@ -30,5 +30,3 @@ with DAG(
         task_id="generate_report",
         python_callable=report_runner_task,
     )
-
-task

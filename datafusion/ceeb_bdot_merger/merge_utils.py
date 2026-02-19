@@ -154,7 +154,7 @@ def conditional_split_building(
 
     ready_non_living_parts: list[pd.DataFrame] = []
     same_type_parts: list[pd.DataFrame] = []
-    for key, grp in non_living.groupby("bdot_key"):
+    for _key, grp in non_living.groupby("bdot_key"):
         same, diff = _find_addr_type(grp, cond1=cond1, addr_distance=addr_distance)
         if not diff.empty:
             diff = diff.copy()
@@ -206,7 +206,7 @@ def merge_building(
     groups = {k: v.copy() for k, v in df.groupby("functional_split")}
     ready_parts = []
     to_merge_parts = []
-    for k, g in groups.items():
+    for _k, g in groups.items():
         if len(g) == 1:
             part = g.copy()
             part["merged_id"] = part[id]
@@ -225,15 +225,15 @@ def merge_building(
             )
     else:
         threshold = float(complex_distance or DEFAULT_COMPLEX_DISTANCE)
-        SPATIAL_INDEX_THRESHOLD = 20
+        spatial_index_threshold = 20
 
         for g in to_merge_parts:
             geoms = g[geom].apply(_safe_wkt_parse)
             idxs = list(g.index)
             addr_idx = g[addr_distance].astype(float).idxmin()
 
-            if len(idxs) > SPATIAL_INDEX_THRESHOLD:
-                logger.debug(f"Using spatial index for {len(idxs)} buildings (threshold={SPATIAL_INDEX_THRESHOLD})")
+            if len(idxs) > spatial_index_threshold:
+                logger.debug(f"Using spatial index for {len(idxs)} buildings (threshold={spatial_index_threshold})")
                 visited = _find_connected_buildings_with_spatial_index(geoms, idxs, addr_idx, threshold)
             else:
                 dist_mat = [[float("inf") for _ in idxs] for __ in idxs]

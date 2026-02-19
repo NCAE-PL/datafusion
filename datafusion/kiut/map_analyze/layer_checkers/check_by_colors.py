@@ -14,7 +14,7 @@ from datafusion.utils.typings import RGBA_T
 logger = logging.getLogger(__name__)
 
 
-class CheckByLayerColorException(Exception):
+class CheckByLayerColorError(Exception):
     """
     Exception for CheckByLayerColors
     """
@@ -81,7 +81,7 @@ class CheckByLayerColor(LayerChecker):
         grid_size = self._count_pixels_in_layers(arr)
         if not (self._get_number_of_blank_pixels(arr) + sum(grid_size.values()) == height * width):
             total = self._get_number_of_blank_pixels(arr) + sum(grid_size.values())
-            raise CheckByLayerColorException(
+            raise CheckByLayerColorError(
                 f"Total of blank pixels and grid size should equal {height * width},but it is {total}"
             )
 

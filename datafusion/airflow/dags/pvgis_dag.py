@@ -32,5 +32,3 @@ with DAG(
         task_id="load_pvgis_data",
         python_callable=pvgis_runner_task,
     )
-
-task

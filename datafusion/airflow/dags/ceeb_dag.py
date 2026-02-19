@@ -32,5 +32,3 @@ with DAG(
         task_id="load_ceeb_data",
         python_callable=ceeb_runner_task,
     )
-
-task

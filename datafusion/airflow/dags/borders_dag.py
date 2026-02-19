@@ -39,5 +39,3 @@ with DAG(
         task_id="load_borders_data",
         python_callable=borders_runner_task,
     )
-
-task

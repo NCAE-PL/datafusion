@@ -23,10 +23,10 @@ class AddressPoint(Base):
     longitude = Column(Float)
 
     @declared_attr
-    def __table_args__(cls):
+    def __table_args__(self):
         return (
             Index(
-                f"idx_{cls.__tablename__}_geom",
+                f"idx_{self.__tablename__}_geom",
                 "geom",
                 postgresql_using="gist",
             ),

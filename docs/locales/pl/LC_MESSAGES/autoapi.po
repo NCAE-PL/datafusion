@@ -2174,8 +2174,8 @@ msgstr ""
 #~ msgstr "Wyjątki"
 
 #~ msgid ""
-#~ ":py:obj:`CheckByLayerColorException "
-#~ "<datafusion.kiut.map_analyze.layer_checkers.check_by_colors.CheckByLayerColorException>`\\"
+#~ ":py:obj:`CheckByLayerColorError "
+#~ "<datafusion.kiut.map_analyze.layer_checkers.check_by_colors.CheckByLayerColorError>`\\"
 #~ msgstr ""
 
 #~ msgid ""

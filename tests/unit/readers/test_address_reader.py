@@ -1,7 +1,7 @@
 from datafusion.configs.address_config import AddressConfig
 from datafusion.database.db_settings import DBSettings
 from datafusion.readers.address_reader import AddressReader
-from datafusion.utils.spatial import get_wfs_bbox, BBOX
+from datafusion.utils.spatial import BBOX, get_wfs_bbox
 from tests.conftest import get_test_engine
 
 
@@ -17,9 +17,7 @@ def test_address_reader_instantiation(mock_database_settings: DBSettings):
     )
     engine = get_test_engine(mock_database_settings)
 
-    reader = AddressReader(
-        config=address_config, db_engine=engine, db_settings=mock_database_settings
-    )
+    reader = AddressReader(config=address_config, db_engine=engine, db_settings=mock_database_settings)
 
     assert isinstance(reader, AddressReader)
     assert reader.config == address_config
