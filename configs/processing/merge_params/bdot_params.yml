@@ -33,7 +33,7 @@ bdot_col_output:
   - "classification"
   - "index"
 h3_excluded_type:
-  - "produkcyjny"
+  # - "produkcyjny"
   - "hala widowiskowa"
   - "hipermarket lub supermarket"
   - "dom towarowy lub handlowy"
