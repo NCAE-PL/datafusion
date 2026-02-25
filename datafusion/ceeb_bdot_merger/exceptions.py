@@ -32,7 +32,14 @@ class ValidationError(BdotProcessingError):
     pass
 
 
+class AddressParsingError(BdotProcessingError):
+    """Exception raised for address parsing errors during duplication."""
+
+    pass
+
+
 __all__ = [
+    "AddressParsingError",
     "BdotProcessingError",
     "GeometryError",
     "H3ConversionError",

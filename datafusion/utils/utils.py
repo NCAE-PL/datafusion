@@ -8,6 +8,15 @@ TRUE_VALUES = ["Tak"]
 FALSE_VALUES = ["Nie"]
 
 BOOLEAN_COLUMNS = ["C.W.U.", "C.O."]
+POSSIBLE_STRING_COLUMNS = [
+    "Ulica",
+    "Numer budynku",
+    "Numer domu",
+    "Źródło ciepła",
+    "Rodzaj budynku A",
+    "Klasa kotła",
+    "Typ deklaracji",
+]
 EXPECTED_CEEB_DATA_SCHEMA: dict[str, dict[str, list[str]]] = {
     "ceeb_devices": {
         "object": [

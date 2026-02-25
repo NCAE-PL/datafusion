@@ -11,6 +11,7 @@ from datafusion.utils.utils import (
     BOOLEAN_COLUMNS,
     EXPECTED_CEEB_DATA_SCHEMA,
     FALSE_VALUES,
+    POSSIBLE_STRING_COLUMNS,
     TRUE_VALUES,
     find_delimiter,
     validate_dataframe_by_schema,
@@ -150,6 +151,11 @@ class CEEBReader(Reader):
         for col in BOOLEAN_COLUMNS:
             if col in data.columns:
                 data[col] = data[col].astype("boolean")
+
+        # Convert string columns to object type (handles int64 being inferred for numeric strings)
+        for col in POSSIBLE_STRING_COLUMNS:
+            if col in data.columns and data[col].dtype != "object":
+                data[col] = data[col].astype("object")
 
         # Rename columns with variant names to expected names
         column_renames = {

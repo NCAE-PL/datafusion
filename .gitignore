@@ -135,3 +135,6 @@ docs/build
 .cursor
 CLAUDE.md
 AGENTS.md
+
+mock_data
+output

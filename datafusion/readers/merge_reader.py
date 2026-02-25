@@ -5,14 +5,16 @@ import pandas as pd
 from sqlalchemy import inspect
 from sqlalchemy.engine import Engine
 
-from datafusion.ceeb_bdot_merger.bdot_modification_functions import BdotModificationPipeline
+from datafusion.ceeb_bdot_merger.address_flag_list import address_flag_list
+from datafusion.ceeb_bdot_merger.bdot_modification_functions import (
+    BdotModificationPipeline,
+)
 
 # Helper modules used to reproduce r_to_py/main.py logic
 from datafusion.ceeb_bdot_merger.ceeb_cooking_function import CeebPipeline
 from datafusion.ceeb_bdot_merger.clean_address_functions import (
     AddressCleaner,
-    address_flag_list,
-    remove_street_abbreviations,
+    clean_street_name,
 )
 from datafusion.ceeb_bdot_merger.heat_source_analyzer import HeatSourceAnalyzer
 from datafusion.ceeb_bdot_merger.joining_functions import magic_join
@@ -105,10 +107,11 @@ class MergeReader:
         ceeb_all = ceeb_pipeline.run(ceeb_devices, ceeb_classes)
 
         # Address cleaning
-        clean_buildings_report = remove_street_abbreviations(data=buildings_report, street_column=bdot_street_col)
+        clean_buildings_report = clean_street_name(data=buildings_report, street_column=bdot_street_col)
         if "duplication_id" not in ceeb_all.columns:
             ceeb_all["duplication_id"] = pd.NA
             ceeb_all["duplication_id"] = ceeb_all["duplication_id"].astype("Int64")
+
         flags_list = address_flag_list(
             data=clean_buildings_report,
             street_name=bdot_street_col,
