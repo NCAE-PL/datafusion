@@ -3,6 +3,7 @@ import logging
 import geopandas as gpd
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
+from urllib3.exceptions import ProtocolError
 
 from datafusion.configs.kiut_config import WMSConfig
 from datafusion.database.models.administrative_boundary import AdministrativeBoundary
@@ -65,13 +66,17 @@ def import_maps(
         )
 
         bboxes = df[["xmin", "ymin", "xmax", "ymax"]].values.tolist()
-        res = wmsb.getmaps(
-            bboxes=bboxes,
-            layers=[layer.name],
-            size=(wms_params.image_size, wms_params.image_size),
-            srs=f"EPSG:{wms_params.srid}",
-            format="image/png",
-        )
+        try:
+            res = wmsb.getmaps(
+                bboxes=bboxes,
+                layers=[layer.name],
+                size=(wms_params.image_size, wms_params.image_size),
+                srs=f"EPSG:{wms_params.srid}",
+                format="image/png",
+            )
+        except (ConnectionError, ProtocolError) as e:
+            logger.error("WMS service connection error: %s", str(e))
+            raise
 
         res = list(res)
 

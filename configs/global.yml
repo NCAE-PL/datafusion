@@ -7,3 +7,6 @@
 # terc: "0604011" # hrubieszow
 terc: "0207011" # Kamienna Góra
 # terc: "0408011" # lipno
+
+# Unified output folder for all modules
+output_folder: output

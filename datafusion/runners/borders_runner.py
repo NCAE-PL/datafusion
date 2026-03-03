@@ -6,6 +6,7 @@ from sqlalchemy.engine import Engine
 
 from datafusion.configs.borders_config import BordersConfig
 from datafusion.configs.config import Config
+from datafusion.constants import CONFIG_PATH
 from datafusion.database.db_settings import DBSettings
 from datafusion.database.session import get_engine
 from datafusion.readers.borders_reader import BordersReader
@@ -52,7 +53,7 @@ def import_borders(config: Path) -> None:
 @click.option(
     "-c",
     "--config",
-    default=Path("configs/config.yml"),
+    default=Path(CONFIG_PATH),
     type=click.Path(exists=True, dir_okay=False),
 )
 def import_borders_cli(config: Path) -> None:

@@ -1,3 +1,6 @@
+from pathlib import Path
+
+CONFIG_PATH = Path("configs/config.yml")
 CONFIG_KEY = "config"
 BDOT_BASE_URL = "https://opendata.geoportal.gov.pl/bdot10k/"
 POLAND_CS92_SRID = 2180

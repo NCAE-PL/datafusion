@@ -4,6 +4,7 @@ from pathlib import Path
 import click
 
 from datafusion.configs.config import Config
+from datafusion.constants import CONFIG_PATH
 from datafusion.runners.address_runner import address_runner
 from datafusion.runners.bdot_runner import bdot_run
 from datafusion.runners.borders_runner import import_borders
@@ -65,7 +66,7 @@ def run_all(config_path: Path) -> None:
 @click.option(
     "-c",
     "--config",
-    default=Path("configs/config.yml"),
+    default=Path(CONFIG_PATH),
     type=click.Path(exists=True, dir_okay=False),
     help="Path to configuration file",
 )

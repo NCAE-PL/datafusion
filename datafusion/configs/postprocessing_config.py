@@ -1,5 +1,7 @@
 """Postprocessing configuration models for DataFusion."""
 
+from pathlib import Path
+
 from pydantic import BaseModel
 
 
@@ -239,7 +241,8 @@ class ProtostrefyConfig(BaseModel):
 class PostprocessingConfig(BaseModel):
     """Complete postprocessing configuration."""
 
-    terc: str = ""
+    terc: str
+    output_path: Path
     thresholds: ThresholdsSubConfig = ThresholdsSubConfig()
     normalize: NormalizeConfig = NormalizeConfig()
     tourism_functions: list[str] = []

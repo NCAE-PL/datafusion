@@ -15,7 +15,6 @@ heat_development: "h3" # "h3", "none", "distance"
 expanded_logs: TRUE
 trash_treshold: 0.25
 avg_flat: 68.3
-output_path: results/kamienna_gora
 gus_multiplicator: 1
 
 # Include sub-configurations

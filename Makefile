@@ -27,6 +27,12 @@ check-tools:
 # Check for uv
 UV := $(shell command -v uv 2>/dev/null)
 
+create-venv:
+	@if [ ! -d "$(VENV_DIR)" ] && [! -z "$(UV)" ]; then \
+		$(PYTHON) -m venv $(VENV_DIR); \
+		@echo "Virtual environment created."; \
+	fi
+
 # Editable install flag
 EDITABLE ?= yes
 
@@ -34,7 +40,6 @@ EDITABLE ?= yes
 ifeq ($(UV),)
 	# Fallback to pip if uv is not available
 	VENV_CREATE := $(PYTHON) -m venv $(VENV_DIR)
-	VENV_UPGRADE := . $(VENV_ACTIVATE) && pip install --upgrade pip
 	PIP_INSTALL := pip install "."
 	PIP_INSTALL_DEV := pip install ".[dev]"
 	DOCS_INSTALL := pip install ".[docs]"
@@ -45,16 +50,14 @@ ifeq ($(UV),)
 	endif
 else
 	# Use uv for venv creation and sync
-	VENV_CREATE := uv venv $(VENV_DIR)
-	VENV_UPGRADE := . $(VENV_ACTIVATE) && uv pip install --upgrade pip
 	PIP_INSTALL := uv sync
-	PIP_INSTALL_DEV := uv sync --extra dev --extra docs
+	PIP_INSTALL_DEV := uv sync --all-extras
 	DOCS_INSTALL := uv sync --extra docs
 endif
 
 
 # Phony targets
-.PHONY: help check-tools install install-dev lint clean build-airflow build-database docs test sync
+.PHONY: help check-tools install install-dev lint clean docker-gui build-airflow build-database docs test docker-build docker-start docker-down docker-logs docker-status docker-run
 
 # Default target
 .DEFAULT_GOAL := help
@@ -62,17 +65,31 @@ endif
 # Help target
 help:
 	@echo "Available targets:"
-	@echo "  help         - Show this help message"
-	@echo "  check-tools  - Verify required system tools are available"
-	@echo "  install      - Create venv and install dependencies"
-	@echo "  install-dev  - Install dev dependencies and pre-commit hooks"
-	@echo "  sync         - Sync dependencies using uv (if available)"
-	@echo "  lint         - Run code formatting and linting"
-	@echo "  clean        - Remove temporary files and venv"
-	@echo "  build-airflow- Build and start Airflow services"
-	@echo "  build-database- Build and migrate database"
-	@echo "  docs         - Build documentation"
-	@echo "  test         - Run tests"
+	@echo "  help          - Show this help message"
+	@echo "  check-tools   - Verify required system tools are available"
+	@echo "  install       - Create venv and install dependencies"
+	@echo "  install-dev   - Install dev dependencies and pre-commit hooks"
+	@echo "  lint          - Run code formatting and linting"
+	@echo "  clean         - Remove temporary files and venv"
+	@echo ""
+	@echo "Docker targets:"
+	@echo "  docker-start   - Start core services (database + app)"
+	@echo "  docker-gui     - Start GUI service"
+	@echo "  docker-down    - Stop all services"
+	@echo "  docker-status  - Show container status"
+	@echo "  docker-logs    - Follow container logs"
+	@echo "  docker-run     - Run core container interactively"
+	@echo "  build-airflow  - Build and start all services including Airflow"
+	@echo "  docker-build   - Build Docker images only"
+	@echo ""
+	@echo "Other targets:"
+	@echo "  docs          - Build documentation"
+	@echo "  test          - Run tests"
+	@echo ""
+	@echo "Examples:"
+	@echo "  make docker-start                    # Start services"
+	@echo "  make docker-run ARGS=\"bdot\"        # Run bdot command"
+	@echo "  make docker-logs                  # View logs"
 	@echo ""
 	@if [ -z "$(UV)" ]; then \
 		echo "uv not found - using pip for installations"; \
@@ -80,41 +97,30 @@ help:
 		echo "uv found at $(UV) - using uv for faster installations"; \
 	fi
 
-# Virtual environment
-$(VENV_ACTIVATE): $(PYPROJECT) $(PRE_COMMIT)
-	@echo "Creating virtual environment..."
-	$(VENV_CREATE)
-	@echo "Upgrading pip..."
-	$(VENV_UPGRADE)
-	@echo "Installing main dependencies..."
-	. $(VENV_ACTIVATE) && $(PIP_INSTALL)
 
 # Install targets
-install: check-tools $(VENV_ACTIVATE)
+install: check-tools create-venv $(VENV_ACTIVATE)
+	@echo "Installing dependencies..."
+	$(PIP_INSTALL)
 	@echo "Dependencies installed successfully."
 
-install-dev: check-tools $(VENV_ACTIVATE)
+install-dev: check-tools create-venv $(VENV_ACTIVATE)
 	@echo "Installing development dependencies..."
-	. $(VENV_ACTIVATE) && $(PIP_INSTALL_DEV)
+	$(PIP_INSTALL_DEV)
 	@echo "Installing pre-commit hooks..."
-	. $(VENV_ACTIVATE) && pre-commit install
+	pre-commit install
 	@echo "Development environment ready."
 
-# Sync dependencies using uv (if available)
-sync: check-tools $(VENV_ACTIVATE)
-	@echo "Syncing dependencies with uv..."
-	. $(VENV_ACTIVATE) && $(PIP_INSTALL)
-	@echo "Dependencies synced successfully."
 
 # Linting
-lint: install-dev
+lint:
 	@echo "Running ruff formatter and linter..."
 	. $(VENV_ACTIVATE) && ruff check .
 	. $(VENV_ACTIVATE) && ruff format --check .
 	@echo "Linting completed."
 
 # Testing
-test: install-dev
+test:
 	@echo "Running tests..."
 	. $(VENV_ACTIVATE) && pytest -v --cov=datafusion --cov-report=term-missing
 	@echo "Tests completed."
@@ -129,14 +135,51 @@ clean:
 	@find . -type f -name "*.pyd" -delete
 	@echo "Cleanup completed."
 
-# Airflow
-build-airflow:
-	@echo "Building Airflow services..."
-	@docker compose up --build -d postgres airflow-webserver \
-		airflow-scheduler airflow-triggerer airflow-init airflow-cli
-	@echo "Airflow services started."
+# Docker - GUI service
+docker-gui:
+	@echo "Starting GUI service..."
+	@scripts/run-gui-docker.sh
+	@echo "GUI service started."
 
-# Database
+# Docker - Airflow services (optional profile)
+build-airflow:
+	@echo "Building all services including Airflow..."
+	@docker compose --profile airflow build
+	@docker compose --profile airflow up -d
+	@echo "All services started. Airflow UI available at http://localhost:8080"
+
+# Docker - Build images only
+docker-build:
+	@echo "Building Docker images..."
+	@docker compose build
+	@echo "Images built successfully."
+
+# Docker - Start core services
+docker-start:
+	@echo "Starting core services (database + app)..."
+	@docker compose up -d core
+	@echo "Services started. Run 'make docker-logs' to view logs."
+
+# Docker - Stop all services
+docker-down:
+	@echo "Stopping all services..."
+	@docker compose down
+	@echo "Services stopped."
+
+# Docker - Show container status
+docker-status:
+	@docker compose ps
+
+# Docker - Follow container logs
+docker-logs:
+	@docker compose logs -f
+
+# Docker - Run core container with arguments
+docker-run:
+	@echo "Running core container with args: $(ARGS)..."
+	@docker compose run --rm core $(ARGS)
+
+# Database - Local development
 build-database: install
 	@echo "Building database..."
 	@docker compose down db -v

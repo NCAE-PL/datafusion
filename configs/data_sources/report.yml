@@ -1,5 +1,0 @@
-# Report Configuration
-# 'TERC number is now defined globally at the top of this config file'
-# 'Ścieżka do miejsca, gdzie raport zostanie zapisany'
-# 'Path to the location where the report will be saved'
-output_path: results/kamienna_gora

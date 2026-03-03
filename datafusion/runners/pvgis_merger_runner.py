@@ -4,6 +4,7 @@ from pathlib import Path
 import click
 
 from datafusion.configs.config import Config
+from datafusion.constants import CONFIG_PATH
 from datafusion.database.session import get_engine
 from datafusion.pvgis.data_merger import PVGISMerger
 from datafusion.utils.setup_logging import setup_logging
@@ -32,7 +33,7 @@ def run_pvgis_merger(config_path: Path) -> None:
 @click.option(
     "-c",
     "--config",
-    default=Path("configs/config.yml"),
+    default=Path(CONFIG_PATH),
     type=click.Path(exists=True, dir_okay=False),
 )
 def pvgis_merger_cli(config: Path) -> None:

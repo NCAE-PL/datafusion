@@ -11,7 +11,6 @@ kiut: !include data_sources/kiut.yml
 ceeb: !include data_sources/ceeb.yml
 address: !include data_sources/address.yml
 pvgis: !include data_sources/pvgis.yml
-report: !include data_sources/report.yml
 
 # Processing configurations
 merge_config: !include processing/merge_config.yml

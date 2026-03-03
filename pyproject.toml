@@ -44,6 +44,7 @@ dev = [
     #    "docker==7.1.0",
     "pytest-cov~=5.0.0",
     "pytest-xdist~=3.5.0",
+    "ruff>=0.15.0",
 ]
 
 docs = [
@@ -81,9 +82,9 @@ start = "datafusion.runners.gui_runner:gui_runner_cli"
 include = ["datafusion*"]
 exclude = ["airflow"]
 
+[tool.setuptools.package-data]
+datafusion = ["resources/*.xlsx", "resources/*.json"]
 
-[dependency-groups]
-dev = ["ruff>=0.15.0"]
 
 [tool.ruff]
 # Start with all rules enabled, then customize

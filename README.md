@@ -2,17 +2,91 @@
 
 DataFusion is a Python-based data integration platform designed to gather, combine, and analyze Polish geospatial and complementary datasets. Its primary goal is to create a unified and comprehensive view of building data, heating sources, and solar potential to support climate data analysis and energy transition planning.
 
-## Quick Start
+## Quick Start with Docker
+
+### Prerequisites
+
+- Docker installed and running
+
+### Setup
+
+1. Copy the environment template:
+```bash
+cp template.env .env
+```
+
+2. Launch docker destop or check if docker is available:
+```bash
+docker ps
+```
+
+## Start the application:
+
+```bash
+make docker-start
+or
+make docker-gui
+# for GUI interface
+```
+
+
+### Available Commands to run selected part
+
+| Command | Description |
+|---------|-------------|
+| `make docker-start` | Start database and core services |
+| `make docker-gui` | Start GUI service |
+| `make docker-down` | Stop all services |
+| `make docker-status` | Show container status |
+| `make docker-logs` | Follow container logs |
+| `make docker-run ARGS="..."` | Run a specific command |
+
+Run any CLI command inside the container:
+```bash
+# Import data sources
+make docker-run ARGS="bdot"
+make docker-run ARGS="borders"
+make docker-run ARGS="kiut"
+make docker-run ARGS="ceeb"
+make docker-run ARGS="prg"
+make docker-run ARGS="pvgis"
+
+# Generate reports
+make docker-run ARGS="report"
+
+# Merge data
+make docker-run ARGS="merge"
+
+# Run full pipeline
+make docker-run ARGS="all_runner --terc 123456"
+```
+
+> **Note:** Running commands out of order may cause errors due to dependencies.
+
+### GUI (Optional)
+
+To run the graphical user interface:
+
+```bash
+make docker-gui
+```
+
+TERC codes can be searched on the [eTeryt](https://eteryt.stat.gov.pl/eTeryt/rejestr_teryt/udostepnianie_danych/baza_teryt/uzytkownicy_indywidualni/wyszukiwanie/wyszukiwanie.aspx?contrast=default) website.
+
+---
+
+## Local Development Setup
 
 ### Prerequisites
 
 - Python 3.12+
 - GDAL (for geospatial processing)
-- Docker (for Airflow and database)
-- Optionally PostgreSQL 13+ with PostGIS 3+ if not using Docker
+- Docker (for database)
+- PostgreSQL 13+ with PostGIS 3+ if not using Docker
 
 ### Installation
 
+```bash
 # Install dependencies
 make install
 
@@ -51,13 +125,9 @@ make build-database
 
 See [configs/README.md](configs/README.md) for detailed configuration documentation.
 
----
-
-## Basic Usage
-
 ### CLI Commands
 
-Import data to your database using the following commands (run in order):
+Run from your local environment:
 
 | Command | Description | Source |
 |---------|-------------|--------|
@@ -72,24 +142,6 @@ Import data to your database using the following commands (run in order):
 | `merge` | Merge CEEB with BDOT data | - |
 | `start` | Launch DataFusion GUI | - |
 | `all_runner` | Run full pipeline | - |
-
-> **Note:** Running commands out of order may cause errors due to dependencies.
-
-### Graphical User Interface (GUI)
-
-DataFusion provides a graphical user interface for easy pipeline execution:
-
-```bash
-start
-```
-
-The GUI allows you to:
-- Enter a TERC code (territorial division code)
-- Launch the full data processing pipeline
-- Monitor pipeline execution and logs
-- View completion status and errors
-
-TERC codes can be searched on the [eTeryt](https://eteryt.stat.gov.pl/eTeryt/rejestr_teryt/udostepnianie_danych/baza_teryt/uzytkownicy_indywidualni/wyszukiwanie/wyszukiwanie.aspx?contrast=default) website.
 
 ### Configuration
 
@@ -184,26 +236,6 @@ This project uses [ruff](https://docs.astral.sh/ruff/) for linting and formattin
 ```bash
 make lint
 ```
-
----
-
-## Docker Services
-
-### Database
-
-```bash
-make build-database
-```
-
-This creates a PostgreSQL database with PostGIS extension.
-
-### Airflow
-
-```bash
-make build-airflow
-```
-
-Starts Airflow webserver, scheduler, triggerer, and CLI services.
 
 ---
 

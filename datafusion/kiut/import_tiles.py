@@ -34,10 +34,17 @@ def _process_map(
     slicer: ArraySlicer,
     layername2id: LayernameToId_DictT,
     srid: int,
-) -> Mapping_Type:
+) -> Mapping_Type | None:
     map_id = map_data["id"]
-    image = Image.open(io.BytesIO(map_data["image"]))
-    image = image.convert("RGBA")
+    if not map_id or map_data["image"] is None:
+        _logger.debug("Process map %d has empty or invalid image. Skipped.", map_id)
+        return None
+    try:
+        image = Image.open(io.BytesIO(map_data["image"]))
+        image = image.convert("RGBA")
+    except Exception:
+        _logger.debug("Process map %d has empty or invalid image. Skipped.", map_id)
+        return None
     list_of_mappings = []  # type: ignore
     arr = np.array(image)
     # If the whole map is blank, then all tiles are also blank
@@ -105,7 +112,7 @@ def import_tiles(
         for map_data in maps:
             try:
                 list_of_mappings = _process_map(map_data, checker, slicer, layername2id, srid)
-                if list_of_mappings:
+                if list_of_mappings is not None:
                     db.bulk_insert_mappings(mapper=Tile, mappings=list_of_mappings)
             except Exception:
                 map_id = map_data["id"]

@@ -14,7 +14,6 @@ from datafusion.configs.kiut_config import KIUTConfig
 from datafusion.configs.merge_config import MergeConfig
 from datafusion.configs.postprocessing_config import PostprocessingConfig
 from datafusion.configs.pvgis_config import PVGISConfig
-from datafusion.configs.report_config import ReportConfig
 
 _logger = logging.getLogger(__name__)
 
@@ -67,7 +66,6 @@ class Config(BaseModel):
     borders: BordersConfig
     ceeb: CEEBConfig
     address: AddressConfig
-    report: ReportConfig
     pvgis: PVGISConfig
     merge_config: MergeConfig
     postprocessing: PostprocessingConfig
@@ -99,6 +97,7 @@ class Config(BaseModel):
 
                 # Inject global TERC into sub-configs that need it
                 terc = global_config.terc
+                output_folder = global_config.output_folder
 
                 # Update configs that use TERC
                 if "bdot" in config:
@@ -111,12 +110,14 @@ class Config(BaseModel):
                     config["address"]["terc"] = terc
                 if "borders" in config:
                     config["borders"]["terc"] = terc
-                if "report" in config:
-                    config["report"]["terc"] = terc
                 if "merge_config" in config:
                     config["merge_config"]["terc"] = terc
+                    config["merge_config"]["output_path"] = output_folder
                 if "postprocessing" in config:
                     config["postprocessing"]["terc"] = terc
+                    config["postprocessing"]["output_path"] = output_folder
+
+                # Update configs that use output_folder
 
                 # Add global_config back to the config dict
                 config["global_config"] = global_config
@@ -144,6 +145,7 @@ class Config(BaseModel):
 
                 # Inject global TERC into sub-configs that need it
                 terc = global_config.terc
+                output_folder = global_config.output_folder
 
                 # Update configs that use TERC
                 if "bdot" in config:
@@ -156,12 +158,12 @@ class Config(BaseModel):
                     config["address"]["terc"] = terc
                 if "borders" in config:
                     config["borders"]["terc"] = terc
-                if "report" in config:
-                    config["report"]["terc"] = terc
                 if "merge_config" in config:
                     config["merge_config"]["terc"] = terc
+                    config["merge_config"]["output_path"] = output_folder
                 if "postprocessing" in config:
                     config["postprocessing"]["terc"] = terc
+                    config["postprocessing"]["output_path"] = output_folder
 
                 # Add global_config back to the config dict
                 config["global_config"] = global_config

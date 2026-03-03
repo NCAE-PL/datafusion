@@ -6,6 +6,7 @@ from sqlalchemy.engine import Engine
 
 from datafusion.configs.ceeb_config import CEEBConfig
 from datafusion.configs.config import Config
+from datafusion.constants import CONFIG_PATH
 from datafusion.database.db_settings import DBSettings
 from datafusion.database.session import get_engine
 from datafusion.readers.ceeb_reader import CEEBReader
@@ -54,7 +55,7 @@ def ceeb_runner(config_path: Path) -> None:
 @click.option(
     "-c",
     "--config",
-    default=Path("configs/config.yml"),
+    default=Path(CONFIG_PATH),
     type=click.Path(exists=True, dir_okay=False),
 )
 def ceeb_runner_cli(config: Path) -> None:

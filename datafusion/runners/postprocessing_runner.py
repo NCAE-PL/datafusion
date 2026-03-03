@@ -8,6 +8,7 @@ from sqlalchemy.engine import Engine
 
 from datafusion.configs.config import Config
 from datafusion.configs.postprocessing_config import PostprocessingConfig
+from datafusion.constants import CONFIG_PATH
 from datafusion.database.db_settings import DBSettings
 from datafusion.database.session import get_engine
 from datafusion.postprocessing.assign_termo_class import run_assign_termo_class
@@ -24,12 +25,12 @@ setup_logging()
 _logger = logging.getLogger(__name__)
 
 
-def get_base_directories(terc: str) -> dict[str, Path]:
+def get_base_directories(terc: str, path: Path) -> dict[str, Path]:
     """
     Returns: Path to the base city directory, where all postprocessing files are stored.
     """
-    output_base_dir = Path("output") / terc / "postprocessing"
-    input_base_dir = Path("input") / terc / "postprocessing"
+    output_base_dir = path / terc / "postprocessing"
+    input_base_dir = path / terc / "postprocessing"
     input_base_dir.mkdir(parents=True, exist_ok=True)
     output_base_dir.mkdir(parents=True, exist_ok=True)
 
@@ -49,7 +50,7 @@ class Postprocessing(Runner):
     def run(self) -> None:
         _logger.info("Postprocessing started")
 
-        io_dirs = get_base_directories(self.config.terc)
+        io_dirs = get_base_directories(self.config.terc, self.config.output_path)
         input_dir, output_dir = io_dirs["input"], io_dirs["output"]
 
         _logger.info("Step 1/6: creating_operat_losowania...")
@@ -103,7 +104,7 @@ def postprocessing_runner(config_path: Path) -> None:
 @click.option(
     "-c",
     "--config",
-    default=Path("configs/config.yml"),
+    default=Path(CONFIG_PATH),
     type=click.Path(exists=True, dir_okay=False),
     help="Path to config.yml",
 )

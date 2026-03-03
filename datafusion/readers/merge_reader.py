@@ -18,8 +18,8 @@ from datafusion.ceeb_bdot_merger.clean_address_functions import (
 )
 from datafusion.ceeb_bdot_merger.heat_source_analyzer import HeatSourceAnalyzer
 from datafusion.ceeb_bdot_merger.joining_functions import magic_join
+from datafusion.configs.global_config import GlobalConfig
 from datafusion.configs.merge_config import MergeConfig
-from datafusion.configs.report_config import ReportConfig
 from datafusion.constants import (
     TABLE_CEEB_CLASSES,
     TABLE_CEEB_DEVICES,
@@ -68,7 +68,7 @@ class MergeReader:
 
     def _load_buildings_report(self) -> pd.DataFrame:
         report_handler = Reporting(
-            config=ReportConfig(terc=self.config.terc, output_path=None),
+            config=GlobalConfig(terc=self.config.terc),
             db_engine=self.engine,
         )  # lightweight config
         return report_handler.run()

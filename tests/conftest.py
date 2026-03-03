@@ -15,7 +15,6 @@ from datafusion.configs.kiut_config import KIUTConfig
 from datafusion.configs.merge_config import MergeConfig
 from datafusion.configs.postprocessing_config import PostprocessingConfig
 from datafusion.configs.pvgis_config import PVGISConfig
-from datafusion.configs.report_config import ReportConfig
 from datafusion.database.db_settings import DBSettings
 from tests.mock_configs import (
     ADDRESS_CONFIG,
@@ -27,7 +26,6 @@ from tests.mock_configs import (
     MERGE_CONFIG,
     POSTPROCESSING_CONFIG,
     PVGIS_CONFIG,
-    REPORT_CONFIG,
 )
 
 logger = logging.getLogger(__name__)
@@ -56,7 +54,6 @@ def mock_config() -> Config:
         kiut=KIUTConfig(**KIUT_CONFIG),
         ceeb=CEEBConfig(**CEEB_CONFIG),
         address=AddressConfig(**ADDRESS_CONFIG),
-        report=ReportConfig(**REPORT_CONFIG),
         pvgis=PVGISConfig(**PVGIS_CONFIG),
         merge_config=MergeConfig(**MERGE_CONFIG),
         postprocessing=PostprocessingConfig(**POSTPROCESSING_CONFIG),

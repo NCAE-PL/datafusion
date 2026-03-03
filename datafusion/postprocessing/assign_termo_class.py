@@ -6,6 +6,7 @@ from pathlib import Path
 import pandas as pd
 from sqlalchemy.engine import Engine
 
+from datafusion import get_resource_path
 from datafusion.configs.postprocessing_config import PostprocessingConfig
 from datafusion.constants import TABLE_BUILDING_INVENTORY, TABLE_SAMPLED_BUILDINGS
 from datafusion.postprocessing.helpers.helpers_assign_termo import (
@@ -172,7 +173,7 @@ def load_evaluation_tables(
     - roof_scoring_table: filtered + first column renamed to 'Dach'
     - age_scoring_table : filtered + first column renamed to 'Wiek_budynku_p_modern'
     """
-    evaluation_workbook_path = (Path("input") / "punktacja_termo.xlsx").resolve()
+    evaluation_workbook_path = get_resource_path("punktacja_termo.xlsx")
     if not evaluation_workbook_path.exists():
         raise FileNotFoundError(f"Evaluation workbook not found: {evaluation_workbook_path}")
 

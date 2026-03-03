@@ -1,5 +1,4 @@
 import logging
-from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtGui import QFont
@@ -16,6 +15,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from datafusion.constants import CONFIG_PATH
 from datafusion.runners.all_runner import run_all
 from datafusion.utils.setup_logging import setup_logging
 
@@ -40,8 +40,7 @@ class PipelineWorker(QThread):
             self.log_signal.emit("Processing started...")
 
             # Run the all_runner with the provided config and TERC code
-            config_path = Path("configs/config.yml")
-            run_all(config_path, self.terc_code)
+            run_all(CONFIG_PATH)
 
             # Update GUI to show completion
             message = f"Pipeline completed successfully for TERC: {self.terc_code}"
@@ -51,6 +50,7 @@ class PipelineWorker(QThread):
         except Exception as e:
             error_msg = f"Error running pipeline: {str(e)}"
             _logger.error(error_msg)
+            _logger.exception(e)
             self.log_signal.emit(error_msg)
             self.finished_signal.emit(False, error_msg)
 

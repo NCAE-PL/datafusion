@@ -13,7 +13,7 @@ from retrying import retry
 
 logger = logging.getLogger(__name__)
 
-MAX_RETRIES = 10
+MAX_RETRIES = 5
 WAIT_MS = 0
 TIMEOUT = 5
 
@@ -60,7 +60,7 @@ class WebMapServiceBulk:
             result["image"] = res.read()
         except Exception as e:
             result["error"] = str(e)
-            logger.exception("Exception occured for bbox %s", bbox)
+            logger.error("Exception occurred for bbox %s: %s", bbox, str(e))
         return result
 
     def getmaps(self, bboxes: Sequence[Bbox_T], *args, **kwargs):
@@ -72,5 +72,9 @@ class WebMapServiceBulk:
         func = partial(self._get_single_map, *args, **kwargs)
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=self.max_workers) as executor:
-            res = executor.map(func, bboxes)
+            try:
+                res = executor.map(func, bboxes)
+            except Exception as e:
+                logger.exception("Exception occured while getting maps: %s", e)
+                raise
         return res

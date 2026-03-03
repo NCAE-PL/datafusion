@@ -1,18 +1,39 @@
 ---
+# DataFusion Docker Compose Configuration
+# Core services run by default, Airflow services are optional via profile
+
 x-database-common:
   &database-env
-  POSTGRES_HOST: ${POSTGRES_HOST}
+  POSTGRES_HOST: ${DOCKER_POSTGRES_HOST}
   POSTGRES_USER: ${POSTGRES_USER}
   POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
   POSTGRES_DB: ${POSTGRES_DB}
   POSTGRES_PORT: ${POSTGRES_PORT}
   POSTGRES_DB_AIRFLOW: ${POSTGRES_DB_AIRFLOW}
 
+x-core-common:
+  &core-common
+  build:
+    context: .
+    dockerfile: Dockerfile
+  environment:
+    <<: *database-env
+    DISPLAY: ${DISPLAY}
+    LOCAL_INPUT_DIR: ${LOCAL_INPUT_DIR}
+    DATAFUSION_INPUT_DIR: ${DATAFUSION_INPUT_DIR}
+    LOG_CFG: ${LOG_CFG:-logging.yml}
+  volumes:
+    - /tmp/.X11-unix:/tmp/.X11-unix:ro
+    - ./input:/app/input:rw
+    - ./scripts:/app/scripts:ro
+    - ./configs:/app/configs:ro
+    - ./output:/app/output:rw
+
 x-airflow-common:
   &airflow-common
   build:
     context: .
-    dockerfile: Dockerfile
+    dockerfile: Dockerfile_airflow
   environment:
     &airflow-common-env
     <<: *database-env
@@ -27,25 +48,24 @@ x-airflow-common:
     LOCAL_INPUT_DIR: ${LOCAL_INPUT_DIR}
     DATAFUSION_INPUT_DIR: ${DATAFUSION_INPUT_DIR}
   volumes:
-    - datafusion-input:${LOCAL_INPUT_DIR}:${DATAFUSION_INPUT_DIR}
-
+    - datafusion-input:${DATAFUSION_INPUT_DIR}
   depends_on:
     &airflow-common-depends-on
     db:
       condition: service_healthy
 
 services:
+  # ===========================================
+  # Database Service (Always Available)
+  # ===========================================
   db:
-    image: docker.nexus.services.idea.edu.pl/datafusion/db:latest
-    # Uncomment to build from Dockerfile
-    #    build:
-    #      context: .
-    #      dockerfile: Dockerfile_db
+    container_name: datafusion-db
+    image: postgis/postgis:12-3.5
     environment:
       <<: *database-env
+      POSTGRES_DB_AIRFLOW: ${POSTGRES_DB_AIRFLOW}
     ports:
       - "${POSTGRES_PORT}:${POSTGRES_PORT}"
-    # TODO: fix healthcheck so that it runs after postgis procedures are added
     healthcheck:
       test: "pg_isready -U $POSTGRES_USER -p $POSTGRES_PORT && psql -U $POSTGRES_USER -d $POSTGRES_DB -c 'SELECT 1;'"
       interval: 15s
@@ -53,30 +73,65 @@ services:
       start_period: 120s
     volumes:
       - db-volume:/var/lib/postgresql/data
+      - ./configs:/etc/datafusion:ro
 
-  db_migration:
-    <<: *airflow-common
-    environment:
-      <<: *database-env
-    entrypoint: /bin/bash
-    # TODO: remove sleep when db healthcheck is repaired
-    command:
-      - -c
-      - |
-        sleep 30
-        python -m alembic upgrade head
-    working_dir: /home/airflow/datafusion
+  # ===========================================
+  # Core Application Services (Default)
+  # ===========================================
+  core:
+    <<: *core-common
+    container_name: datafusion-core
     depends_on:
       db:
         condition: service_healthy
+    profiles:
+      - core
+    command: ["all_runner"]
 
+  gui:
+    <<: *core-common
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: gui
+    container_name: datafusion-gui
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *database-env
+      DISPLAY: ${DISPLAY}
+      QT_QPA_PLATFORM: xcb
+      # Disable shared memory (not available over network X11)
+      QT_X11_NO_MITSHM: 1
+    profiles:
+      - gui
+    command: ["start"]
+
+  # ===========================================
+  # Airflow Services (Optional - use --profile airflow)
+  # ===========================================
   airflow-init:
     <<: *airflow-common
+    container_name: datafusion-airflow-init
+    profiles:
+      - airflow
     entrypoint: /bin/bash
     # yamllint disable rule:line-length
     command:
       - -c
       - |
+        # Create Airflow database if it doesn't exist
+        echo "Creating database $POSTGRES_DB_AIRFLOW with owner $POSTGRES_USER..."
+        if ! psql -h "$POSTGRES_HOST" -U "$POSTGRES_USER" -d "$POSTGRES_DB" -lqt | cut -d \| -f 1 | grep -qw "$POSTGRES_DB_AIRFLOW"; then
+          psql -v ON_ERROR_STOP=1 -h "$POSTGRES_HOST" -U "$POSTGRES_USER" -d "$POSTGRES_DB" <<-EOF
+            CREATE DATABASE $POSTGRES_DB_AIRFLOW OWNER $POSTGRES_USER;
+          EOF
+        else
+          echo "Database $POSTGRES_DB_AIRFLOW already exists."
+        fi
+        echo "Database $POSTGRES_DB_AIRFLOW ready."
+
         if [[ -z "${AIRFLOW_UID}" ]]; then
           echo
           echo -e "\033[1;33mWARNING!!!: AIRFLOW_UID not set!\e[0m"
@@ -136,6 +191,9 @@ services:
 
   airflow-scheduler:
     <<: *airflow-common
+    container_name: datafusion-airflow-scheduler
+    profiles:
+      - airflow
     command: scheduler
     healthcheck:
       test: ["CMD", "curl", "--fail", "http://localhost:8974/health"]
@@ -149,9 +207,11 @@ services:
       airflow-init:
         condition: service_completed_successfully
 
-
   airflow-triggerer:
     <<: *airflow-common
+    container_name: datafusion-airflow-triggerer
+    profiles:
+      - airflow
     command: triggerer
     healthcheck:
       test: [ "CMD-SHELL", 'airflow jobs check --job-type TriggererJob --hostname "$${HOSTNAME}"' ]
@@ -167,9 +227,12 @@ services:
 
   airflow-webserver:
     <<: *airflow-common
+    container_name: datafusion-airflow-webserver
+    profiles:
+      - airflow
     command: webserver
     ports:
-        - "8080:8080"
+      - "8080:8080"
     healthcheck:
       test: [ "CMD", "curl", "--fail", "http://localhost:8080/health" ]
       interval: 30s
@@ -181,17 +244,16 @@ services:
       <<: *airflow-common-depends-on
       airflow-init:
         condition: service_completed_successfully
-      db_migration:
-        condition: service_completed_successfully
 
   airflow-cli:
     <<: *airflow-common
+    container_name: datafusion-airflow-cli
     profiles:
+      - airflow
       - debug
     environment:
       <<: *airflow-common-env
       CONNECTION_CHECK_MAX_COUNT: "0"
-      # Workaround for entrypoint issue. See: https://github.com/apache/airflow/issues/16252
     command:
       - bash
       - -c

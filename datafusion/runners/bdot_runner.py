@@ -6,6 +6,7 @@ from sqlalchemy.engine import Engine
 
 from datafusion.configs.bdot_config import BDOTConfig
 from datafusion.configs.config import Config
+from datafusion.constants import CONFIG_PATH
 from datafusion.database.db_settings import DBSettings
 from datafusion.database.session import get_engine
 from datafusion.readers.bdot_reader import BDOTReader
@@ -52,7 +53,7 @@ def bdot_run(config: Path) -> None:
 @click.option(
     "-c",
     "--config",
-    default=Path("configs/config.yml"),
+    default=Path(CONFIG_PATH),
     type=click.Path(exists=True, dir_okay=False),
 )
 def bdot_runner_cli(config: Path) -> None:

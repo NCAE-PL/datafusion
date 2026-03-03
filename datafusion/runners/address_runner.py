@@ -6,6 +6,7 @@ from sqlalchemy.engine import Engine
 
 from datafusion.configs.address_config import AddressConfig
 from datafusion.configs.config import Config
+from datafusion.constants import CONFIG_PATH
 from datafusion.database.db_settings import DBSettings
 from datafusion.database.session import get_engine
 from datafusion.readers.address_reader import AddressReader
@@ -53,7 +54,7 @@ def address_runner(config_path: Path):
 @click.option(
     "-c",
     "--config",
-    default=Path("configs/config.yml"),
+    default=Path(CONFIG_PATH),
     type=click.Path(exists=True, dir_okay=False),
 )
 def address_runner_cli(config: Path) -> None:

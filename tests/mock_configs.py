@@ -99,9 +99,10 @@ ADDRESS_CONFIG = {
     "geometry_column_name": "pozycja",
 }
 
-GLOBAL_CONFIG = {"terc": "1863011"}
-
-REPORT_CONFIG = {"terc": "1863011", "output_path": None}
+GLOBAL_CONFIG = {
+    "terc": "1863011",
+    "output_path": "output/test",
+}
 
 PVGIS_CONFIG = {
     "lat": 52.403,
@@ -306,4 +307,5 @@ MERGE_CONFIG = {
 
 POSTPROCESSING_CONFIG = {
     "terc": "1863011",
+    "output_path": "output/test",
 }

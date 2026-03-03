@@ -6,7 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
-from datafusion.configs.report_config import ReportConfig
+from datafusion.configs.global_config import GlobalConfig
 from datafusion.reporting.constants import (
     BUD_UWZGLEDNIANY_POWYZEJ,
     CZY_OGRZEWANY,
@@ -46,7 +46,7 @@ class ReportError(Exception):
 
 
 class Reporting:
-    def __init__(self, config: ReportConfig, db_engine: Engine) -> None:
+    def __init__(self, config: GlobalConfig, db_engine: Engine) -> None:
         self.config = config
         self.db_engine = db_engine
 
@@ -56,7 +56,7 @@ class Reporting:
         """
 
         extended_data = self._create_buildings_report()
-        output_path = self.config.output_path
+        output_path = self.config.output_folder
         if extended_data.empty:
             _logger.info(f"No data for given terc: '{self.config.terc}' in the database!")
             return pd.DataFrame()
@@ -124,19 +124,13 @@ class Reporting:
         Returns:
             - Dataframe with raw data from db.
         """
-        # Determine which function to use
-        if self.config.use_safe_mode:
-            _logger.info(f"Safe mode enabled for TERC {self.config.terc}. Using ST_Distance-based ordering.")
-            func_name = "get_gis_data_for_given_terc_safe"
-            data = self._fetch_from_db(func_name)
-        else:
-            # Try fast path first
-            try:
-                data = self._fetch_from_db("get_gis_data_for_given_terc")
-            except (SQLAlchemyError, ReportError) as e:
-                _logger.warning(f"Optimized function failed, trying fallback: {str(e)[:100]}")
-                data = self._fetch_from_db("get_gis_data_for_given_terc_safe")
-                _logger.info(f"Fallback query completed for TERC {self.config.terc} ")
+        # Try fast path first
+        try:
+            data = self._fetch_from_db("get_gis_data_for_given_terc")
+        except (SQLAlchemyError, ReportError) as e:
+            _logger.warning(f"Optimized function failed, trying fallback: {str(e)[:100]}")
+            data = self._fetch_from_db("get_gis_data_for_given_terc_safe")
+            _logger.info(f"Fallback query completed for TERC {self.config.terc} ")
 
         # Process the data
         data[FUNKCJA_SZCZEGOLOWA_1] = data[FUNKCJA_SZCZEGOLOWA].str[0]
