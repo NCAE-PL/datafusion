@@ -41,6 +41,35 @@ def get_kiut_layer_by_name(db_engine: Engine, layer_name: str) -> KIUTLayer:
         return obj
 
 
+def get_postprocessing_state(terc: str, engine: Engine) -> dict | None:
+    """Get postprocessing state from import_metadata table."""
+    with SessionContext(engine) as session:
+        meta = session.query(ImportMetadata).filter(ImportMetadata.table_name == f"postprocessing_{terc}").first()
+        if meta and meta.meta:
+            return meta.meta
+        return None
+
+
+def save_postprocessing_state(
+    terc: str,
+    step: int,
+    status: str,
+    engine: Engine,
+) -> None:
+    """Save postprocessing state to import_metadata table."""
+    with SessionContext(engine) as session:
+        meta = session.query(ImportMetadata).filter(ImportMetadata.table_name == f"postprocessing_{terc}").first()
+
+        data = {"step": step, "status": status}
+
+        if meta:
+            meta.meta = data
+        else:
+            obj = ImportMetadata(table_name=f"postprocessing_{terc}", meta=data)
+            session.add(obj)
+        session.commit()
+
+
 def get_kiut_layer_name_to_id_dict(session: Session) -> dict[str, int]:
     return {obj.name: obj.id for obj in session.query(KIUTLayer).all()}
 

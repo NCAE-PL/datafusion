@@ -173,6 +173,10 @@ def build_operat_a(operat_a_with_trash_input: pd.DataFrame, ratio_threshold_a: f
         .reset_index(name="suma_wag")
     )
 
+    for col in GROUPING_COLUMNS_OPERAT_A:
+        if col in operat_a.columns and trash_groups[col].dtype != operat_a[col].dtype:
+            trash_groups[col] = trash_groups[col].astype(operat_a[col].dtype)
+
     total_weight = trash_groups["suma_wag"].sum()
     if total_weight == 0 or pd.isna(total_weight):
         logger.warning("A: sum of weights in groups = 0/NaN – I am disregarding hot water exchanges.")

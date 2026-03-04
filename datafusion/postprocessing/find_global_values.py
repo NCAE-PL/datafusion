@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -13,6 +14,8 @@ from datafusion.utils.crud import load_dataframe_from_db
 from datafusion.utils.validation import require_columns
 
 _logger = logging.getLogger(__name__)
+
+GLOBAL_VALUES_FILENAME = "global_values.csv"
 
 # ---------------------------
 # Inputs
@@ -351,16 +354,26 @@ def build_residential_area(
 def run_find_global_values(
     engine: Engine,
     config: PostprocessingConfig,
+    output_dir: Path | None = None,
 ) -> pd.DataFrame:
     """
     Compute global residential-area values using BDOT and sampling frames.
 
     Args:
-        config : PostprocessingConfig instance.
+        engine: SQLAlchemy engine for database connection.
+        config: PostprocessingConfig instance.
+        output_dir: Optional output directory for caching results to CSV.
 
     Returns:
         DataFrame with global values.
     """
+    cache_path = None
+    if output_dir:
+        cache_path = output_dir / GLOBAL_VALUES_FILENAME
+        if cache_path.exists():
+            _logger.info("Loading global_values from cached file: %s", cache_path)
+            return pd.read_csv(cache_path)
+
     params = config.params
     gus_factor = float(params.gus_factor)
 
@@ -375,6 +388,9 @@ def run_find_global_values(
         key_name="powierzchnia_mieszkalna",
     )
 
+    if cache_path:
+        output.to_csv(cache_path, index=False)
+        _logger.info("Cached global_values to: %s", cache_path)
+
     _logger.info("Computed find_global_values - returning DataFrame.")
-    return output
     return output

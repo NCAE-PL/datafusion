@@ -19,6 +19,7 @@ from datafusion.postprocessing.find_global_values import run_find_global_values
 from datafusion.postprocessing.protostrefy import run_protostrefy
 from datafusion.postprocessing.sampling_miasta import run_sampling_miasta
 from datafusion.runners.runner import Runner
+from datafusion.utils.crud import get_postprocessing_state, save_postprocessing_state
 from datafusion.utils.setup_logging import setup_logging
 
 setup_logging()
@@ -47,28 +48,54 @@ class Postprocessing(Runner):
         super().__init__(config=config, engine=engine)
         self.db_settings = db_settings
 
+    def _load_state(self) -> dict | None:
+        """Load postprocessing state from database."""
+        return get_postprocessing_state(self.config.terc, self.engine)
+
+    def _save_state(self, step: int, status: str) -> None:
+        """Save postprocessing state to database."""
+        save_postprocessing_state(
+            terc=self.config.terc,
+            step=step,
+            status=status,
+            engine=self.engine,
+        )
+
     def run(self) -> None:
         _logger.info("Postprocessing started")
+
+        state = self._load_state()
+        is_resumed = state and state.get("status") == "paused"
+
+        if is_resumed:
+            _logger.info("Resuming from paused state (step 4)")
 
         io_dirs = get_base_directories(self.config.terc, self.config.output_path)
         input_dir, output_dir = io_dirs["input"], io_dirs["output"]
 
-        _logger.info("Step 1/6: creating_operat_losowania...")
-        run_creating_operat_losowania(self.engine, self.config)
+        if not is_resumed:
+            _logger.info("Step 1/6: creating_operat_losowania...")
+            run_creating_operat_losowania(self.engine, self.config)
 
-        _logger.info("Step 2/6: find_global_values...")
-        global_values = run_find_global_values(self.engine, self.config)
+            _logger.info("Step 2/6: find_global_values...")
+            global_values = run_find_global_values(self.engine, self.config, output_dir)
 
-        _logger.info("Step 3/6: sampling_miasta...")
-        run_sampling_miasta(output_dir, self.engine, self.config)
+            _logger.info("Step 3/6: sampling_miasta...")
+            run_sampling_miasta(output_dir, self.engine, self.config)
 
-        # Pause for manual visual inventory - user needs to provide data in input folder
-        _logger.warning("=" * 60)
-        _logger.warning("ACTION REQUIRED: Please place data files in folder:")
-        _logger.warning("  %s", input_dir + "/inventory_files/")
-        _logger.warning("After placing the files, press Enter to continue...")
-        _logger.warning("=" * 60)
-        input("Press Enter to continue after placing data files in input folder...")
+            self._save_state(3, "paused")
+            _logger.warning("=" * 60)
+            _logger.warning("ACTION REQUIRED: Please place data files in folder:")
+            _logger.warning("  %s/inventory_files/", input_dir)
+            _logger.warning("After placing the files, press Enter to continue...")
+            _logger.warning("OR type 'exit' or just 'q' to close and resume later...")
+            _logger.warning("=" * 60)
+            user_input = input("Press Enter to continue after placing data files in input folder...")
+            if user_input.strip().lower() == "exit" or user_input.strip().lower() == "q":
+                _logger.info("Exiting. Run again to resume from this point.")
+                return
+        else:
+            global_values = run_find_global_values(self.engine, self.config, output_dir)
 
         _logger.info("Step 4/6: assign_termo_class...")
         run_assign_termo_class(input_dir, self.engine, self.config)
@@ -82,7 +109,8 @@ class Postprocessing(Runner):
         _logger.info("Step 6/6: protostrefy...")
         run_protostrefy(output_dir, self.engine, self.config)
 
-        _logger.info(" 🏁Postprocessing finished")
+        self._save_state(6, "completed")
+        _logger.info(" 🏁 Postprocessing successfully finished 🏁")
 
 
 def postprocessing_runner(config_path: Path) -> None:
