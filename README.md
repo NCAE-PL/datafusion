@@ -143,6 +143,39 @@ Run from your local environment:
 | `start` | Launch DataFusion GUI | - |
 | `all_runner` | Run full pipeline | - |
 
+> **Note:** Running commands out of order may cause errors due to dependencies.
+
+### Graphical User Interface (GUI)
+
+The GUI lets you run the full DataFusion pipeline without the CLI and monitor logs in a single window.
+
+#### Launch and use
+
+Start the GUI:
+
+```bash
+start
+```
+
+Step-by-step usage:
+
+1. Enter or confirm the TERC code (pre-filled from config if present).
+2. Select the CEEB files: Devices and Classes (`.csv`, `.xlsx`, `.xls`).
+3. (Optional) Enable report export to generate `buildings_report.xls`.
+4. Click "Uruchom" to run the full process and watch logs in the terminal panel. If the TERC code or inventory folder is missing, the GUI shows an error message.
+5. To run postprocessing script, choose the inventory folder and click "Uruchom z inwentaryzacja".
+
+ 
+
+TERC codes can be found on the official  [eTeryt](https://eteryt.stat.gov.pl/eTeryt/rejestr_teryt/udostepnianie_danych/baza_teryt/uzytkownicy_indywidualni/wyszukiwanie/wyszukiwanie.aspx?contrast=default).
+
+#### How it works
+
+- The GUI loads YAML configuration and pre-fills fields.
+- It validates inputs and persists updates to configuration files.
+- It runs the selected module in the background and streams logs to the terminal panel.
+- GUI styles live in [datafusion/gui/style.qss](datafusion/gui/style.qss).
+
 ### Configuration
 
 The configuration system uses a modular structure with a global `terc` code that is automatically injected into all sub-configurations.
@@ -150,6 +183,7 @@ The configuration system uses a modular structure with a global `terc` code that
 For detailed configuration documentation, see [configs/README.md](configs/README.md).
 
 **Key configuration files:**
+
 - `configs/config.yml` - Main entry point that imports all sub-configurations
 - `configs/global.yml` - Global settings (TERC code)
 - `configs/data_sources/` - Data source configurations (BDOT, Borders, KIUT, CEEB, Address, PVGIS)
