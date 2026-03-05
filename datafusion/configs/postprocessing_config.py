@@ -242,6 +242,7 @@ class PostprocessingConfig(BaseModel):
     """Complete postprocessing configuration."""
 
     terc: str
+    input_path: Path
     output_path: Path
     thresholds: ThresholdsSubConfig = ThresholdsSubConfig()
     normalize: NormalizeConfig = NormalizeConfig()

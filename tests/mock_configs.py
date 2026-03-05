@@ -307,5 +307,6 @@ MERGE_CONFIG = {
 
 POSTPROCESSING_CONFIG = {
     "terc": "1863011",
+    "input_path": "output/test",
     "output_path": "output/test",
 }

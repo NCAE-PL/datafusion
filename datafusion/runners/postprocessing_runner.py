@@ -26,12 +26,12 @@ setup_logging()
 _logger = logging.getLogger(__name__)
 
 
-def get_base_directories(terc: str, path: Path) -> dict[str, Path]:
+def get_base_directories(terc: str, config: PostprocessingConfig) -> dict[str, Path]:
     """
     Returns: Path to the base city directory, where all postprocessing files are stored.
     """
-    output_base_dir = path / terc / "postprocessing"
-    input_base_dir = path / terc / "postprocessing"
+    output_base_dir = config.output_path / terc / "postprocessing"
+    input_base_dir = config.input_path / terc / "postprocessing"
     input_base_dir.mkdir(parents=True, exist_ok=True)
     output_base_dir.mkdir(parents=True, exist_ok=True)
 
@@ -70,7 +70,7 @@ class Postprocessing(Runner):
         if is_resumed:
             _logger.info("Resuming from paused state (step 4)")
 
-        io_dirs = get_base_directories(self.config.terc, self.config.output_path)
+        io_dirs = get_base_directories(self.config.terc, self.config)
         input_dir, output_dir = io_dirs["input"], io_dirs["output"]
 
         if not is_resumed:

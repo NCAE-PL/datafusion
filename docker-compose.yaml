@@ -20,14 +20,14 @@ x-core-common:
     <<: *database-env
     DISPLAY: ${DISPLAY}
     LOCAL_INPUT_DIR: ${LOCAL_INPUT_DIR}
-    DATAFUSION_INPUT_DIR: ${DATAFUSION_INPUT_DIR}
+    LOCAL_OUTPUT_DIR: ${LOCAL_OUTPUT_DIR}
     LOG_CFG: ${LOG_CFG:-logging.yml}
   volumes:
     - /tmp/.X11-unix:/tmp/.X11-unix:ro
-    - ./input:/app/input:rw
+    - ${LOCAL_INPUT_DIR}:/app/${LOCAL_INPUT_DIR}:rw
+    - ${LOCAL_OUTPUT_DIR}:/app/${LOCAL_OUTPUT_DIR}:rw
     - ./scripts:/app/scripts:ro
     - ./configs:/app/configs:ro
-    - ./output:/app/output:rw
 
 x-airflow-common:
   &airflow-common
@@ -46,9 +46,11 @@ x-airflow-common:
     AIRFLOW__WEBSERVER__SHOW_TRIGGER_FORM_IF_NO_PARAMS: "true"
     AIRFLOW__WEBSERVER__SECRET_KEY: ${SECRET_KEY}
     LOCAL_INPUT_DIR: ${LOCAL_INPUT_DIR}
-    DATAFUSION_INPUT_DIR: ${DATAFUSION_INPUT_DIR}
+    LOCAL_OUTPUT_DIR: ${LOCAL_OUTPUT_DIR}
   volumes:
-    - datafusion-input:${DATAFUSION_INPUT_DIR}
+    - ${LOCAL_INPUT_DIR}:/app/${LOCAL_INPUT_DIR}:rw
+    - ${LOCAL_OUTPUT_DIR}:/app/${LOCAL_OUTPUT_DIR}:rw
+
   depends_on:
     &airflow-common-depends-on
     db:

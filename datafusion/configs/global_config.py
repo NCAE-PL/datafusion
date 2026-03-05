@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from pydantic import BaseModel, field_validator
@@ -14,7 +15,8 @@ class GlobalConfig(BaseModel):
     """
 
     terc: str
-    output_folder: Path = Path("output")
+    output_folder: Path = Path(os.environ.get("LOCAL_OUTPUT_DIR", "output"))
+    input_folder: Path = Path(os.environ.get("LOCAL_INPUT_DIR", "input"))
 
     @field_validator("output_folder", mode="before")
     @classmethod

@@ -95,32 +95,7 @@ class Config(BaseModel):
                 global_config_data = config.pop("global", {})
                 global_config = GlobalConfig(**global_config_data)
 
-                # Inject global TERC into sub-configs that need it
-                terc = global_config.terc
-                output_folder = global_config.output_folder
-
-                # Update configs that use TERC
-                if "bdot" in config:
-                    config["bdot"]["terc"] = terc
-                if "kiut" in config:
-                    config["kiut"]["terc"] = terc
-                if "ceeb" in config:
-                    config["ceeb"]["terc"] = terc
-                if "address" in config:
-                    config["address"]["terc"] = terc
-                if "borders" in config:
-                    config["borders"]["terc"] = terc
-                if "merge_config" in config:
-                    config["merge_config"]["terc"] = terc
-                    config["merge_config"]["output_path"] = output_folder
-                if "postprocessing" in config:
-                    config["postprocessing"]["terc"] = terc
-                    config["postprocessing"]["output_path"] = output_folder
-
-                # Update configs that use output_folder
-
-                # Add global_config back to the config dict
-                config["global_config"] = global_config
+                cls._inject_global_config(config, global_config)
 
                 return Config(**config)
         except yaml.YAMLError as e:
@@ -143,30 +118,7 @@ class Config(BaseModel):
                 global_config_data = config.pop("global", {})
                 global_config = GlobalConfig(**global_config_data)
 
-                # Inject global TERC into sub-configs that need it
-                terc = global_config.terc
-                output_folder = global_config.output_folder
-
-                # Update configs that use TERC
-                if "bdot" in config:
-                    config["bdot"]["terc"] = terc
-                if "kiut" in config:
-                    config["kiut"]["terc"] = terc
-                if "ceeb" in config:
-                    config["ceeb"]["terc"] = terc
-                if "address" in config:
-                    config["address"]["terc"] = terc
-                if "borders" in config:
-                    config["borders"]["terc"] = terc
-                if "merge_config" in config:
-                    config["merge_config"]["terc"] = terc
-                    config["merge_config"]["output_path"] = output_folder
-                if "postprocessing" in config:
-                    config["postprocessing"]["terc"] = terc
-                    config["postprocessing"]["output_path"] = output_folder
-
-                # Add global_config back to the config dict
-                config["global_config"] = global_config
+                cls._inject_global_config(config, global_config)
 
                 return Config(**config)
         except json.JSONDecodeError as e:
@@ -174,3 +126,37 @@ class Config(BaseModel):
         finally:
             # Reset the current config directory
             _current_config_dir = None
+
+    @classmethod
+    def _inject_global_config(cls, config: dict, global_config: GlobalConfig) -> None:
+        """Inject global config values into sub-configs that need them.
+
+        Args:
+            config: The configuration dictionary to update.
+            global_config: The GlobalConfig object containing global values.
+        """
+        terc = global_config.terc
+        output_folder = global_config.output_folder
+        input_folder = global_config.input_folder
+
+        # Update configs that use TERC
+        if "bdot" in config:
+            config["bdot"]["terc"] = terc
+        if "kiut" in config:
+            config["kiut"]["terc"] = terc
+        if "ceeb" in config:
+            config["ceeb"]["terc"] = terc
+        if "address" in config:
+            config["address"]["terc"] = terc
+        if "borders" in config:
+            config["borders"]["terc"] = terc
+        if "merge_config" in config:
+            config["merge_config"]["terc"] = terc
+            config["merge_config"]["output_path"] = output_folder
+        if "postprocessing" in config:
+            config["postprocessing"]["terc"] = terc
+            config["postprocessing"]["output_path"] = output_folder
+            config["postprocessing"]["input_path"] = input_folder
+
+        # Add global_config back to the config dict
+        config["global_config"] = global_config

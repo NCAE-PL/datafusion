@@ -20,24 +20,7 @@ ENV_FILE=".env"
 # The following step is used to create environment variables for the project. 
 # The number of variables is larger than in template.env because the script is prepared for 
 # later extensions that can be implemented
-cat <<EOL > $ENV_FILE
-POSTGRES_PORT="5432"
-POSTGRES_HOST="localhost"
-POSTGRES_DB="postgres"
-POSTGRES_USER="postgres"
-POSTGRES_PASSWORD="postgres"
-POSTGRES_DB_AIRFLOW=airflow
-LOG_CFG=logging.yml
-
-AIRFLOW_USER_HOME_DIR=
-AIRFLOW_HOME=
-AIRFLOW__WEBSERVER__SHOW_TRIGGER_FORM_IF_NO_PARAMS=true
-AIRFLOW__CORE__LOAD_EXAMPLES=false
-DATAFUSION_HOME=
-LOCAL_INPUT_DIR=
-DATAFUSION_INPUT_DIR=/home/bgus/Work/DataFusion_sqlmoje/datafusion/datafusion_input
-MIASTO=Rzeszów
-EOL
+cp template.env $ENV_FILE
 echo "Environment variables have been written to $ENV_FILE"
 
 # Up the container with postgres database

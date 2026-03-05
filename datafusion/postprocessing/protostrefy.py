@@ -8,10 +8,12 @@ from sqlalchemy.engine import Engine
 
 from datafusion.configs.postprocessing_config import PostprocessingConfig
 from datafusion.postprocessing.helpers.helpers_estimations import _ensure_directory
+from datafusion.postprocessing.helpers.save_to_konfigurator import save_to_konfigurator
 from datafusion.utils.crud import load_dataframe_from_db
 from datafusion.utils.validation import require_columns
 
 logger = logging.getLogger(__name__)
+
 
 # ---------------------------
 # Constants
@@ -43,7 +45,6 @@ NUMERIC_COLUMNS = SHARE_COLUMNS + [
 
 BUILDING_TYPES_RESIDENTIAL = ["jednorodzinny", "wielorodzinny"]
 BUILDING_TYPES_NON_RESIDENTIAL = ["biuro", "handlowy", "inny"]
-
 
 # ---------------------------
 # Logic of EE division for residential buildings
@@ -149,7 +150,7 @@ def run_protostrefy(
         KeyError: If required columns are missing from input data.
     """
 
-    base = Path(base_directory).expanduser().resolve()
+    base_path = Path(base_directory).expanduser().resolve()
 
     params_config = config.params
     protozones_config = config.protostrefy
@@ -176,7 +177,7 @@ def run_protostrefy(
     if not isinstance(expected_columns, (list, tuple)) or not isinstance(new_columns, (list, tuple)):
         raise TypeError("protostrefy.expected_cols and protostrefy.new_cols must be lists in config.")
 
-    output_path = base / "strefy" / "protostrefy.xlsx"
+    output_path = base_path / "strefy" / "protostrefy.xlsx"
 
     living_electricity_config = protozones_config.ee_living
     try:
@@ -296,5 +297,8 @@ def run_protostrefy(
         combined_zones.to_excel(writer, index=False, sheet_name="protostrefy")
 
     logger.info("protostrefy: saved in %s", output_path)
+
+    # Save to konfigurator Excel file
+    save_to_konfigurator(combined_zones, output_path=base_path)
 
     return combined_zones
