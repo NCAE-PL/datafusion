@@ -19,7 +19,7 @@ from datafusion.postprocessing.find_global_values import run_find_global_values
 from datafusion.postprocessing.protostrefy import run_protostrefy
 from datafusion.postprocessing.sampling_miasta import run_sampling_miasta
 from datafusion.runners.runner import Runner
-from datafusion.utils.crud import get_postprocessing_state, save_postprocessing_state
+from datafusion.utils.crud import get_process_state, save_process_state
 from datafusion.utils.setup_logging import setup_logging
 
 setup_logging()
@@ -44,17 +44,20 @@ def get_base_directories(terc: str, config: PostprocessingConfig) -> dict[str, P
 class Postprocessing(Runner):
     """Runner of postprocessing"""
 
+    PROCESS_NAME = "postprocessing"
+
     def __init__(self, config: PostprocessingConfig, engine: Engine, db_settings: DBSettings) -> None:
         super().__init__(config=config, engine=engine)
         self.db_settings = db_settings
 
     def _load_state(self) -> dict | None:
         """Load postprocessing state from database."""
-        return get_postprocessing_state(self.config.terc, self.engine)
+        return get_process_state(self.PROCESS_NAME, self.config.terc, self.engine)
 
     def _save_state(self, step: int, status: str) -> None:
         """Save postprocessing state to database."""
-        save_postprocessing_state(
+        save_process_state(
+            process_name=self.PROCESS_NAME,
             terc=self.config.terc,
             step=step,
             status=status,

@@ -41,31 +41,32 @@ def get_kiut_layer_by_name(db_engine: Engine, layer_name: str) -> KIUTLayer:
         return obj
 
 
-def get_postprocessing_state(terc: str, engine: Engine) -> dict | None:
-    """Get postprocessing state from import_metadata table."""
+def get_process_state(process_name: str, terc: str, engine: Engine) -> dict | None:
+    """Get process state from import_metadata table."""
     with SessionContext(engine) as session:
-        meta = session.query(ImportMetadata).filter(ImportMetadata.table_name == f"postprocessing_{terc}").first()
+        meta = session.query(ImportMetadata).filter(ImportMetadata.table_name == f"{process_name}_{terc}").first()
         if meta and meta.meta:
             return meta.meta
         return None
 
 
-def save_postprocessing_state(
+def save_process_state(
+    process_name: str,
     terc: str,
     step: int,
     status: str,
     engine: Engine,
 ) -> None:
-    """Save postprocessing state to import_metadata table."""
+    """Save process state to import_metadata table."""
     with SessionContext(engine) as session:
-        meta = session.query(ImportMetadata).filter(ImportMetadata.table_name == f"postprocessing_{terc}").first()
+        meta = session.query(ImportMetadata).filter(ImportMetadata.table_name == f"{process_name}_{terc}").first()
 
         data = {"step": step, "status": status}
 
         if meta:
             meta.meta = data
         else:
-            obj = ImportMetadata(table_name=f"postprocessing_{terc}", meta=data)
+            obj = ImportMetadata(table_name=f"{process_name}_{terc}", meta=data)
             session.add(obj)
         session.commit()
 

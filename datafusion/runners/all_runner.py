@@ -2,6 +2,7 @@ import logging
 from pathlib import Path
 
 import click
+from sqlalchemy.engine import Engine
 
 from datafusion.configs.config import Config
 from datafusion.constants import CONFIG_PATH
@@ -13,13 +14,39 @@ from datafusion.runners.ceeb_runner import ceeb_runner
 from datafusion.runners.kiut_runner import run_kiut
 from datafusion.runners.merge_runner import merge_runner
 from datafusion.runners.postprocessing_runner import postprocessing_runner
-from datafusion.runners.report_runner import run_report
-from datafusion.utils.crud import get_postprocessing_state
+from datafusion.utils.crud import get_process_state, save_process_state
 from datafusion.utils.setup_logging import setup_logging
 
 setup_logging()
 
 _logger = logging.getLogger(__name__)
+
+PROCESS_NAME = "all_steps"
+
+
+def _run_data_fetch(config_path: Path, terc: str, engine: Engine) -> None:
+    """Run steps 1-5 of the datafusion pipeline."""
+    # Run BDOT
+    _logger.info("Step 1/7: Running BDOT")
+    bdot_run(config_path)
+
+    # Run borders
+    _logger.info("Step 2/7: Running borders")
+    import_borders(config_path)
+
+    # Run PRG (address runner)
+    _logger.info("Step 3/7: Running PRG")
+    address_runner(config_path)
+
+    # Run KIUT
+    _logger.info("Step 4/7: Running KIUT")
+    run_kiut(config_path)
+
+    # Run CEEB
+    _logger.info("Step 5/7: Running CEEB")
+    ceeb_runner(config_path)
+
+    save_process_state(PROCESS_NAME, terc, 5, "completed", engine)
 
 
 def run_all(config_path: Path, force_from_start: bool = False) -> None:
@@ -30,45 +57,25 @@ def run_all(config_path: Path, force_from_start: bool = False) -> None:
     terc = config.postprocessing.terc
     engine = get_engine()
 
-    if not force_from_start:
-        state = get_postprocessing_state(terc, engine)
-        if state and state.get("status") == "paused":
-            _logger.info("Found paused postprocessing state, resuming from postprocessing...")
-            postprocessing_runner(config_path)
-            _logger.info("Complete datafusion pipeline finished successfully")
-            return
-
     try:
-        # Run BDOT
-        _logger.info("Step 1/8: Running BDOT")
-        bdot_run(config_path)
+        # Check if steps 1-5 need to run
+        should_run_data_fetch = force_from_start
+        if not force_from_start:
+            state = get_process_state(PROCESS_NAME, terc, engine)
+            if state and state.get("status") == "completed":
+                _logger.info("Steps 1-5 already completed, skipping to step 6...")
+            else:
+                should_run_data_fetch = True
 
-        # Run borders
-        _logger.info("Step 2/8: Running borders")
-        import_borders(config_path)
-
-        # Run KIUT
-        _logger.info("Step 3/8: Running KIUT")
-        run_kiut(config_path)
-
-        # Run CEEB
-        _logger.info("Step 4/8: Running CEEB")
-        ceeb_runner(config_path)
-
-        # Run PRG (address runner)
-        _logger.info("Step 5/8: Running PRG")
-        address_runner(config_path)
-
-        # Run report
-        _logger.info("Step 6/8: Running report")
-        run_report(config)
+        if should_run_data_fetch:
+            _run_data_fetch(config_path, terc, engine)
 
         # Run merge
-        _logger.info("Step 7/8: Running merge")
+        _logger.info("Step 6/7: Running merge")
         merge_runner(config_path)
 
         # Run postprocessing
-        _logger.info("Step 8/8: Running postprocessing")
+        _logger.info("Step 7/7: Running postprocessing")
         postprocessing_runner(config_path)
 
         _logger.info("Complete datafusion pipeline finished successfully")
