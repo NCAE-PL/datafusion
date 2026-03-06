@@ -115,15 +115,15 @@ class AddressReader(Reader):
                 return meta_obj.id
             except Exception as e:
                 _logger.error(
-                    "Error while importing address points from %s (layer: %s). Changes are rolled back",
+                    "Error while importing address points from %s (layer: %s). Changes are rolled back: %s",
                     self.config.url,
                     self.config.layer_name,
+                    e,
                 )
-                _logger.error("Exception: %s", e, exc_info=True)
                 db.rollback()
                 if isinstance(e, (KeyError, ValueError, OSError)):
                     raise
-                raise RuntimeError(f"Failed to import address points from {self.config.url}: {e}") from e
+                raise RuntimeError(f"Failed to import address points from {self.config.url}: {e}") from None
 
     def _import_gml_to_staging_table(self, gml_content: bytes) -> None:
         """
