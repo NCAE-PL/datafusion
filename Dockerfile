@@ -7,10 +7,11 @@
 FROM python:3.12-slim-bookworm AS builder
 
 # Install uv
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+RUN pip install --no-cache-dir uv
 
 # UV specific environment variables
-ENV UV_NO_DEV=1 \
+ENV DEBIAN_FRONTEND=noninteractive \
+    UV_NO_DEV=1 \
     UV_LINK_MODE=copy \
     UV_COMPILE_BYTECODE=1 \
     UV_PYTHON_DOWNLOADS=never \
@@ -19,15 +20,12 @@ ENV UV_NO_DEV=1 \
 WORKDIR /app
 
 # Layer 1: Install dependencies only (cached)
+COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=${UV_CACHE_DIR} \
-    --mount=type=bind,source=uv.lock,target=uv.lock \
-    --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
     uv sync --locked --no-install-project --no-editable
 
 # Layer 2: Copy project and sync
-COPY pyproject.toml uv.lock ./
 COPY datafusion/ ./datafusion/
-
 RUN --mount=type=cache,target=${UV_CACHE_DIR} \
     uv sync --locked --no-editable
 
@@ -44,24 +42,20 @@ ENV PYTHONUNBUFFERED=1 \
 WORKDIR ${PROJECT_DIR}
 
 # Install runtime dependencies (CLI only - no GUI)
-RUN --mount=type=cache,target=/var/cache/apt \
+RUN --mount=type=cache,target=/var/cache/apt/archives \
     --mount=type=cache,target=/var/lib/apt/lists \
     apt-get update && apt-get install -y --no-install-recommends \
     gdal-bin \
-    --no-install-suggests \
     && rm -rf /var/lib/apt/lists/*
 
-
+# Create non-root user
+RUN useradd -m -u 1321 appuser
 
 # Copy virtual environment from builder (no source code)
 COPY --from=builder --chown=appuser:appuser /app/.venv /app/.venv
 
 # Activate virtual environment via PATH
 ENV PATH="/app/.venv/bin:$PATH"
-
-# Create non-root user
-RUN useradd -m -u 1321 appuser && \
-    chown -R appuser:appuser ${PROJECT_DIR}
 
 # Copy additional files needed for runtime
 COPY --chown=appuser:appuser alembic.ini ${PROJECT_DIR}/
@@ -70,7 +64,8 @@ COPY --chown=appuser:appuser datafusion/alembic/ ${PROJECT_DIR}/datafusion/alemb
 COPY --chown=appuser:appuser datafusion/sql_queries/ ${PROJECT_DIR}/datafusion/sql_queries/
 COPY --chown=appuser:appuser scripts/ ${PROJECT_DIR}/scripts/
 
-RUN chmod +x ${PROJECT_DIR}/scripts/db-migrate.sh
+RUN chmod +x ${PROJECT_DIR}/scripts/db-migrate.sh && \
+    chown -R appuser:appuser ${PROJECT_DIR}
 
 USER appuser
 
@@ -86,7 +81,9 @@ FROM base AS gui
 USER root
 
 # Install GUI dependencies on top of base
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN --mount=type=cache,target=/var/cache/apt/archives \
+    --mount=type=cache,target=/var/lib/apt/lists \
+    apt-get update && apt-get install -y --no-install-recommends \
     # X11 client libraries
     libx11-6 \
     libxext6 \

@@ -82,6 +82,10 @@ services:
   # ===========================================
   core:
     <<: *core-common
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: base
     container_name: datafusion-core
     depends_on:
       db:
