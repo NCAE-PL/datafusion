@@ -63,10 +63,10 @@ services:
   # ===========================================
   db:
     container_name: datafusion-db
-    image: ${DB_IMAGE}
     environment:
-      <<: *database-env
       POSTGRES_DB_AIRFLOW: ${POSTGRES_DB_AIRFLOW}
+      <<: *database-env
+    image: ${DB_IMAGE}
     ports:
       - "${POSTGRES_PORT}:${POSTGRES_PORT}"
     healthcheck:
