@@ -22,6 +22,8 @@ docker ps
 
 ## Start the application:
 
+### Option 1: Using Make (Linux/Mac/WSL)
+
 ```bash
 make docker-start
 or
@@ -29,36 +31,52 @@ make docker-gui
 # for GUI interface
 ```
 
+### Option 2: Using Docker directly (Windows without WSL)
 
-### Available Commands to run selected part
+If you're running on Windows without WSL, use `docker compose` directly:
 
-| Command | Description |
-|---------|-------------|
-| `make docker-start` | Start database and core services |
-| `make docker-gui` | Start GUI service |
-| `make docker-down` | Stop all services |
-| `make docker-status` | Show container status |
-| `make docker-logs` | Follow container logs |
-| `make docker-run ARGS="..."` | Run a specific command |
+```powershell
+# Start database
+docker compose up -d db
 
-Run any CLI command inside the container:
-```bash
+# Start core services (in a new terminal, keep db running)
+docker compose up -d core
+
+# Or start GUI (instead of core)
+docker compose up -d gui
+```
+
+#### Available Docker Commands
+
+| Command (Run in project root) | Description |
+|-------------------------------|-------------|
+| `docker compose up -d db` | Start database only |
+| `docker compose up -d core` | Start database + core app |
+| `docker compose up -d gui` | Start database + GUI interface |
+| `docker compose down` | Stop all services |
+| `docker compose ps` | Show container status |
+| `docker compose logs -f` | Follow container logs |
+| `docker compose run --rm core <command>` | Run a specific command |
+
+#### Run CLI commands inside container:
+
+```powershell
 # Import data sources
-make docker-run ARGS="bdot"
-make docker-run ARGS="borders"
-make docker-run ARGS="kiut"
-make docker-run ARGS="ceeb"
-make docker-run ARGS="prg"
-make docker-run ARGS="pvgis"
+docker compose run --rm core bdot
+docker compose run --rm core borders
+docker compose run --rm core kiut
+docker compose run --rm core ceeb
+docker compose run --rm core prg
+docker compose run --rm core pvgis
 
 # Generate reports
-make docker-run ARGS="report"
+docker compose run --rm core report
 
 # Merge data
-make docker-run ARGS="merge"
+docker compose run --rm core merge
 
 # Run full pipeline
-make docker-run ARGS="all_runner --terc 123456"
+docker compose run --rm core all_runner --terc 123456
 ```
 
 > **Note:** Running commands out of order may cause errors due to dependencies.
@@ -69,6 +87,8 @@ To run the graphical user interface:
 
 ```bash
 make docker-gui
+# or directly:
+docker compose up -d gui
 ```
 
 TERC codes can be searched on the [eTeryt](https://eteryt.stat.gov.pl/eTeryt/rejestr_teryt/udostepnianie_danych/baza_teryt/uzytkownicy_indywidualni/wyszukiwanie/wyszukiwanie.aspx?contrast=default) website.
@@ -78,7 +98,7 @@ TERC codes can be searched on the [eTeryt](https://eteryt.stat.gov.pl/eTeryt/rej
 ## Local Development Setup
 
 ### Prerequisites
-
+- ℹ️ Use unix system, if windows use WSL.
 - Python 3.12+
 - GDAL (for geospatial processing)
 - Docker (for database)
@@ -192,7 +212,6 @@ For detailed configuration documentation, see [configs/README.md](configs/README
 
 ---
 
-## Development
 
 ### Available Make Targets
 

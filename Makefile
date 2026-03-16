@@ -57,7 +57,7 @@ endif
 
 
 # Phony targets
-.PHONY: help check-tools install install-dev lint clean docker-gui build-airflow build-database docs test docker-build docker-start docker-down docker-logs docker-status docker-run
+.PHONY: help check-tools install install-dev lint clean docker-gui build-airflow build-database docs test docker-start docker-run
 
 # Default target
 .DEFAULT_GOAL := help
@@ -75,12 +75,8 @@ help:
 	@echo "Docker targets:"
 	@echo "  docker-start   - Start core services (database + app)"
 	@echo "  docker-gui     - Start GUI service"
-	@echo "  docker-down    - Stop all services"
-	@echo "  docker-status  - Show container status"
-	@echo "  docker-logs    - Follow container logs"
 	@echo "  docker-run     - Run core container interactively"
 	@echo "  build-airflow  - Build and start all services including Airflow"
-	@echo "  docker-build   - Build Docker images only"
 	@echo ""
 	@echo "Other targets:"
 	@echo "  docs          - Build documentation"
@@ -89,7 +85,6 @@ help:
 	@echo "Examples:"
 	@echo "  make docker-start                    # Start services"
 	@echo "  make docker-run ARGS=\"bdot\"        # Run bdot command"
-	@echo "  make docker-logs                  # View logs"
 	@echo ""
 	@if [ -z "$(UV)" ]; then \
 		echo "uv not found - using pip for installations"; \
@@ -148,31 +143,11 @@ build-airflow:
 	@docker compose --profile airflow up -d
 	@echo "All services started. Airflow UI available at http://localhost:8080"
 
-# Docker - Build images only
-docker-build:
-	@echo "Building Docker images..."
-	@docker compose build
-	@echo "Images built successfully."
-
 # Docker - Start core services
 docker-start:
 	@echo "Starting core services (database + app)..."
 	@docker compose up -d core
-	@echo "Services started. Run 'make docker-logs' to view logs."
-
-# Docker - Stop all services
-docker-down:
-	@echo "Stopping all services..."
-	@docker compose down
-	@echo "Services stopped."
-
-# Docker - Show container status
-docker-status:
-	@docker compose ps
-
-# Docker - Follow container logs
-docker-logs:
-	@docker compose logs -f
+	@echo "Services started. Run 'docker compose logs -f' to view logs."
 
 # Docker - Run core container with arguments
 docker-run:
