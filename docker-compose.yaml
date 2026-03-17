@@ -14,9 +14,11 @@ x-database-common:
 
 x-core-common:
   &core-common
-  build:
+  build: &core-build
     context: .
     dockerfile: Dockerfile
+    args:
+      PYTHON_IMAGE: ${PYTHON_IMAGE}
   environment:
     <<: *database-env
     DISPLAY: ${DISPLAY}
@@ -84,9 +86,8 @@ services:
   core:
     <<: *core-common
     build:
-      context: .
-      dockerfile: Dockerfile
-      target: base
+      <<: *core-build
+      target: core
     container_name: datafusion-core
     depends_on:
       db:
@@ -98,8 +99,7 @@ services:
   gui:
     <<: *core-common
     build:
-      context: .
-      dockerfile: Dockerfile
+      <<: *core-build
       target: gui
     container_name: datafusion-gui
     depends_on:

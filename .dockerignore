@@ -38,8 +38,6 @@ docs/_build/
 *.local
 
 # Docker
-Dockerfile
-docker-compose*.yml
 .docker/
 
 # Misc

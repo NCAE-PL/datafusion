@@ -1,10 +1,12 @@
 # Dockerfile for DataFusion Core Application
 # Lightweight container without Airflow dependencies
 
+ARG PYTHON_IMAGE=python:3.12-slim-bookworm
+
 # ===========================================
 # Stage 1: Builder - Install dependencies and project
 # ===========================================
-FROM python:3.12-slim-bookworm AS builder
+FROM ${PYTHON_IMAGE} AS builder
 
 # Install uv
 RUN pip install --no-cache-dir uv
@@ -30,9 +32,9 @@ RUN --mount=type=cache,target=${UV_CACHE_DIR} \
     uv sync --locked --no-editable
 
 # ===========================================
-# Stage 2: Base Runtime (CLI only)
+# Stage 2: Core Runtime (CLI only)
 # ===========================================
-FROM python:3.12-slim-bookworm AS base
+FROM ${PYTHON_IMAGE} AS core
 
 # Environment variables
 ENV PYTHONUNBUFFERED=1 \
@@ -75,12 +77,12 @@ CMD ["all_runner", "--help"]
 # ===========================================
 # Stage 3: GUI Runtime (optional)
 # ===========================================
-FROM base AS gui
+FROM core AS gui
 
 # Switch to root for package installation
 USER root
 
-# Install GUI dependencies on top of base
+# Install GUI dependencies on top of core
 RUN --mount=type=cache,target=/var/cache/apt/archives \
     --mount=type=cache,target=/var/lib/apt/lists \
     apt-get update && apt-get install -y --no-install-recommends \
