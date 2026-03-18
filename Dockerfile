@@ -93,7 +93,6 @@ RUN --mount=type=cache,target=/var/cache/apt/archives \
     libxrandr2 \
     libxfixes3 \
     libxi6 \
-    libxtst6 \
     # Qt platform/xcb plugin dependencies
     libxcb1 \
     libxcb-cursor0 \
@@ -110,7 +109,6 @@ RUN --mount=type=cache,target=/var/cache/apt/archives \
     # OpenGL (required by Qt)
     libgl1-mesa-glx \
     libglib2.0-0 \
-    libegl1 \
     libdbus-1-3 \
     # Font rendering
     libfontconfig1 \

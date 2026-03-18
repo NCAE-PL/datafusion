@@ -146,7 +146,7 @@ build-airflow:
 # Docker - Start core services
 docker-start:
 	@echo "Starting core services (database + app)..."
-	@docker compose up -d core
+	@docker compose up core
 	@echo "Services started. Run 'docker compose logs -f' to view logs."
 
 # Docker - Run core container with arguments
