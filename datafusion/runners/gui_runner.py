@@ -29,7 +29,27 @@ os.environ["LOG_CFG"] = "logging_gui.yml"
 setup_logging()
 _logger = logging.getLogger(__name__)
 
-CONFIGS_DIR: Final[Path] = Path("configs")
+
+def _resolve_configs_dir() -> Path:
+    """Resolve configs directory for local and Docker runs.
+
+    Priority:
+    1) DATAFUSION_CONFIG_DIR env var
+    2) /datafusion/configs (bind-mounted workspace in Docker)
+    3) ./configs (local/dev default)
+    """
+    env_dir = os.getenv("DATAFUSION_CONFIG_DIR")
+    if env_dir:
+        return Path(env_dir)
+
+    docker_dir = Path("/datafusion/configs")
+    if docker_dir.exists():
+        return docker_dir
+
+    return Path("configs")
+
+
+CONFIGS_DIR: Final[Path] = _resolve_configs_dir()
 CONFIG_FILE: Final[Path] = CONFIGS_DIR / "config.yml"
 GLOBAL_CONFIG: Final[Path] = CONFIGS_DIR / "global.yml"
 CEEB_CONFIG: Final[Path] = CONFIGS_DIR / "data_sources" / "ceeb.yml"
@@ -396,8 +416,8 @@ class DataFusionGUI(QMainWindow):
 
         # Start runner using module CLI
         args = ["--config", str(CONFIG_FILE)]
-        if self.save_report_checkbox.isChecked():
-            args.append("--save-report")
+        # if self.save_report_checkbox.isChecked():
+        #  args.append("--save-report")
         self._start_runner("datafusion.runners.all_runner", args)
 
     def _append_log(self, message: str):
@@ -415,9 +435,30 @@ class DataFusionGUI(QMainWindow):
             self._show_error("Proces zakończony błędem")
 
     def _apply_stylesheet(self) -> None:
-        """Load QSS from file, resolve CSS variable references, and apply."""
+        """Load QSS from file, resolve CSS variable references, and apply.
+        Tries multiple paths:
+        1. Site-packages location (installed package)
+        2. Workspace location (mounted /datafusion)
+        3. Relative to __file__ (development)
+        """
         try:
-            style_path = Path(__file__).resolve().parents[1] / "gui" / "style.qss"
+            # Try multiple possible locations for the stylesheet
+            possible_paths = [
+                Path(__file__).resolve().parents[1] / "gui" / "style.qss",
+                Path("/datafusion/datafusion/gui/style.qss"),
+                Path("/app/datafusion/gui/style.qss"),
+            ]
+
+            style_path = None
+            for path in possible_paths:
+                if path.exists():
+                    style_path = path
+                    break
+
+            if not style_path:
+                _logger.debug(f"Stylesheet not found in any of: {possible_paths}")
+                return
+
             content = style_path.read_text(encoding="utf-8")
 
             # Extract CSS variables defined under :root { --var: value; }
@@ -517,7 +558,7 @@ class DataFusionGUI(QMainWindow):
         self.current_runner = Runner(script=module, args=args, use_module=True, cwd=Path.cwd())
         self.current_runner.started.connect(lambda cmd: self._append_log(f"Start: {cmd}\n"))
         self.current_runner.output.connect(self._append_log)
-        self.current_runner.error.connect(lambda e: self._append_log(f"[ERROR] {e}"))
+        self.current_runner.error.connect(lambda e: self._append_log(f"[STDERR] {e}"))
         self.current_runner.finished.connect(self._on_finished)
         self.current_runner.start()
 

@@ -82,7 +82,11 @@ include = ["datafusion*"]
 exclude = ["airflow"]
 
 [tool.setuptools.package-data]
-datafusion = ["resources/*.xlsx", "resources/*.json"]
+datafusion = [
+    "resources/*.xlsx",
+    "resources/*.json",
+    "gui/*.qss",
+]
 
 
 [tool.ruff]

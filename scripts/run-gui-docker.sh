@@ -25,7 +25,8 @@ setup_mac() {
         sleep 3
     fi
     # Allow Docker to connect over network
-    xhost + 127.0.0.1
+    # Use local XQuartz display (:0) for xhost, then set container display
+    DISPLAY=:0 /opt/X11/bin/xhost +
     export DISPLAY=host.docker.internal:0
 }
 
@@ -36,7 +37,7 @@ HOST_GID=$(id -g)
 echo ">>> Using HOST_UID=$HOST_UID HOST_GID=$HOST_GID"
 
 PLATFORM=$(detect_platform)
-if "$PLATFORM" = "mac"; then
+if [ "$PLATFORM" = "mac" ]; then
     setup_mac
 fi
 

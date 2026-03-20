@@ -132,8 +132,9 @@ clean:
 
 # Docker - GUI service
 docker-gui:
+	@git update-index --chmod=+x scripts/run-gui-docker.sh
 	@echo "Starting GUI service..."
-	@scripts/run-gui-docker.sh
+	@bash scripts/run-gui-docker.sh
 	@echo "GUI service started."
 
 # Docker - Airflow services (optional profile)

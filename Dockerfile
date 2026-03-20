@@ -78,6 +78,7 @@ COPY datafusion/alembic/ ${PROJECT_DIR}/datafusion/alembic/
 COPY datafusion/resources/ ${PROJECT_DIR}/datafusion/resources/
 COPY datafusion/sql_queries/ ${PROJECT_DIR}/datafusion/sql_queries/
 COPY scripts/ ${PROJECT_DIR}/scripts/
+COPY datafusion/gui/ ${PROJECT_DIR}/datafusion/gui/
 
 RUN chmod +x ${PROJECT_DIR}/scripts/db-migrate.sh
 
@@ -122,9 +123,12 @@ RUN --mount=type=cache,target=/var/cache/apt/archives \
     libxkbcommon0 \
     libxkbcommon-x11-0 \
     # OpenGL (required by Qt)
-    libgl1-mesa-glx \
+    libgl1 \
+    libegl1 \
     libglib2.0-0 \
     libdbus-1-3 \
+    libsm6 \
+    libice6 \
     # Font rendering
     libfontconfig1 \
     fonts-dejavu-core \
