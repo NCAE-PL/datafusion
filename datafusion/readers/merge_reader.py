@@ -49,6 +49,7 @@ class MergeReader:
         self.db_settings = db_settings
 
     def _safe_write_table(self, df: pd.DataFrame, xlsx_path: Path) -> Path:
+        xlsx_path.parent.mkdir(parents=True, exist_ok=True)
         if len(df) <= EXCEL_MAX_ROWS:
             df.to_excel(xlsx_path, index=False)
             return xlsx_path

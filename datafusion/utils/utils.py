@@ -76,26 +76,43 @@ def validate_dataframe_by_schema(df: pd.DataFrame, expected_schema: dict[str, li
                     raise ValueError(f"Column '{col}' is not of type '{expected_type}' (found type: {df[col].dtype})")
 
 
-def find_delimiter(file_path: str):
-    with open(file_path, newline="") as file:
-        # Read up to 10 lines safely; handle files with fewer lines without raising StopIteration
-        sample_lines = []
-        for _ in range(10):
-            line = file.readline()
-            if not line:
-                break
-            sample_lines.append(line)
-        sample = "".join(sample_lines)
-        print("Sample:\n", sample)
-        file.seek(0)
+def find_delimiter(file_path: str | Path):
+    """Return delimiter detected by csv.Sniffer or None.
 
-        if not sample:
-            # Empty file — nothing to sniff
-            return None
+    Raises a clearer PermissionError if the file cannot be opened due to
+    OS permissions (common when bind-mounting host files into Docker).
+    """
+    file_path_str = str(file_path)
+    try:
+        with open(file_path_str, newline="") as file:
+            # Read up to 10 lines safely; handle files with fewer lines without raising StopIteration
+            sample_lines = []
+            for _ in range(10):
+                line = file.readline()
+                if not line:
+                    break
+                sample_lines.append(line)
+            sample = "".join(sample_lines)
+            # keep previous behavior of printing a small sample for debugging
+            print("Sample:\n", sample)
+            file.seek(0)
 
-        try:
-            dialect = csv.Sniffer().sniff(sample)
-            print(dialect.delimiter)
-            return dialect.delimiter
-        except csv.Error:
-            return None
+            if not sample:
+                # Empty file — nothing to sniff
+                return None
+
+            try:
+                dialect = csv.Sniffer().sniff(sample)
+                print(dialect.delimiter)
+                return dialect.delimiter
+            except csv.Error:
+                return None
+    except PermissionError as exc:
+        # Raise a friendlier error message to help debugging permission issues
+        raise PermissionError(
+            f"Permission denied when opening '{file_path_str}'.\n"
+            "If this file is a host-mounted volume in Docker, ensure the container user\n"
+            "has read access. For local development you can either: (1) set HOST_UID/HOST_GID\n"
+            "in a .env used by docker-compose so the container runs as your user, or (2)\n"
+            "adjust ownership/permissions on the host (e.g. `chown 1321:1321 ./input` or `chmod a+r ./input`)."
+        ) from exc

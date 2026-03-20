@@ -63,6 +63,7 @@ class Reporting:
 
         if output_path:
             output_file_path = output_path / self.config.terc / f"buildings_report_{self.config.terc}.xlsx"
+            output_file_path.parent.mkdir(parents=True, exist_ok=True)
             extended_data.to_excel(output_file_path, merge_cells=False, index=False)
             _logger.info(f"SAVED TO: {output_file_path}")
 

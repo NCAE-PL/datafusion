@@ -137,5 +137,7 @@ CLAUDE.md
 AGENTS.md
 
 mock_data
-output
-input
+output/*
+!output/.gitkeep
+input/*
+!input/.gitkeep

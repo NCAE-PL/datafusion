@@ -2,7 +2,6 @@ import logging
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from sqlalchemy.engine import Engine
@@ -80,19 +79,6 @@ def _normalize_bool_cols(df: pd.DataFrame, cols: Iterable[str]) -> None:
 def _ensure_directory(path: Path) -> None:
     """Ensures that parent directory of the given path exists."""
     path.parent.mkdir(parents=True, exist_ok=True)
-
-
-def _save_histogram(series: pd.Series, title: str, output_path: Path, bins: int = 50) -> None:
-    """Saves histogram in given path."""
-    _ensure_directory(output_path)
-    plt.figure()
-    plt.hist(series.dropna().to_numpy(), bins=bins)
-    plt.title(title)
-    plt.xlabel(title)
-    plt.ylabel("Count")
-    plt.tight_layout()
-    plt.savefig(output_path, dpi=160)
-    plt.close()
 
 
 try:

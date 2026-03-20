@@ -143,16 +143,21 @@ build-airflow:
 	@docker compose --profile airflow up -d
 	@echo "All services started. Airflow UI available at http://localhost:8080"
 
+# Get current user UID and GID for Docker
+HOST_UID := $(shell id -u)
+HOST_GID := $(shell id -g)
+
 # Docker - Start core services
 docker-start:
 	@echo "Starting core services (database + app)..."
-	@docker compose up core
+	@mkdir -p input output
+	@HOST_UID=$(HOST_UID) HOST_GID=$(HOST_GID) docker compose up core
 	@echo "Services started. Run 'docker compose logs -f' to view logs."
 
 # Docker - Run core container with arguments
 docker-run:
 	@echo "Running core container with args: $(ARGS)..."
-	@docker compose run --rm core $(ARGS)
+	@HOST_UID=$(HOST_UID) HOST_GID=$(HOST_GID) docker compose run --rm core $(ARGS)
 
 # Database - Local development
 build-database: install

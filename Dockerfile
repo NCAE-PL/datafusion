@@ -1,7 +1,16 @@
 # Dockerfile for DataFusion Core Application
 # Lightweight container without Airflow dependencies
 
-ARG PYTHON_IMAGE=python:3.12-slim-bookworm
+ARG PYTHON_IMAGE=python:3.12-slim
+
+# Proxy configuration (set via --build-arg or docker-compose args)
+ARG http_proxy
+ARG https_proxy
+ARG no_proxy
+
+# User configuration (set via docker-compose to match host user)
+ARG HOST_UID=1000
+ARG HOST_GID=1000
 
 # ===========================================
 # Stage 1: Builder - Install dependencies and project
@@ -34,7 +43,12 @@ RUN --mount=type=cache,target=${UV_CACHE_DIR} \
 # ===========================================
 # Stage 2: Core Runtime (CLI only)
 # ===========================================
+
 FROM ${PYTHON_IMAGE} AS core
+
+# User configuration (must be re-declared in each stage)
+ARG HOST_UID=1000
+ARG HOST_GID=1000
 
 # Environment variables
 ENV PYTHONUNBUFFERED=1 \
@@ -50,26 +64,30 @@ RUN --mount=type=cache,target=/var/cache/apt/archives \
     gdal-bin \
     && rm -rf /var/lib/apt/lists/*
 
-# Create non-root user
-RUN useradd -m -u 1321 appuser
-
 # Copy virtual environment from builder (no source code)
-COPY --from=builder --chown=appuser:appuser /app/.venv /app/.venv
+COPY --from=builder /app/.venv /app/.venv
 
 # Activate virtual environment via PATH
 ENV PATH="/app/.venv/bin:$PATH"
 
 # Copy additional files needed for runtime
-COPY --chown=appuser:appuser alembic.ini ${PROJECT_DIR}/
-COPY --chown=appuser:appuser logging.yml ${PROJECT_DIR}/
-COPY --chown=appuser:appuser datafusion/alembic/ ${PROJECT_DIR}/datafusion/alembic/
-COPY --chown=appuser:appuser datafusion/sql_queries/ ${PROJECT_DIR}/datafusion/sql_queries/
-COPY --chown=appuser:appuser scripts/ ${PROJECT_DIR}/scripts/
+COPY alembic.ini ${PROJECT_DIR}/
+COPY logging.yml ${PROJECT_DIR}/
+COPY configs/ ${PROJECT_DIR}/configs/
+COPY datafusion/alembic/ ${PROJECT_DIR}/datafusion/alembic/
+COPY datafusion/resources/ ${PROJECT_DIR}/datafusion/resources/
+COPY datafusion/sql_queries/ ${PROJECT_DIR}/datafusion/sql_queries/
+COPY scripts/ ${PROJECT_DIR}/scripts/
 
-RUN chmod +x ${PROJECT_DIR}/scripts/db-migrate.sh && \
-    chown -R appuser:appuser ${PROJECT_DIR}
+RUN chmod +x ${PROJECT_DIR}/scripts/db-migrate.sh
 
-USER appuser
+# Create non-root user matching host UID/GID for proper file permissions
+RUN groupadd --gid $HOST_GID appgroup && \
+    useradd --uid $HOST_UID --gid $HOST_GID --shell /bin/bash --create-home appuser && \
+    chown -R $HOST_UID:$HOST_GID /app
+
+# Switch to non-root user
+USER $HOST_UID
 
 # Default command - show help
 CMD ["all_runner", "--help"]
@@ -78,9 +96,6 @@ CMD ["all_runner", "--help"]
 # Stage 3: GUI Runtime (optional)
 # ===========================================
 FROM core AS gui
-
-# Switch to root for package installation
-USER root
 
 # Install GUI dependencies on top of core
 RUN --mount=type=cache,target=/var/cache/apt/archives \

@@ -2,6 +2,17 @@
 
 DataFusion is a Python-based data integration platform designed to gather, combine, and analyze Polish geospatial and complementary datasets. Its primary goal is to create a unified and comprehensive view of building data, heating sources, and solar potential to support climate data analysis and energy transition planning.
 
+## ❗️ Required steps
+
+1. Copy the environment template:
+```bash
+cp template.env .env
+```
+On NCBJ ifnrastructure uncomment the configuration lines in `.env` as instructed.
+
+2. Set TERC code in `/configs/global.yml`
+3. Check `/configs/data_sources/ceeb.yml`, and place your CEEB data files inside ./input folder. You can copy mock data from `tests/resources/ceeb` for testing purposes.
+
 ## Quick Start with Docker
 
 ### Prerequisites
@@ -10,12 +21,7 @@ DataFusion is a Python-based data integration platform designed to gather, combi
 
 ### Setup
 
-1. Copy the environment template:
-```bash
-cp template.env .env
-```
-
-2. Launch docker destop or check if docker is available:
+1. Launch docker destop or check if docker is available:
 ```bash
 docker ps
 ```
@@ -40,10 +46,10 @@ If you're running on Windows without WSL, use `docker compose` directly:
 docker compose up -d db
 
 # Start core services (in a new terminal, keep db running)
-docker compose up -d core
+docker compose up core
 
 # Or start GUI (instead of core)
-docker compose up -d gui
+docker compose up gui
 ```
 
 #### Available Docker Commands
@@ -51,8 +57,8 @@ docker compose up -d gui
 | Command (Run in project root) | Description |
 |-------------------------------|-------------|
 | `docker compose up -d db` | Start database only |
-| `docker compose up -d core` | Start database + core app |
-| `docker compose up -d gui` | Start database + GUI interface |
+| `docker compose up core` | Start database + core app |
+| `docker compose up gui` | Start database + GUI interface |
 | `docker compose down` | Stop all services |
 | `docker compose ps` | Show container status |
 | `docker compose logs -f` | Follow container logs |
@@ -88,7 +94,7 @@ To run the graphical user interface:
 ```bash
 make docker-gui
 # or directly:
-docker compose up -d gui
+docker compose up gui
 ```
 
 TERC codes can be searched on the [eTeryt](https://eteryt.stat.gov.pl/eTeryt/rejestr_teryt/udostepnianie_danych/baza_teryt/uzytkownicy_indywidualni/wyszukiwanie/wyszukiwanie.aspx?contrast=default) website.

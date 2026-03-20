@@ -199,11 +199,22 @@ class HeatSourceAnalyzer:
 
         # Group by building and process each separately
         grouped = df.groupby("merged_id")
+
+        # Handle empty DataFrame case
+        if len(grouped) == 0:
+            _logger.warning("No buildings to process, returning original DataFrame.")
+            return df
+
         classified_groups = []
 
         for _merged_id, group in grouped:
             classified_group = self._assign_classes_for_building(group)
             classified_groups.append(classified_group)
+
+        # Handle case where no groups were processed
+        if not classified_groups:
+            _logger.warning("No classified groups produced, returning original DataFrame.")
+            return df
 
         result = pd.concat(classified_groups, ignore_index=True)
         _logger.info("Class assignment completed.")

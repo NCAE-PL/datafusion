@@ -1,7 +1,6 @@
-import os
 from pathlib import Path
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel
 
 
 class GlobalConfig(BaseModel):
@@ -15,13 +14,5 @@ class GlobalConfig(BaseModel):
     """
 
     terc: str
-    output_folder: Path = Path(os.environ.get("LOCAL_OUTPUT_DIR", "output"))
-    input_folder: Path = Path(os.environ.get("LOCAL_INPUT_DIR", "input"))
-
-    @field_validator("output_folder", mode="before")
-    @classmethod
-    def validate_output_folder(cls, value: str | Path) -> Path:
-        """Convert string to Path if necessary."""
-        if isinstance(value, str):
-            return Path(value)
-        return value
+    output_folder: Path = Path("output")
+    input_folder: Path = Path("input")

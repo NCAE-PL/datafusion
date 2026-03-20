@@ -42,10 +42,6 @@ def _run_data_fetch(config_path: Path, terc: str, engine: Engine) -> None:
     _logger.info("Step 4/7: Running KIUT")
     run_kiut(config_path)
 
-    # Run CEEB
-    _logger.info("Step 5/7: Running CEEB")
-    ceeb_runner(config_path)
-
     save_process_state(PROCESS_NAME, terc, 5, "completed", engine)
 
 
@@ -69,6 +65,9 @@ def run_all(config_path: Path, force_from_start: bool = False) -> None:
 
         if should_run_data_fetch:
             _run_data_fetch(config_path, terc, engine)
+        # Run CEEB
+        _logger.info("Step 5/7: Running CEEB")
+        ceeb_runner(config_path)
 
         # Run merge
         _logger.info("Step 6/7: Running merge")

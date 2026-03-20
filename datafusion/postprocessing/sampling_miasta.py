@@ -350,6 +350,7 @@ def run_sampling_miasta(
         inventory_frame = assign_surveyors_by_street(inventory_frame, config, columns)
         save_dataframe_to_db(engine, inventory_frame, TABLE_BUILDING_INVENTORY)
         save_dataframe_to_db(engine, sampled_frame, TABLE_SAMPLED_BUILDINGS)
+        base_directory.mkdir(parents=True, exist_ok=True)
         inventory_frame.to_excel(base_directory / "inwentaryzacja.xlsx", index=False, engine="openpyxl")
         sampled_frame.to_excel(base_directory / "wylosowane.xlsx", index=False, engine="openpyxl")
 

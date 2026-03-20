@@ -27,7 +27,6 @@ dependencies = [
     "RapidFuzz~=3.14.1",
     "requests~=2.32.3",
     "retrying",
-    "matplotlib",
     "statsmodels",
     "sqlalchemy_json~=0.7.0",
     "sqlalchemy~=1.4.53",

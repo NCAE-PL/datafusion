@@ -29,8 +29,15 @@ setup_mac() {
     export DISPLAY=host.docker.internal:0
 }
 
+# Get current user UID and GID for Docker
+HOST_UID=$(id -u)
+HOST_GID=$(id -g)
+
+echo ">>> Using HOST_UID=$HOST_UID HOST_GID=$HOST_GID"
+
 PLATFORM=$(detect_platform)
 if "$PLATFORM" = "mac"; then
     setup_mac
 fi
-docker compose up gui
+
+HOST_UID=$HOST_UID HOST_GID=$HOST_GID docker compose up gui

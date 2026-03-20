@@ -18,19 +18,20 @@ x-core-common:
     context: .
     dockerfile: Dockerfile
     args:
-      PYTHON_IMAGE: ${PYTHON_IMAGE}
+      PYTHON_IMAGE: ${PYTHON_IMAGE:-python:3.12-slim}
+      http_proxy: ${HTTP_PROXY:-}
+      https_proxy: ${HTTPS_PROXY:-}
+      no_proxy: ${NO_PROXY:-}
+      HOST_UID: ${HOST_UID:-1000}
+      HOST_GID: ${HOST_GID:-1000}
   environment:
     <<: *database-env
     DISPLAY: ${DISPLAY}
-    LOCAL_INPUT_DIR: ${LOCAL_INPUT_DIR}
-    LOCAL_OUTPUT_DIR: ${LOCAL_OUTPUT_DIR}
     LOG_CFG: ${LOG_CFG:-logging.yml}
   volumes:
     - /tmp/.X11-unix:/tmp/.X11-unix:ro
-    - ${LOCAL_INPUT_DIR}:/app/${LOCAL_INPUT_DIR}:rw
-    - ${LOCAL_OUTPUT_DIR}:/app/${LOCAL_OUTPUT_DIR}:rw
-    - ./scripts:/app/scripts:ro
-    - ./configs:/app/configs:ro
+    - ./input:/app/input:rw,cached
+    - ./output:/app/output:rw
 
 x-airflow-common:
   &airflow-common
@@ -48,11 +49,9 @@ x-airflow-common:
     AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: 'true'
     AIRFLOW__WEBSERVER__SHOW_TRIGGER_FORM_IF_NO_PARAMS: "true"
     AIRFLOW__WEBSERVER__SECRET_KEY: ${SECRET_KEY}
-    LOCAL_INPUT_DIR: ${LOCAL_INPUT_DIR}
-    LOCAL_OUTPUT_DIR: ${LOCAL_OUTPUT_DIR}
   volumes:
-    - ${LOCAL_INPUT_DIR}:/app/${LOCAL_INPUT_DIR}:rw
-    - ${LOCAL_OUTPUT_DIR}:/app/${LOCAL_OUTPUT_DIR}:rw
+    - ./input:/app/input:rw,cached
+    - ./output:/app/output:rw
 
   depends_on:
     &airflow-common-depends-on
@@ -68,7 +67,7 @@ services:
     environment:
       POSTGRES_DB_AIRFLOW: ${POSTGRES_DB_AIRFLOW}
       <<: *database-env
-    image: ${DB_IMAGE}
+    image: ${DB_IMAGE:-postgis/postgis:12-3.5}
     ports:
       - "${POSTGRES_PORT}:${POSTGRES_PORT}"
     healthcheck:
@@ -94,6 +93,7 @@ services:
         condition: service_healthy
     profiles:
       - core
+    entrypoint: ["/app/scripts/db-migrate.sh"]
     command: ["all_runner"]
 
   gui:
@@ -113,6 +113,7 @@ services:
       QT_X11_NO_MITSHM: 1
     profiles:
       - gui
+    entrypoint: ["/app/scripts/db-migrate.sh"]
     command: ["start"]
 
   # ===========================================
@@ -268,5 +269,3 @@ services:
 
 volumes:
   db-volume:
-  datafusion-input:
-    driver: local

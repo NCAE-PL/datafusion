@@ -33,6 +33,7 @@ class PVGISMerger:
     def save_data(self, file_name: str = "pvgis_merge.xlsx") -> None:
         if self.config.output_path is not None:
             output_file = Path(self.config.output_path) / file_name
+            output_file.parent.mkdir(parents=True, exist_ok=True)
             _logger.info(f"Saving data to {output_file}")
             with pd.ExcelWriter(output_file) as writer:
                 for sheet, data in self.data.items():

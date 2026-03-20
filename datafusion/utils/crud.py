@@ -20,19 +20,33 @@ metadata = MetaData()
 
 
 def create_import_metadata(db_engine: Engine, table_name: str, metadata: dict[str, Any]) -> ImportMetadata:
-    with SessionContext(db_engine) as session:
-        obj = ImportMetadata(table_name=table_name, meta=metadata)
-        session.add(obj)
-        session.commit()
-    return obj
+    try:
+        with SessionContext(db_engine) as session:
+            obj = ImportMetadata(table_name=table_name, meta=metadata)
+            session.add(obj)
+            session.commit()
+        return obj
+    except SQLAlchemyError as e:
+        # Handle case where table doesn't exist yet (first-time setup)
+        if "does not exist" in str(e) or "UndefinedTable" in str(e):
+            _logger.info(f"import_metadata table does not exist yet, cannot create metadata for {table_name}")
+            return None
+        raise
 
 
 def create_import_to_terc_mapping(db_engine: Engine, import_id: int, terc: str) -> MappingImportToTerc:
-    with SessionContext(db_engine) as session:
-        obj = MappingImportToTerc(import_id=import_id, terc=terc)
-        session.add(obj)
-        session.commit()
-        return obj
+    try:
+        with SessionContext(db_engine) as session:
+            obj = MappingImportToTerc(import_id=import_id, terc=terc)
+            session.add(obj)
+            session.commit()
+            return obj
+    except SQLAlchemyError as e:
+        # Handle case where tables don't exist yet (first-time setup)
+        if "does not exist" in str(e) or "UndefinedTable" in str(e):
+            _logger.info(f"import_to_terc table does not exist yet, cannot create mapping for import_id {import_id}")
+            return None
+        raise
 
 
 def get_kiut_layer_by_name(db_engine: Engine, layer_name: str) -> KIUTLayer:
@@ -43,11 +57,18 @@ def get_kiut_layer_by_name(db_engine: Engine, layer_name: str) -> KIUTLayer:
 
 def get_process_state(process_name: str, terc: str, engine: Engine) -> dict | None:
     """Get process state from import_metadata table."""
-    with SessionContext(engine) as session:
-        meta = session.query(ImportMetadata).filter(ImportMetadata.table_name == f"{process_name}_{terc}").first()
-        if meta and meta.meta:
-            return meta.meta
-        return None
+    try:
+        with SessionContext(engine) as session:
+            meta = session.query(ImportMetadata).filter(ImportMetadata.table_name == f"{process_name}_{terc}").first()
+            if meta and meta.meta:
+                return meta.meta
+            return None
+    except SQLAlchemyError as e:
+        # Handle case where table doesn't exist yet (first-time setup)
+        if "does not exist" in str(e) or "UndefinedTable" in str(e):
+            _logger.info(f"import_metadata table does not exist yet for {process_name}_{terc}, assuming first run")
+            return None
+        raise
 
 
 def save_process_state(
@@ -58,17 +79,24 @@ def save_process_state(
     engine: Engine,
 ) -> None:
     """Save process state to import_metadata table."""
-    with SessionContext(engine) as session:
-        meta = session.query(ImportMetadata).filter(ImportMetadata.table_name == f"{process_name}_{terc}").first()
+    try:
+        with SessionContext(engine) as session:
+            meta = session.query(ImportMetadata).filter(ImportMetadata.table_name == f"{process_name}_{terc}").first()
 
-        data = {"step": step, "status": status}
+            data = {"step": step, "status": status}
 
-        if meta:
-            meta.meta = data
-        else:
-            obj = ImportMetadata(table_name=f"{process_name}_{terc}", meta=data)
-            session.add(obj)
-        session.commit()
+            if meta:
+                meta.meta = data
+            else:
+                obj = ImportMetadata(table_name=f"{process_name}_{terc}", meta=data)
+                session.add(obj)
+            session.commit()
+    except SQLAlchemyError as e:
+        # Handle case where table doesn't exist yet (first-time setup)
+        if "does not exist" in str(e) or "UndefinedTable" in str(e):
+            _logger.info(f"import_metadata table does not exist yet for {process_name}_{terc}, cannot save state")
+            return
+        raise
 
 
 def get_kiut_layer_name_to_id_dict(session: Session) -> dict[str, int]:
