@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 
 from datafusion.configs.postprocessing_config import ColumnsConfig, PostprocessingConfig
+from datafusion.postprocessing.helpers.r_sampling_algorithms import inclusion_probabilities
 from datafusion.utils.validation import require_columns
 
 logger = logging.getLogger(__name__)
@@ -271,7 +272,7 @@ def pps_multiway(
         base_sample_sizes = np.ceil(subgroup_sizes * fraction).astype(int)
 
         for (_, sub), sample_size in zip(subgroups, base_sample_sizes.tolist()):
-            inclusion_probs = inclusion_probabilities_certainty(sub[size_variable].to_numpy(), int(sample_size))
+            inclusion_probs = inclusion_probabilities(sub[size_variable].to_numpy(), int(sample_size))
             sub["prob"] = inclusion_probs
             parts.append(sub)
 
@@ -519,8 +520,8 @@ def strata_multiway_cubeish(
     iters: int,
 ) -> pd.DataFrame:
     """
-    Stratified balanced sampling using a local pivotal–like algorithm, balancing
-    over multiway strata and auxiliary variables, with a final greedy refinement.
+    Stratified balanced sampling using a faster heuristic.
+    Uses PPS sampling followed by greedy balance refinement.
 
     Args:
         data : input data.
@@ -547,7 +548,7 @@ def strata_multiway_cubeish(
     rng = np.random.default_rng(seed)
     out: list[pd.DataFrame] = []
 
-    for _, temp in data.groupby(strata_col, dropna=False):
+    for _stratum_value, temp in data.groupby(strata_col, dropna=False):
         temp = temp.copy()
 
         onehots = []
@@ -566,21 +567,30 @@ def strata_multiway_cubeish(
 
         target = feature_matrix.T @ pik
 
-        selection = _local_pivotal(feature_matrix, pik, seed=seed, max_passes=1).astype(int)
-
-        selection = _greedy_balance_swap(feature_matrix, pik, target, selection, iters=iters, rng=rng)
+        n_target = int(np.round(pik.sum()))
+        if n_target > 0 and pik.sum() > 0:
+            indices = np.arange(len(temp))
+            probabilities = pik / pik.sum()
+            chosen = rng.choice(indices, size=n_target, replace=False, p=probabilities)
+            selection = np.zeros(len(temp), dtype=int)
+            selection[chosen] = 1
+            selection = _greedy_balance_swap(feature_matrix, pik, target, selection, iters=iters, rng=rng)
+        else:
+            selection = np.zeros(len(temp), dtype=int)
 
         n_target = int(np.round(pik.sum()))
         difference = n_target - int(selection.sum())
         if difference != 0:
             if difference > 0:
                 pool = np.where(selection == 0)[0]
-                add = rng.choice(pool, size=min(difference, len(pool)), replace=False)
-                selection[add] = 1
+                if len(pool) > 0:
+                    add = rng.choice(pool, size=min(difference, len(pool)), replace=False)
+                    selection[add] = 1
             else:
                 pool = np.where(selection == 1)[0]
-                remove = rng.choice(pool, size=min(-difference, len(pool)), replace=False)
-                selection[remove] = 0
+                if len(pool) > 0:
+                    remove = rng.choice(pool, size=min(-difference, len(pool)), replace=False)
+                    selection[remove] = 0
 
         temp["sample_ind"] = selection
         out.append(temp)

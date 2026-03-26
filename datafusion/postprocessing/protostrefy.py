@@ -9,7 +9,7 @@ from sqlalchemy.engine import Engine
 from datafusion.configs.postprocessing_config import PostprocessingConfig
 from datafusion.postprocessing.helpers.helpers_estimations import _ensure_directory
 from datafusion.postprocessing.helpers.save_to_konfigurator import save_to_konfigurator
-from datafusion.utils.crud import load_dataframe_from_db
+from datafusion.utils.crud import load_dataframe_from_db, save_dataframe_to_db
 from datafusion.utils.validation import require_columns
 
 logger = logging.getLogger(__name__)
@@ -291,6 +291,7 @@ def run_protostrefy(
         )
 
     combined_zones.columns = list(new_columns)
+    save_dataframe_to_db(engine, combined_zones, "protostrefy")
 
     _ensure_directory(output_path)
     with pd.ExcelWriter(output_path, engine="openpyxl") as writer:

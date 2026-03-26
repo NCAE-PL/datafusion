@@ -19,6 +19,7 @@ from datafusion.postprocessing.helpers.helpers_estimations import (
     survey_ratio_jackknife,
     survey_ratio_point,
     survey_weighted_sum_table,
+    translate_heat_source_column,
 )
 from datafusion.utils.crud import save_dataframe_to_db
 from datafusion.utils.validation import require_columns
@@ -649,7 +650,9 @@ class EstimationA:
             ("yearly_heat_water_demand", "heat_water"),
             ("yearly_cooling_demand", "cold"),
         ]:
-            termo_dataframe[new_column] = termo_dataframe["latent_area"] * termo_dataframe.get(source_column, 0.0)
+            termo_dataframe[new_column] = (
+                termo_dataframe["latent_area"] * termo_dataframe.get(source_column, 0.0)
+            ).fillna(0.0)
 
         final_calibration = pd.Series(
             self.super_global["Freq"].to_numpy(),
@@ -882,6 +885,7 @@ class EstimationA:
             matching_nominators = [j for j in nominators if str(j).startswith(denominator_key + "_")]
             for nominator_key in matching_nominators:
                 column_name = str(nominator_key).replace(denominator_key + "_", "")
+                column_name = translate_heat_source_column(column_name)
                 numerator_mask = termo_dataframe["nominator"].astype(str) == str(nominator_key)
                 denominator_mask = termo_dataframe["denominator"].astype(str) == str(denominator_key)
 
@@ -950,7 +954,8 @@ class EstimationA:
 
             matching_cwu_nominators = [j for j in cwu_nominators if str(j).startswith(denominator_key + "_")]
             for cwu_key in matching_cwu_nominators:
-                temp_column_name = "cwu_" + str(cwu_key).replace(denominator_key + "_", "")
+                column_name_base = str(cwu_key).replace(denominator_key + "_", "")
+                temp_column_name = translate_heat_source_column(f"cwu_{column_name_base}")
                 numerator_mask = termo_dataframe["cwu_nominator"].astype(str) == str(cwu_key)
                 denominator_mask = termo_dataframe["denominator"].astype(str) == str(denominator_key)
 
@@ -1024,8 +1029,6 @@ def run_estimation_a(
 
     if "rodzaj_budynku2" in result.columns:
         result = result.rename(columns={"rodzaj_budynku2": "Rodzaj_budynku"})
-
-    print("DEBUG columns:", [c for c in result.columns if "kocio" in c.lower()])
 
     save_dataframe_to_db(estimation.engine, result, "protostrefy_a")
 

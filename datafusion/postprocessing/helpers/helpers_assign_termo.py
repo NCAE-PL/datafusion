@@ -121,19 +121,39 @@ def left_join_sample_features(
 
     require_columns(random_sample, ["merged_id"], context="left_join_sample_features(random_sample)")
 
-    columns_to_use = ["merged_id"] + [variable for variable in distinct_variables if variable in random_sample.columns]
-    if len(columns_to_use) == 1:
-        logger.warning("left_join_sample_features: none of distinct_variables present in random_sample.")
-    sample_to_join = random_sample.loc[:, columns_to_use].copy()
-    sample_to_join = distinct_keep_first(sample_to_join, "merged_id")
+    # Identify which variables are actually present in the sample
+    vars_to_join = [variable for variable in distinct_variables if variable in random_sample.columns]
 
+    if not vars_to_join:
+        logger.warning("left_join_sample_features: none of distinct_variables present in random_sample.")
+        return inventory.copy()
+
+    # CRITICAL: Drop these columns from inventory if they already exist
+    # to avoid _x/_y suffixes and ensure we use the filled data from the sample
     inventory_copy = inventory.copy()
+    columns_to_drop = [variable for variable in vars_to_join if variable in inventory_copy.columns]
+    if columns_to_drop:
+        logger.info("Dropping existing columns from inventory before join: %s", columns_to_drop)
+        inventory_copy = inventory_copy.drop(columns=columns_to_drop)
+
+    # Rename ID if necessary
     if "id" in inventory_copy.columns and "merged_id" not in inventory_copy.columns:
         inventory_copy = inventory_copy.rename(columns={"id": "merged_id"})
-    if "merged_id" not in inventory_copy.columns:
-        raise ValueError("Inventory dataframe must contain 'merged_id' after rename.")
 
+    if "merged_id" not in inventory_copy.columns:
+        raise ValueError("Inventory dataframe must contain 'merged_id' or 'id' after rename.")
+
+    # Prepare sample part to join
+    sample_to_join = random_sample[["merged_id"] + vars_to_join].copy()
+    sample_to_join = distinct_keep_first(sample_to_join, "merged_id")
+
+    # Perform the merge
     output = inventory_copy.merge(sample_to_join, on="merged_id", how="left")
+
+    # Log diagnostics
+    matched_count = output[vars_to_join[0]].notna().sum() if vars_to_join else 0
+    logger.info("Join result: %d/%d rows matched with random_sample features", matched_count, len(output))
+
     return output
 
 
@@ -312,13 +332,28 @@ def post_adjustments_and_join_demand(
 
 
 def attach_termo_flags(inventory: pd.DataFrame) -> pd.DataFrame:
-    """klima = 'tak' if 'klim' in Uwagi (case-insensitive), otherwise 'nie'."""
+    """
+    Set klima/skosny flags and reclassify building type for 'skos' roofs.
+
+    - klima = 'tak' if 'klim' in Uwagi (case-insensitive), otherwise 'nie'.
+    - skosny = 'tak' if 'skos' in Uwagi (case-sensitive), otherwise 'nie'.
+    - Rodzaj_budynku -> 'skos' when it was 'jednorodzinny' and skosny == 'tak'.
+    """
     if "Uwagi" in inventory.columns:
         notes_series = inventory["Uwagi"].astype(str)
         has_air_conditioning = notes_series.str.contains("klim", case=False, na=False) & inventory["Uwagi"].notna()
         inventory["klima"] = np.where(has_air_conditioning, "tak", "nie")
+
+        has_skos = notes_series.str.contains("skos", case=True, na=False) & inventory["Uwagi"].notna()
+        inventory["skosny"] = np.where(has_skos, "tak", "nie")
     else:
         inventory["klima"] = "nie"
+        inventory["skosny"] = "nie"
+
+    if "Rodzaj_budynku" in inventory.columns:
+        mask = (inventory["Rodzaj_budynku"] == "jednorodzinny") & (inventory["skosny"] == "tak")
+        inventory.loc[mask, "Rodzaj_budynku"] = "skos"
+
     return inventory
 
 
@@ -364,10 +399,16 @@ def log_missing_patterns(inventory: pd.DataFrame) -> None:
 
 
 def normalize_merged_id(series: pd.Series) -> pd.Series:
-    s = series.astype("string")
-    s = s.str.replace("\u00a0", " ", regex=False).str.strip()
-    s = s.str.replace(r"\.0$", "", regex=True)
-    s = s.where(s.ne(""), pd.NA)
+    """Normalize ID series to avoid join mismatches.
+    - Standardize to regular strings (avoiding specific pandas StringDtype).
+    - Remove trailing .0 from float IDs.
+    - Strip whitespace.
+    - Map 'nan', 'None' or empty to pd.NA.
+    """
+    # Convert to standard strings, handle float .0, strip whitespace
+    s = series.astype(str).str.replace(r"\.0$", "", regex=True).str.strip()
+    # Map typical NaN string results to actual NA values
+    s = s.replace({"nan": pd.NA, "None": pd.NA, "": pd.NA})
     return s
 
 

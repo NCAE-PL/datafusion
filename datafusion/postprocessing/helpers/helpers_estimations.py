@@ -394,3 +394,34 @@ def pps_systematic(sample_sizes: np.ndarray, n: int, rng: np.random.Generator) -
         if index < len(cumulative):
             selected[index] = True
     return selected
+
+
+def translate_heat_source_column(col_name: str) -> str:
+    """
+    Translate English heat source names to Polish column names.
+    Also handles 'cwu_' prefix.
+    """
+    prefix = ""
+    name = col_name
+    if col_name.startswith("cwu_"):
+        prefix = "cwu_"
+        name = col_name[4:]
+
+    # Remove trailing underscores if any, and convert spaces to underscores for lookup
+    lookup_name = name.replace("_", " ").strip()
+
+    mapping = {
+        "District heating": "Miejska_sieć_ciepłownicza",
+        "Gas boiler": "Kocioł_gazowy",
+        "Electric heating": "Ogrzewanie_elektryczne",
+        "Heat pump": "Pompa_ciepła",
+        "Old solid fuel boiler (Class 4 or below)": "boiler_old",
+        "New solid fuel boiler (Class 5/Ekoprojekt)": "boiler_new",
+        "Fireplace": "Kominek",
+    }
+
+    translated = mapping.get(lookup_name, lookup_name)
+
+    # Re-normalize to snake_case for the final column name
+    final_name = translated.replace(" ", "_")
+    return f"{prefix}{final_name}"

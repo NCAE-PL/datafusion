@@ -19,6 +19,7 @@ from datafusion.postprocessing.helpers.helpers_assign_termo import (
     log_missing_patterns,
     log_termo_summary,
     normalize_col_names,
+    normalize_merged_id,
     post_adjustments_and_join_demand,
     trim_whitespace,
 )
@@ -149,8 +150,29 @@ def read_inputs_assign(
     if "rodzaj_budynku" in inventory.columns:
         inventory = inventory.rename(columns={"rodzaj_budynku": "Rodzaj_budynku"})
 
+    # Standardize building types to lowercase and stripped
+    if "Rodzaj_budynku" in random_sample.columns:
+        random_sample["Rodzaj_budynku"] = random_sample["Rodzaj_budynku"].astype(str).str.strip().str.lower()
+    if "Rodzaj_budynku" in inventory.columns:
+        inventory["Rodzaj_budynku"] = inventory["Rodzaj_budynku"].astype(str).str.strip().str.lower()
+
+    # Normalize IDs to handle Excel numeric formatting (e.g. 123.0 -> "123")
+    if "id" in inventory.columns:
+        inventory["id"] = normalize_merged_id(inventory["id"])
+    if "merged_id" in inventory.columns:
+        inventory["merged_id"] = normalize_merged_id(inventory["merged_id"])
+
+    if "id" in blank_inventory.columns:
+        blank_inventory["id"] = normalize_merged_id(blank_inventory["id"])
+    if "merged_id" in blank_inventory.columns:
+        blank_inventory["merged_id"] = normalize_merged_id(blank_inventory["merged_id"])
+
+    if "merged_id" in random_sample.columns:
+        random_sample["merged_id"] = normalize_merged_id(random_sample["merged_id"])
+
     blank_inventory = normalize_col_names(blank_inventory)
     random_sample = normalize_col_names(random_sample)
+    inventory = normalize_col_names(inventory)
     demand = normalize_col_names(demand)
 
     return (inventory, random_sample, demand, blank_inventory)
@@ -300,6 +322,10 @@ def run_assign_termo_class(
 
     inventory = left_join_sample_features(inventory, random_sample, distinct_variables)
 
+    # Diagnostic check after join
+    nan_counts = inventory[distinct_variables].isna().sum()
+    logger.info("NaN counts after left_join_sample_features:\n%s", nan_counts)
+
     require_columns(
         inventory,
         imputation_variables,
@@ -307,6 +333,7 @@ def run_assign_termo_class(
     )
 
     imputation_seed = int(config.params.seed_imputation)
+    logger.info("Starting vim_knn_impute for variables: %s", imputation_variables)
     inventory[imputation_variables] = vim_knn_impute(
         inventory[imputation_variables],
         variables=imputation_variables,
@@ -316,6 +343,7 @@ def run_assign_termo_class(
         seed=imputation_seed,
         tie_break="deterministic",
     )
+    logger.info("Finished vim_knn_impute. NaN counts:\n%s", inventory[imputation_variables].isna().sum())
 
     inventory = attach_termo_flags(inventory)
 
@@ -341,6 +369,11 @@ def run_assign_termo_class(
     )
 
     inventory = post_adjustments_and_join_demand(inventory, demand)
+    logger.info(
+        "Finished post_adjustments_and_join_demand. NaN counts for demand columns (heat, cold, heat_water):\n%s",
+        inventory[["heat", "cold", "heat_water"]].isna().sum(),
+    )
+
     print("inventory.head()")
     print(inventory.head())
 
@@ -366,6 +399,15 @@ def run_assign_termo_class(
         inventory[columns_to_join],
         on=["merged_id", "Rodzaj_budynku"],
         how="left",
+    )
+
+    # Diagnostic: check overlap with inventory
+    matched_estimation = sample_for_estimation["Klasa_termo"].notna().sum()
+    logger.info(
+        "Final sample_for_estimation (data_to_estimation) size: %d. Matches with inventory: %d (%.2f%%)",
+        len(sample_for_estimation),
+        matched_estimation,
+        100.0 * matched_estimation / max(1, len(sample_for_estimation)),
     )
 
     save_dataframe_to_db(engine, sample_for_estimation, "data_to_estimation")

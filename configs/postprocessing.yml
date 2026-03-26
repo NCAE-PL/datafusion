@@ -174,7 +174,7 @@ output:
 ##############################
 
 params:
-  inventory_type: "Stara_inwentaryzacja"
+  inventory_type: "Nowa_inwentaryzacja"
   calib_area: true
   calib_heat: true
   calib_wiel: false

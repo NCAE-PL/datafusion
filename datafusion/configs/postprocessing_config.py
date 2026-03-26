@@ -172,7 +172,7 @@ class TaxonomyConfig(BaseModel):
 class ParamsConfig(BaseModel):
     """Parameters for estimation and global values calculation."""
 
-    inventory_type: str = "Stara_inwentaryzacja"
+    inventory_type: str = "Nowa_inwentaryzacja"
     calib_area: bool = True
     calib_heat: bool = True
     calib_wiel: bool = False

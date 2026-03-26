@@ -11,33 +11,31 @@ cp template.env .env
 On NCBJ ifnrastructure uncomment the configuration lines in `.env` as instructed.
 
 2. Set TERC code in `/configs/global.yml`
-3. Check `/configs/data_sources/ceeb.yml`, and place your CEEB data files inside ./input folder. You can copy mock data from `tests/resources/ceeb` for testing purposes.
+3. Check `/configs/data_sources/ceeb.yml`, and place your CEEB data files inside ./input folder.
 
-## Quick Start with Docker
+## Quick Start with Docker 🐋
 
 ### Prerequisites
 
 - Docker installed and running
 
-### Setup
-
-1. Launch docker destop or check if docker is available:
+- Launch docker desktop or check if docker is available:
 ```bash
 docker ps
 ```
 
-## Start the application:
+### Start the application:
 
-### Option 1: Using Make (Linux/Mac/WSL)
+- Option 1: Using Make (Linux/Mac/WSL)
 
 ```bash
 make docker-start
-or
+# or
 make docker-gui
 # for GUI interface
 ```
 
-### Option 2: Using Docker directly (Windows without WSL)
+- Option 2: Using Docker directly (Windows without WSL)
 
 If you're running on Windows without WSL, use `docker compose` directly:
 
@@ -87,17 +85,19 @@ docker compose run --rm core all_runner --terc 123456
 
 > **Note:** Running commands out of order may cause errors due to dependencies.
 
-### GUI (Optional)
+### Functional testing with mock data
+1. You need a CEEB files. For testing app you can use mock data from
 
-To run the graphical user interface:
-
-```bash
-make docker-gui
-# or directly:
-docker compose up gui
+```
+tests/resources/data_analyzer/ceeb_classes.xlsx
+tests/resources/data_analyzer/ceeb_devices.xlsx
+```
+2. You will need result of manual inventory check. You can use script to generate them
+```
+datafusion/postprocessing/generate_mock_inwentaryzacja.py
+uv run datafusion/postprocessing/generate_mock_inwentaryzacja.py output/terc_number/inventory_files/my-mock-inventory.xlsx
 ```
 
-TERC codes can be searched on the [eTeryt](https://eteryt.stat.gov.pl/eTeryt/rejestr_teryt/udostepnianie_danych/baza_teryt/uzytkownicy_indywidualni/wyszukiwanie/wyszukiwanie.aspx?contrast=default) website.
 
 ---
 

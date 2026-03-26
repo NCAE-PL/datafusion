@@ -13,6 +13,7 @@ from datafusion.postprocessing.helpers.helpers_estimations import (
     read_estimations_inputs,
     survey_ratio_point,
     survey_weighted_sum_table,
+    translate_heat_source_column,
 )
 from datafusion.utils.crud import save_dataframe_to_db
 from datafusion.utils.validation import require_columns
@@ -457,11 +458,15 @@ class EstimationB:
 
         termo_dataframe["zefir_termo"] = termo_dataframe["Klasa_termo"].astype(str).map(map_termo)
 
-        termo_dataframe["yearly_heat_demand"] = termo_dataframe["latent_area"] * termo_dataframe.get("heat", 0.0)
-        termo_dataframe["yearly_heat_water_demand"] = termo_dataframe["latent_area"] * termo_dataframe.get(
-            "heat_water", 0.0
-        )
-        termo_dataframe["yearly_cooling_demand"] = termo_dataframe["latent_area"] * termo_dataframe.get("cold", 0.0)
+        termo_dataframe["yearly_heat_demand"] = (
+            termo_dataframe["latent_area"] * termo_dataframe.get("heat", 0.0)
+        ).fillna(0.0)
+        termo_dataframe["yearly_heat_water_demand"] = (
+            termo_dataframe["latent_area"] * termo_dataframe.get("heat_water", 0.0)
+        ).fillna(0.0)
+        termo_dataframe["yearly_cooling_demand"] = (
+            termo_dataframe["latent_area"] * termo_dataframe.get("cold", 0.0)
+        ).fillna(0.0)
 
         final_calibration = pd.Series(
             self.super_global["Freq"].to_numpy(),
@@ -699,6 +704,7 @@ class EstimationB:
             nominators_for_den = [x for x in nominators if str(x).startswith(denominator_key + "_")]
             for nominator_key in nominators_for_den:
                 column_temp = str(nominator_key).replace(denominator_key + "_", "")
+                column_temp = translate_heat_source_column(column_temp)
                 numerator_mask = termo_dataframe["nominator"].astype(str) == str(nominator_key)
                 denominator_mask = termo_dataframe["denominator"].astype(str) == str(denominator_key)
                 value = survey_ratio_point(
@@ -729,7 +735,8 @@ class EstimationB:
 
             cwu_for_den = [x for x in cwu_nominators if str(x).startswith(denominator_key + "_")]
             for cwu_key in cwu_for_den:
-                temp_column = "cwu_" + str(cwu_key).replace(denominator_key + "_", "")
+                column_temp = str(cwu_key).replace(denominator_key + "_", "")
+                temp_column = translate_heat_source_column(f"cwu_{column_temp}")
                 numerator_mask = termo_dataframe["cwu_nominator"].astype(str) == str(cwu_key)
                 denominator_mask = termo_dataframe["denominator"].astype(str) == str(denominator_key)
                 value = survey_ratio_point(
