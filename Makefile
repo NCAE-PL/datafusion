@@ -177,7 +177,7 @@ docs: $(VENV_ACTIVATE)
 	. $(VENV_ACTIVATE) && $(DOCS_INSTALL)
 	@echo "Generating API documentation..."
 	@mkdir -p $(DOCS_SOURCE) $(DOCS_BUILD)
-	sphinx-apidoc -o $(DOCS_SOURCE) .
+	sphinx-apidoc -o $(DOCS_SOURCE) src/
 	@echo "Building HTML documentation..."
 	sphinx-build -b html $(DOCS_SOURCE) $(DOCS_BUILD)
 	@echo "Documentation built successfully."

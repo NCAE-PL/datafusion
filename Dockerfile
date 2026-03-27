@@ -36,7 +36,7 @@ RUN --mount=type=cache,target=${UV_CACHE_DIR} \
     uv sync --locked --no-install-project --no-editable
 
 # Layer 2: Copy project and sync
-COPY datafusion/ ./datafusion/
+COPY src/datafusion/ ./src/datafusion/
 RUN --mount=type=cache,target=${UV_CACHE_DIR} \
     uv sync --locked --no-editable
 
@@ -74,11 +74,11 @@ ENV PATH="/app/.venv/bin:$PATH"
 COPY alembic.ini ${PROJECT_DIR}/
 COPY logging.yml ${PROJECT_DIR}/
 COPY configs/ ${PROJECT_DIR}/configs/
-COPY datafusion/alembic/ ${PROJECT_DIR}/datafusion/alembic/
-COPY datafusion/resources/ ${PROJECT_DIR}/datafusion/resources/
-COPY datafusion/sql_queries/ ${PROJECT_DIR}/datafusion/sql_queries/
+COPY src/datafusion/alembic/ ${PROJECT_DIR}/src/datafusion/alembic/
+COPY src/datafusion/resources/ ${PROJECT_DIR}/src/datafusion/resources/
+COPY src/datafusion/sql_queries/ ${PROJECT_DIR}/src/datafusion/sql_queries/
 COPY scripts/ ${PROJECT_DIR}/scripts/
-COPY datafusion/gui/ ${PROJECT_DIR}/datafusion/gui/
+COPY src/datafusion/gui/ ${PROJECT_DIR}/src/datafusion/gui/
 
 RUN chmod +x ${PROJECT_DIR}/scripts/db-migrate.sh
 
