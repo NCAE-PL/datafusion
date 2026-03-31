@@ -114,7 +114,7 @@ class Postprocessing(Runner):
         run_protostrefy(output_dir, self.engine, self.config)
 
         self._save_state(6, "completed")
-        _logger.info(" 🏁 Postprocessing successfully finished 🏁")
+        _logger.info("\n 🏁 Postprocessing successfully finished 🏁")
 
 
 def postprocessing_runner(config_path: Path) -> None:

@@ -138,7 +138,7 @@ def main() -> None:
     parser.add_argument(
         "output_path",
         type=Path,
-        help="Output CSV file path (e.g., input/0207011/postprocessing/inventory_files/inwentaryzacja_mock.csv)",
+        help="Output excel file path (e.g., input/0207011/postprocessing/inventory_files/inwentaryzacja_mock.xlsx)",
     )
     parser.add_argument(
         "--seed",

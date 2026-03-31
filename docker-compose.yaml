@@ -94,7 +94,7 @@ services:
     profiles:
       - core
     entrypoint: ["/app/scripts/db-migrate.sh"]
-    command: ["all_runner"]
+    command: ["run"]
 
   gui:
     <<: *core-common
@@ -115,7 +115,7 @@ services:
     profiles:
       - gui
     entrypoint: ["/app/scripts/db-migrate.sh"]
-    command: ["start"]
+    command: ["gui"]
 
   # ===========================================
   # Airflow Services (Optional - use --profile airflow)

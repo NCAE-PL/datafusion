@@ -166,8 +166,8 @@ Run from your local environment:
 | `pvgis_merger` | Merge address with PVGIS data | - |
 | `report` | Generate Excel report | - |
 | `merge` | Merge CEEB with BDOT data | - |
-| `start` | Launch DataFusion GUI | - |
-| `all_runner` | Run full pipeline | - |
+| `gui` | Launch DataFusion GUI | - |
+| `run` | Run full pipeline | - |
 
 > **Note:** Running commands out of order may cause errors due to dependencies.
 

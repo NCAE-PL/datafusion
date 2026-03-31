@@ -91,7 +91,7 @@ RUN groupadd --gid $HOST_GID appgroup && \
 USER $HOST_UID
 
 # Default command - show help
-CMD ["all_runner", "--help"]
+CMD ["run", "--help"]
 
 # ===========================================
 # Stage 3: GUI Runtime (optional)
@@ -140,4 +140,4 @@ ENV QT_QPA_PLATFORM=xcb
 ENV QT_LOGGING_RULES="*.debug=false"
 
 # Override CMD to show GUI hint
-CMD ["start", "--help"]
+CMD ["gui", "--help"]

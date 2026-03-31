@@ -74,19 +74,15 @@ pvgis = "datafusion.runners.pvgis_runner:pvgis_runner_cli"
 pvgis_merger = "datafusion.runners.pvgis_merger_runner:pvgis_merger_cli"
 merge = "datafusion.runners.merge_runner:merge_runner_cli"
 postprocessing = "datafusion.runners.postprocessing_runner:postprocessing_runner_cli"
-all_runner = "datafusion.runners.all_runner:run_all_cli"
-start = "datafusion.runners.gui_runner:gui_runner_cli"
+run = "datafusion.runners.all_runner:run_all_cli"
+gui = "datafusion.runners.gui_runner:gui_runner_cli"
 
 [tool.setuptools.packages.find]
 include = ["datafusion*"]
 exclude = ["airflow"]
 
 [tool.setuptools.package-data]
-datafusion = [
-    "resources/*.xlsx",
-    "resources/*.json",
-    "gui/*.qss",
-]
+datafusion = ["resources/*.xlsx", "resources/*.json", "gui/*.qss"]
 
 
 [tool.ruff]
