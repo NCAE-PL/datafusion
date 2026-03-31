@@ -105,6 +105,20 @@ class Config(BaseModel):
             _current_config_dir = None
 
     @classmethod
+    def from_dict(cls, config_dict: dict, validate_files: bool = True):
+        config = dict(config_dict)
+
+        global_config_data = config.pop("global", {})
+        global_config = GlobalConfig(**global_config_data)
+
+        cls._inject_global_config(config, global_config)
+
+        if not validate_files and "ceeb" in config and config["ceeb"]:
+            config["ceeb"]["skip_file_validation"] = True
+
+        return Config(**config)
+
+    @classmethod
     def from_json(cls, json_path: Path):
         global _current_config_dir
         try:

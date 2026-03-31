@@ -24,32 +24,31 @@ _logger = logging.getLogger(__name__)
 PROCESS_NAME = "all_steps"
 
 
-def _run_data_fetch(config_path: Path, terc: str, engine: Engine) -> None:
+def _run_data_fetch(config: Config, terc: str, engine: Engine) -> None:
     """Run steps 1-5 of the datafusion pipeline."""
     # Run BDOT
     _logger.info("Step 1/7: Running BDOT")
-    bdot_run(config_path)
+    bdot_run(config)
 
     # Run borders
     _logger.info("Step 2/7: Running borders")
-    import_borders(config_path)
+    import_borders(config)
 
     # Run PRG (address runner)
     _logger.info("Step 3/7: Running PRG")
-    address_runner(config_path)
+    address_runner(config)
 
     # Run KIUT
     _logger.info("Step 4/7: Running KIUT")
-    run_kiut(config_path)
+    run_kiut(config)
 
     save_process_state(PROCESS_NAME, terc, 5, "completed", engine)
 
 
-def run_all(config_path: Path, force_from_start: bool = False) -> None:
+def run_all(config: Config, force_from_start: bool = False) -> None:
     """Run all datafusion processes in sequence."""
     _logger.info("Starting complete datafusion pipeline")
 
-    config = Config.from_file(config_path)
     terc = config.postprocessing.terc
     engine = get_engine()
 
@@ -64,18 +63,18 @@ def run_all(config_path: Path, force_from_start: bool = False) -> None:
                 should_run_data_fetch = True
 
         if should_run_data_fetch:
-            _run_data_fetch(config_path, terc, engine)
+            _run_data_fetch(config, terc, engine)
         # Run CEEB
         _logger.info("Step 5/7: Running CEEB")
-        ceeb_runner(config_path)
+        ceeb_runner(config)
 
         # Run merge
         _logger.info("Step 6/7: Running merge")
-        merge_runner(config_path)
+        merge_runner(config)
 
         # Run postprocessing
         _logger.info("Step 7/7: Running postprocessing")
-        postprocessing_runner(config_path)
+        postprocessing_runner(config)
 
         _logger.info("Complete datafusion pipeline finished successfully")
 
@@ -102,7 +101,8 @@ def run_all_cli(config: Path, force_from_start: bool) -> None:
     """Run all datafusion processes in sequence: bdot, borders, kiut, ceeb, prg, report, merge."""
     if not isinstance(config, Path):
         config = Path(config)
-    run_all(config, force_from_start=force_from_start)
+    cfg = Config.from_file(config)
+    run_all(cfg, force_from_start=force_from_start)
 
 
 if __name__ == "__main__":

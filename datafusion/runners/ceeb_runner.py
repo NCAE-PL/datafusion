@@ -36,9 +36,8 @@ class CEEBRunner(Runner):
         ).run()
 
 
-def ceeb_runner(config_path: Path) -> None:
+def ceeb_runner(config: Config) -> None:
     _logger.info("Starting CEEB runner")
-    config = Config.from_yml(config_path)
     engine = get_engine()
 
     db_settings = DBSettings()
@@ -61,7 +60,8 @@ def ceeb_runner(config_path: Path) -> None:
 def ceeb_runner_cli(config: Path) -> None:
     if not isinstance(config, Path):
         config = Path(config)
-    ceeb_runner(config)
+    cfg = Config.from_file(config)
+    ceeb_runner(cfg)
 
 
 if __name__ == "__main__":

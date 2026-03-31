@@ -37,10 +37,9 @@ class MergeRunner(Runner):
         ).run()
 
 
-def merge_runner(config_path: Path) -> None:
+def merge_runner(config: Config) -> None:
     """Run the merge process with given configuration."""
     _logger.info("Starting merge runner")
-    config = Config.from_yml(config_path)
     engine = get_engine()
     db_settings = DBSettings()
 
@@ -63,7 +62,8 @@ def merge_runner_cli(config: Path) -> None:
     """CLI interface for the merge runner."""
     if not isinstance(config, Path):
         config = Path(config)
-    merge_runner(config)
+    cfg = Config.from_file(config)
+    merge_runner(cfg)
 
 
 if __name__ == "__main__":

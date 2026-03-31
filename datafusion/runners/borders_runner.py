@@ -36,10 +36,9 @@ class BordersRunner(Runner):
         ).run()
 
 
-def import_borders(config: Path) -> None:
-    _logger.info("Importing borders with config from file %s", str(config))
+def import_borders(config: Config) -> None:
+    _logger.info("Importing borders with config")
 
-    config = Config.from_file(config)
     engine = get_engine()
     db_settings = DBSettings()
     BordersRunner(
@@ -59,7 +58,8 @@ def import_borders(config: Path) -> None:
 def import_borders_cli(config: Path) -> None:
     if not isinstance(config, Path):
         config = Path(config)
-    import_borders(config)
+    cfg = Config.from_file(config)
+    import_borders(cfg)
 
 
 if __name__ == "__main__":

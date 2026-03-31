@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from datafusion.configs.config import Config
 from datafusion.runners.all_runner import run_all
 from datafusion.utils.setup_logging import setup_logging
 
@@ -106,14 +107,9 @@ class PipelineWorker(QThread):
         super().__init__()
         self.config_dict = dict(config_dict)
 
-    def _save_config(self) -> Path:
-        """Persist current in-memory config to individual YAML files.
-
-        Saves to global.yml, ceeb.yml, and report.yml in configs/ directory.
-        Returns the path to the main config file.
-        """
-        _save_gui_config(self.config_dict)
-        return CONFIG_FILE
+    def _create_config(self) -> Config:
+        """Create Config object from config_dict without writing to disk."""
+        return Config.from_dict(self.config_dict, validate_files=False)
 
     def update_config_inputs(
         self,
@@ -121,7 +117,6 @@ class PipelineWorker(QThread):
         ceeb_devices_path: str | None = None,
         ceeb_class_path: str | None = None,
     ):
-
         if terc_code:
             self.config_dict.setdefault("global", {})["terc"] = terc_code
         if ceeb_devices_path:
@@ -136,17 +131,11 @@ class PipelineWorker(QThread):
             _logger.info(f"Starting datafusion pipeline with TERC code: {terc_for_log}")
             self.log_signal.emit("Processing started...")
 
-            # Persist selected parameters for downstream tools
-            try:
-                saved_path = self._save_config()
-                self.log_signal.emit(f"Saved config to: {saved_path}")
-            except Exception as e:
-                self.log_signal.emit(f"[WARN] Could not save config: {e}")
+            config = self._create_config()
+            self.log_signal.emit("Config created in-memory")
 
-            # Run the pipeline using the saved config.yml path
-            run_all(saved_path)
+            run_all(config)
 
-            # Update GUI to show completion
             message = f"Pipeline completed successfully for TERC: {terc_for_log}"
             self.log_signal.emit(message)
             self.finished_signal.emit(True, message)
@@ -401,38 +390,32 @@ class DataFusionGUI(QMainWindow):
         self.run_button.setEnabled(False)
         self.postprocessing_button.setEnabled(False)
 
-        # Update in-memory config, then persist to individual YAML files
+        # Update in-memory config
         self.config_dict.setdefault("global", {})["terc"] = terc_code
         if ceeb_devices_path:
             self.config_dict.setdefault("ceeb", {})["ceeb_devices_file_path"] = ceeb_devices_path
         if ceeb_classes_path:
             self.config_dict.setdefault("ceeb", {})["ceeb_class_file_path"] = ceeb_classes_path
 
-        # Save changes back to individual YAML files in configs/
-        try:
-            _save_gui_config(self.config_dict)
-        except Exception as e:
-            self._append_log(f"[WARN] Could not save config: {e}\n")
-
-        # Start runner using module CLI
-        args = ["--config", str(CONFIG_FILE)]
-        # if self.save_report_checkbox.isChecked():
-        #  args.append("--save-report")
-        self._start_runner("datafusion.runners.all_runner", args)
+        # Run pipeline using PipelineWorker (in-process, not subprocess)
+        self.worker = PipelineWorker(self.config_dict)
+        self.worker.log_signal.connect(self._append_log)
+        self.worker.finished_signal.connect(self._on_pipeline_finished)
+        self.worker.start()
 
     def _append_log(self, message: str):
         """Append message to terminal log view."""
         self.log_view.appendPlainText(message)
         self.log_view.ensureCursorVisible()
 
-    def _on_finished(self, exit_code: int, exit_status: int):
-        """Handle runner completion."""
+    def _on_pipeline_finished(self, success: bool, message: str):
+        """Handle pipeline completion."""
         self.run_button.setEnabled(True)
         self.postprocessing_button.setEnabled(True)
-        if exit_code == 0:
+        if success:
             self._show_status("Proces zakończony sukcesem")
         else:
-            self._show_error("Proces zakończony błędem")
+            self._show_error(f"Proces zakończony błędem: {message}")
 
     def _apply_stylesheet(self) -> None:
         """Load QSS from file, resolve CSS variable references, and apply.

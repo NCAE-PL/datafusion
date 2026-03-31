@@ -1,6 +1,6 @@
 import os
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, model_validator
 
 
 class CEEBConfig(BaseModel):
@@ -10,39 +10,29 @@ class CEEBConfig(BaseModel):
     Attributes:
         terc (str): Terc code used in import statements
         ceeb_devices_file_path (str): Path to the CSV or Excel file containing CEEB device data.
-            This file path is validated to ensure it exists and has a supported extension (.csv, .xlsx, .xls).
         ceeb_class_file_path (str): Path to the CSV or Excel file containing CEEB class data.
-            This file path is also validated to ensure it exists and has a supported extension (.csv, .xlsx, .xls).
         tmp_table_schema (str): Temporary table schema name used in the application.
-
-    Methods:
-        check_file_exists_and_is_supported (classmethod): Validates that specified file paths
-            for CEEB device and class files exist on disk and have a supported extension.
+        skip_file_validation (bool): If True, skips file existence validation.
     """
 
     terc: str
     ceeb_devices_file_path: str
     ceeb_class_file_path: str
     tmp_table_schema: str
+    skip_file_validation: bool = False
 
-    @classmethod
-    @field_validator("ceeb_devices_file_path", "ceeb_class_file_path")
-    def check_file_exists_and_is_supported(cls, path: str) -> str:
-        """
-        Validates that the file exists at the given path and has a supported extension.
+    @model_validator(mode="after")
+    def validate_files(self) -> "CEEBConfig":
+        """Validate that files exist and have supported extensions."""
+        if self.skip_file_validation:
+            return self
 
-        Args:
-            path (str): The file path to validate.
+        for path_attr in ["ceeb_devices_file_path", "ceeb_class_file_path"]:
+            path = getattr(self, path_attr)
+            if not os.path.isfile(path):
+                raise ValueError(f"File '{path}' does not exist.")
+            allowed_ext = (".csv", ".xlsx", ".xls")
+            if not any(path.endswith(ext) for ext in allowed_ext):
+                raise ValueError(f"File '{path}' must have one of the supported extensions: {', '.join(allowed_ext)}.")
 
-        Returns:
-            str: The validated file path.
-
-        Raises:
-            ValueError: If the file does not exist or does not have a supported extension.
-        """
-        if not os.path.isfile(path):
-            raise ValueError(f"File '{path}' does not exist.")
-        allowed_ext = (".csv", ".xlsx", ".xls")
-        if not any(path.endswith(ext) for ext in allowed_ext):
-            raise ValueError(f"File '{path}' must have one of the supported extensions: {', '.join(allowed_ext)}.")
-        return path
+        return self

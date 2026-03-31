@@ -36,9 +36,8 @@ class BDOTRunner(Runner):
         ).run()
 
 
-def bdot_run(config: Path) -> None:
+def bdot_run(config: Config) -> None:
     _logger.info("Running BDOT runner")
-    config = Config.from_file(config)
     engine = get_engine()
     db_settings = DBSettings()
 
@@ -59,7 +58,8 @@ def bdot_run(config: Path) -> None:
 def bdot_runner_cli(config: Path) -> None:
     if not isinstance(config, Path):
         config = Path(config)
-    bdot_run(config)
+    cfg = Config.from_file(config)
+    bdot_run(cfg)
 
 
 if __name__ == "__main__":

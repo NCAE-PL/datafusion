@@ -117,10 +117,9 @@ class Postprocessing(Runner):
         _logger.info("\n 🏁 Postprocessing successfully finished 🏁")
 
 
-def postprocessing_runner(config_path: Path) -> None:
+def postprocessing_runner(config: Config) -> None:
     """Run the postprocessing pipeline with the given configuration."""
     _logger.info("Starting postprocessing runner")
-    config = Config.from_file(config_path)
     engine = get_engine()
     db_settings = DBSettings()
 
@@ -144,7 +143,8 @@ def postprocessing_runner_cli(config: Path) -> None:
     """CLI interface for the postprocessing runner."""
     if not isinstance(config, Path):
         config = Path(config)
-    postprocessing_runner(config)
+    cfg = Config.from_file(config)
+    postprocessing_runner(cfg)
 
 
 if __name__ == "__main__":

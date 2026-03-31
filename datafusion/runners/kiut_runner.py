@@ -24,10 +24,9 @@ class KIUTRunner(Runner):
         ).run()
 
 
-def run_kiut(config_path: Path) -> None:
-    _logger.info(f"Running KIUT with config: {config_path}")
+def run_kiut(config: Config) -> None:
+    _logger.info("Running KIUT with config")
     engine = get_engine()
-    config = Config.from_file(config_path)
     initialize_kiut_util_database(db_engine=engine, kiut_config=config.kiut)
     KIUTRunner(
         config=config.kiut,
@@ -45,7 +44,8 @@ def run_kiut(config_path: Path) -> None:
 def kiut_runner_cli(config: Path) -> None:
     if not isinstance(config, Path):
         config = Path(config)
-    run_kiut(config)
+    cfg = Config.from_file(config)
+    run_kiut(cfg)
 
 
 if __name__ == "__main__":

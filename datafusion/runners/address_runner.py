@@ -37,10 +37,9 @@ class AddressRunner(Runner):
         ).run()
 
 
-def address_runner(config_path: Path):
+def address_runner(config: Config):
     _logger.info("Running address runner")
 
-    config = Config.from_yml(config_path)
     engine = get_engine()
     db_settings = DBSettings()
     AddressRunner(
@@ -60,7 +59,8 @@ def address_runner(config_path: Path):
 def address_runner_cli(config: Path) -> None:
     if not isinstance(config, Path):
         config = Path(config)
-    address_runner(config)
+    cfg = Config.from_file(config)
+    address_runner(cfg)
 
 
 if __name__ == "__main__":
