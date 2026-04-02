@@ -2,6 +2,8 @@
 
 DataFusion is a Python-based data integration platform designed to gather, combine, and analyze Polish geospatial and complementary datasets. Its primary goal is to create a unified and comprehensive view of building data, heating sources, and solar potential to support climate data analysis and energy transition planning.
 
+### Main project documentation is available on [zefir.ncbj.gov.pl/dokumentacja](https://zefir.ncbj.gov.pl/dokumentacja)
+
 ## ❗️ Required steps
 
 1. Copy the environment template:
