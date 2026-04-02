@@ -98,6 +98,13 @@ CMD ["run", "--help"]
 # ===========================================
 FROM core AS gui
 
+# User configuration (must be re-declared in each stage)
+ARG HOST_UID=1000
+ARG HOST_GID=1000
+
+# Switch to root to install GUI dependencies
+USER root
+
 # Install GUI dependencies on top of core
 RUN --mount=type=cache,target=/var/cache/apt/archives \
     --mount=type=cache,target=/var/lib/apt/lists \
@@ -133,6 +140,9 @@ RUN --mount=type=cache,target=/var/cache/apt/archives \
     libfontconfig1 \
     fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
+
+# Switch back to non-root user
+USER $HOST_UID
 
 # Use xcb platform plugin (X11-compatible, works over forwarding)
 ENV QT_QPA_PLATFORM=xcb
