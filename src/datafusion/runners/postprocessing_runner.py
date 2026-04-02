@@ -46,9 +46,12 @@ class Postprocessing(Runner):
 
     PROCESS_NAME = "postprocessing"
 
-    def __init__(self, config: PostprocessingConfig, engine: Engine, db_settings: DBSettings) -> None:
+    def __init__(
+        self, config: PostprocessingConfig, engine: Engine, db_settings: DBSettings, gui_mode: bool = False
+    ) -> None:
         super().__init__(config=config, engine=engine)
         self.db_settings = db_settings
+        self.gui_mode = gui_mode
 
     def _load_state(self) -> dict | None:
         """Load postprocessing state from database."""
@@ -87,6 +90,9 @@ class Postprocessing(Runner):
             run_sampling_miasta(output_dir, self.engine, self.config)
 
             self._save_state(3, "paused")
+            if self.gui_mode:
+                _logger.info("Paused: place data files in %s/inventory_files/", input_dir)
+                return
             print("\n")
             print("=" * 60)
             print("ACTION REQUIRED: Please place data files in folder:")
@@ -117,7 +123,13 @@ class Postprocessing(Runner):
         _logger.info("\n 🏁 Postprocessing successfully finished 🏁")
 
 
-def postprocessing_runner(config: Config) -> None:
+def is_postprocessing_paused(terc: str, engine: Engine) -> bool:
+    """Check whether postprocessing is in a paused state for the given TERC."""
+    state = get_process_state(Postprocessing.PROCESS_NAME, terc, engine)
+    return state is not None and state.get("status") == "paused"
+
+
+def postprocessing_runner(config: Config, gui_mode: bool = False) -> None:
     """Run the postprocessing pipeline with the given configuration."""
     _logger.info("Starting postprocessing runner")
     engine = get_engine()
@@ -127,6 +139,7 @@ def postprocessing_runner(config: Config) -> None:
         config=config.postprocessing,
         engine=engine,
         db_settings=db_settings,
+        gui_mode=gui_mode,
     )
     runner.run()
 

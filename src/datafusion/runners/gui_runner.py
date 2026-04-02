@@ -1,15 +1,17 @@
+from __future__ import annotations
+
 import logging
 import os
-import sys
+import re
+import threading
+from collections.abc import Callable
 from pathlib import Path
-from typing import Final
 
 import yaml
-from PySide6.QtCore import QObject, QProcess, Qt, QThread, Signal
+from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtGui import QFont, QGuiApplication
 from PySide6.QtWidgets import (
     QApplication,
-    QCheckBox,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -23,6 +25,8 @@ from PySide6.QtWidgets import (
 )
 
 from datafusion.configs.config import Config
+from datafusion.constants import CONFIG_PATH
+from datafusion.database.session import get_engine
 from datafusion.runners.all_runner import run_all
 from datafusion.utils.setup_logging import setup_logging
 
@@ -30,71 +34,7 @@ os.environ["LOG_CFG"] = "logging_gui.yml"
 setup_logging()
 _logger = logging.getLogger(__name__)
 
-
-def _resolve_configs_dir() -> Path:
-    """Resolve configs directory for local and Docker runs.
-
-    Priority:
-    1) DATAFUSION_CONFIG_DIR env var
-    2) /datafusion/configs (bind-mounted workspace in Docker)
-    3) ./configs (local/dev default)
-    """
-    env_dir = os.getenv("DATAFUSION_CONFIG_DIR")
-    if env_dir:
-        return Path(env_dir)
-
-    docker_dir = Path("/datafusion/configs")
-    if docker_dir.exists():
-        return docker_dir
-
-    return Path("configs")
-
-
-CONFIGS_DIR: Final[Path] = _resolve_configs_dir()
-CONFIG_FILE: Final[Path] = CONFIGS_DIR / "config.yml"
-GLOBAL_CONFIG: Final[Path] = CONFIGS_DIR / "global.yml"
-CEEB_CONFIG: Final[Path] = CONFIGS_DIR / "data_sources" / "ceeb.yml"
-REPORT_CONFIG: Final[Path] = CONFIGS_DIR / "data_sources" / "report.yml"
-
-
-def _read_yaml(path: Path) -> dict:
-    """Read a single YAML file and return its contents as a dict."""
-    if not path.exists():
-        return {}
-    with path.open("r", encoding="utf-8") as f:
-        return yaml.safe_load(f) or {}
-
-
-def _write_yaml(path: Path, data: dict) -> None:
-    """Write a dict to a YAML file, preserving existing keys not in data."""
-    existing = _read_yaml(path)
-    existing.update(data)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as f:
-        yaml.safe_dump(existing, f, allow_unicode=True, sort_keys=False)
-
-
-def _load_gui_config() -> dict:
-    """Load GUI-relevant config from individual YAML files in configs/ directory.
-
-    Reads global.yml, data_sources/ceeb.yml, and data_sources/report.yml.
-    Returns a dict with 'global', 'ceeb', and 'report' sections.
-    """
-    return {
-        "global": _read_yaml(GLOBAL_CONFIG),
-        "ceeb": _read_yaml(CEEB_CONFIG),
-        "report": _read_yaml(REPORT_CONFIG),
-    }
-
-
-def _save_gui_config(config_dict: dict) -> None:
-    """Save GUI-relevant config back to individual YAML files in configs/ directory."""
-    if "global" in config_dict:
-        _write_yaml(GLOBAL_CONFIG, config_dict["global"])
-    if "ceeb" in config_dict:
-        _write_yaml(CEEB_CONFIG, config_dict["ceeb"])
-    if "report" in config_dict:
-        _write_yaml(REPORT_CONFIG, config_dict["report"])
+_config_dir_lock = threading.Lock()
 
 
 class PipelineWorker(QThread):
@@ -102,123 +42,83 @@ class PipelineWorker(QThread):
 
     log_signal = Signal(str)
     finished_signal = Signal(bool, str)  # success, message
+    paused_signal = Signal(str)  # input folder path when postprocessing pauses
 
-    def __init__(self, config_dict: dict):
+    def __init__(self, config_path: Path, terc_code: str, ceeb_devices_path: str, ceeb_class_path: str):
         super().__init__()
-        self.config_dict = dict(config_dict)
+        self.config_path = config_path
+        self.terc_code = terc_code
+        self.ceeb_devices_path = ceeb_devices_path
+        self.ceeb_class_path = ceeb_class_path
 
-    def _create_config(self) -> Config:
-        """Create Config object from config_dict without writing to disk."""
-        return Config.from_dict(self.config_dict, validate_files=False)
+    def _build_config(self) -> Config:
+        """Load raw YAML, apply user overrides, and create Config."""
+        import datafusion.configs.config as config_module
 
-    def update_config_inputs(
-        self,
-        terc_code: str | None = None,
-        ceeb_devices_path: str | None = None,
-        ceeb_class_path: str | None = None,
-    ):
-        if terc_code:
-            self.config_dict.setdefault("global", {})["terc"] = terc_code
-        if ceeb_devices_path:
-            self.config_dict.setdefault("ceeb", {})["ceeb_devices_file_path"] = ceeb_devices_path
-        if ceeb_class_path:
-            self.config_dict.setdefault("ceeb", {})["ceeb_class_file_path"] = ceeb_class_path
+        try:
+            with _config_dir_lock:
+                config_module._current_config_dir = self.config_path.parent
+            with self.config_path.open("r", encoding="utf-8") as f:
+                config_dict = yaml.safe_load(f) or {}
+        finally:
+            with _config_dir_lock:
+                config_module._current_config_dir = None
+
+        config_dict.setdefault("global", {})["terc"] = self.terc_code
+        config_dict.setdefault("ceeb", {})["ceeb_devices_file_path"] = self.ceeb_devices_path
+        config_dict.setdefault("ceeb", {})["ceeb_class_file_path"] = self.ceeb_class_path
+
+        return Config.from_dict(config_dict, validate_files=False)
 
     def run(self):
         """Run the pipeline in a separate thread."""
         try:
-            terc_for_log = (self.config_dict.get("global", {}) or {}).get("terc")
-            _logger.info(f"Starting datafusion pipeline with TERC code: {terc_for_log}")
+            _logger.info("Starting datafusion pipeline with TERC code: %s", self.terc_code)
             self.log_signal.emit("Processing started...")
 
-            config = self._create_config()
+            config = self._build_config()
             self.log_signal.emit("Config created in-memory")
 
-            run_all(config)
+            if self.isInterruptionRequested():
+                self.log_signal.emit("Pipeline interrupted before execution.")
+                self.finished_signal.emit(False, "Pipeline interrupted.")
+                return
 
-            message = f"Pipeline completed successfully for TERC: {terc_for_log}"
+            completed = run_all(config, gui_mode=True)
+
+            if self.isInterruptionRequested():
+                self.log_signal.emit("Pipeline interrupted after execution.")
+                self.finished_signal.emit(False, "Pipeline interrupted.")
+                return
+
+            if not completed:
+                input_dir = config.postprocessing.input_path / self.terc_code / "postprocessing" / "inventory_files"
+                self.log_signal.emit(f"Postprocessing paused. Place data files in:\n  {input_dir}")
+                self.paused_signal.emit(str(input_dir))
+                return
+
+            message = f"Pipeline completed successfully for TERC: {self.terc_code}"
             self.log_signal.emit(message)
             self.finished_signal.emit(True, message)
 
         except Exception as e:
-            error_msg = f"Error running pipeline: {str(e)}"
+            error_msg = f"Error running pipeline: {e}"
             _logger.error(error_msg)
             _logger.exception(e)
             self.log_signal.emit(error_msg)
             self.finished_signal.emit(False, error_msg)
 
 
-class Runner(QObject):
-    """Generic process runner that executes a Python module or script and streams logs."""
-
-    started = Signal(str)  # emitted with the command line
-    output = Signal(str)  # stdout lines
-    error = Signal(str)  # stderr lines
-    finished = Signal(int, int)  # exitCode, exitStatus
-
-    def __init__(self, script: str, args: list[str] | None = None, use_module: bool = True, cwd: Path | None = None):
-        super().__init__()
-        self.script = script
-        self.args = args or []
-        self.use_module = use_module
-        self.cwd = str(cwd) if cwd else None
-        self._proc = QProcess()
-
-        # Connect QProcess signals
-        self._proc.readyReadStandardOutput.connect(self._on_stdout)
-        self._proc.readyReadStandardError.connect(self._on_stderr)
-        # Forward finished via a slot to our custom signal
-        self._proc.finished.connect(self._on_finished_proc)
-
-    def start(self):
-        if self.use_module:
-            program = sys.executable
-            arguments = ["-m", self.script, *self.args]
-        else:
-            program = self.script
-            arguments = self.args
-
-        cmd_str = " ".join([program] + arguments)
-        self.started.emit(cmd_str)
-        if self.cwd:
-            self._proc.setWorkingDirectory(self.cwd)
-        # Merge channels? Keep separate to style differently if desired
-        self._proc.setProcessChannelMode(QProcess.SeparateChannels)
-        self._proc.start(program, arguments)
-
-    def terminate(self):
-        try:
-            self._proc.kill()
-        except Exception:
-            pass
-
-    def _on_stdout(self):
-        data = bytes(self._proc.readAllStandardOutput()).decode(errors="ignore")
-        if data:
-            self.output.emit(data)
-
-    def _on_stderr(self):
-        data = bytes(self._proc.readAllStandardError()).decode(errors="ignore")
-        if data:
-            self.error.emit(data)
-
-    def _on_finished_proc(self, exit_code, exit_status):
-        # Emit custom finished signal with normalized values
-        try:
-            status_int = int(exit_status)
-        except Exception:
-            status_int = 0
-        self.finished.emit(int(exit_code), status_int)
-
-
 class DataFusionGUI(QMainWindow):
     """Main GUI window for DataFusion Pipeline."""
 
-    def __init__(self, config_dict: dict):
+    def __init__(self, config: Config | None, config_path: Path):
         super().__init__()
         self.worker = None
-        self.config_dict = dict(config_dict)
+        self.config = config
+        self.config_path = config_path
         self.init_ui()
+        self._check_paused_state()
 
     def init_ui(self):
         """Initialize the user interface."""
@@ -274,7 +174,7 @@ class DataFusionGUI(QMainWindow):
         self.terc_input = QLineEdit()
         self.terc_input.setPlaceholderText("Podaj 7-cyfrowy identyfikator")
 
-        terc_initial = (self.config_dict.get("global") or {}).get("terc")
+        terc_initial = self.config.global_config.terc if self.config else None
         if terc_initial:
             self.terc_input.setText(str(terc_initial))
 
@@ -284,7 +184,7 @@ class DataFusionGUI(QMainWindow):
 
         add_section_header("Ścieżki do plików CEEB")
 
-        ceeb_devices_initial = (self.config_dict.get("ceeb") or {}).get("ceeb_devices_file_path")
+        ceeb_devices_initial = self.config.ceeb.ceeb_devices_file_path if self.config else None
         self.ceeb_devices_path_input, self.ceeb_devices_pick_button = self._add_path_row(
             layout,
             "Urządzenia",
@@ -293,7 +193,7 @@ class DataFusionGUI(QMainWindow):
             pick_fn=self.pick_file,
         )
 
-        ceeb_class_file_path = (self.config_dict.get("ceeb") or {}).get("ceeb_class_file_path")
+        ceeb_class_file_path = self.config.ceeb.ceeb_class_file_path if self.config else None
         self.ceeb_classes_path_input, self.ceeb_classes_pick_button = self._add_path_row(
             layout,
             "Klasy",
@@ -304,19 +204,12 @@ class DataFusionGUI(QMainWindow):
 
         layout.addSpacing(6)
 
-        # Save report checkbox
-        self.save_report_checkbox = QCheckBox("Zapisz dane do pliku buildings_report.xls")
-        self.save_report_checkbox.setObjectName("saveReportCheckbox")
-        layout.addWidget(self.save_report_checkbox)
-
-        add_section_header("Agregacja odbiorców")
-
-        self.inventory_path_input, self.inventory_pick_button = self._add_path_row(
-            layout,
-            "Folder z inwentaryzacją",
-            "Wybierz folder",
-            pick_fn=self.pick_directory,
-        )
+        # --- Pause info label (hidden by default) ---
+        self.pause_info_label = QLabel("")
+        self.pause_info_label.setWordWrap(True)
+        self.pause_info_label.setStyleSheet("color: #d63384; font-weight: bold; padding: 8px;")
+        self.pause_info_label.hide()
+        layout.addWidget(self.pause_info_label)
 
         # --- Validation errors ---
         self.status_label = QLabel("")
@@ -340,24 +233,42 @@ class DataFusionGUI(QMainWindow):
         self.run_button.clicked.connect(self.run_pipeline)
         self.run_button.setObjectName("primaryButton")
 
-        self.postprocessing_button = QPushButton("Agreguj odbiorców")
-        self.postprocessing_button.setFixedWidth(180)
-        self.postprocessing_button.setObjectName("primaryButton")
-        self.postprocessing_button.clicked.connect(self.run_postprocessing)
-
         self.exit_button = QPushButton("Zamknij")
         self.exit_button.setFixedWidth(90)
         self.exit_button.clicked.connect(self.close)
         self.exit_button.setObjectName("secondaryContainedButton")
 
         button_layout.addWidget(self.run_button)
-        button_layout.addWidget(self.postprocessing_button)
         button_layout.addWidget(self.exit_button)
         button_layout.setContentsMargins(0, 12, 0, 12)
         layout.addLayout(button_layout)
 
+        # --- Pause/resume buttons (hidden by default) ---
+        pause_button_layout = QHBoxLayout()
+
+        self.resume_button = QPushButton("Wznów")
+        self.resume_button.setFixedWidth(140)
+        self.resume_button.setObjectName("primaryButton")
+        self.resume_button.clicked.connect(self._resume_postprocessing)
+        self.resume_button.hide()
+
+        self.pause_quit_button = QPushButton("Zamknij i wznów później")
+        self.pause_quit_button.setFixedWidth(200)
+        self.pause_quit_button.setObjectName("secondaryContainedButton")
+        self.pause_quit_button.clicked.connect(self._on_pause_quit)
+        self.pause_quit_button.hide()
+
+        pause_button_layout.addWidget(self.resume_button)
+        pause_button_layout.addWidget(self.pause_quit_button)
+        pause_button_layout.setContentsMargins(0, 4, 0, 12)
+        layout.addLayout(pause_button_layout)
+
         self.terc_input.setFocus()
         self._apply_stylesheet()
+
+    # ------------------------------------------------------------------
+    # Pipeline execution
+    # ------------------------------------------------------------------
 
     def run_pipeline(self):
         """Run the pipeline with the entered TERC code."""
@@ -365,6 +276,10 @@ class DataFusionGUI(QMainWindow):
 
         if not terc_code:
             self._show_error("Podaj kod TERC")
+            return
+
+        if not re.fullmatch(r"\d{7}", terc_code):
+            self._show_error("Kod TERC musi składać się z dokładnie 7 cyfr")
             return
 
         # CEEB paths
@@ -384,24 +299,27 @@ class DataFusionGUI(QMainWindow):
 
         # Clear previous output and update status
         self.log_view.clear()
+        self._hide_pause_ui()
         self._show_status("Uruchomiono proces...")
 
         # Disable buttons during execution
         self.run_button.setEnabled(False)
-        self.postprocessing_button.setEnabled(False)
-
-        # Update in-memory config
-        self.config_dict.setdefault("global", {})["terc"] = terc_code
-        if ceeb_devices_path:
-            self.config_dict.setdefault("ceeb", {})["ceeb_devices_file_path"] = ceeb_devices_path
-        if ceeb_classes_path:
-            self.config_dict.setdefault("ceeb", {})["ceeb_class_file_path"] = ceeb_classes_path
 
         # Run pipeline using PipelineWorker (in-process, not subprocess)
-        self.worker = PipelineWorker(self.config_dict)
+        self.worker = PipelineWorker(
+            config_path=self.config_path,
+            terc_code=terc_code,
+            ceeb_devices_path=ceeb_devices_path,
+            ceeb_class_path=ceeb_classes_path,
+        )
         self.worker.log_signal.connect(self._append_log)
         self.worker.finished_signal.connect(self._on_pipeline_finished)
+        self.worker.paused_signal.connect(self._on_pipeline_paused)
         self.worker.start()
+
+    # ------------------------------------------------------------------
+    # Pipeline callbacks
+    # ------------------------------------------------------------------
 
     def _append_log(self, message: str):
         """Append message to terminal log view."""
@@ -411,11 +329,66 @@ class DataFusionGUI(QMainWindow):
     def _on_pipeline_finished(self, success: bool, message: str):
         """Handle pipeline completion."""
         self.run_button.setEnabled(True)
-        self.postprocessing_button.setEnabled(True)
+        self._hide_pause_ui()
         if success:
             self._show_status("Proces zakończony sukcesem")
         else:
             self._show_error(f"Proces zakończony błędem: {message}")
+
+    def _on_pipeline_paused(self, input_dir: str):
+        """Handle pipeline pause."""
+        self.run_button.setEnabled(False)
+        self.pause_info_label.setText(
+            f"Postprocessing wstrzymany.\nUmieść pliki inwentaryzacji w folderze:\n  {input_dir}"
+        )
+        self.pause_info_label.show()
+        self.resume_button.show()
+        self.pause_quit_button.show()
+        self._show_status("Oczekiwanie na pliki...")
+
+    def _resume_postprocessing(self):
+        """Resume postprocessing after user placed files."""
+        self._hide_pause_ui()
+        self.log_view.clear()
+        self._show_status("Wznawianie przetwarzania...")
+        self.run_pipeline()
+
+    def _on_pause_quit(self):
+        """User chose to close the app and resume later."""
+        self.run_button.setEnabled(True)
+        self._hide_pause_ui()
+        self._show_status("Zatrzymano. Uruchom ponownie, aby wznowić.")
+
+    def _hide_pause_ui(self):
+        """Hide pause/resume UI elements."""
+        self.pause_info_label.hide()
+        self.resume_button.hide()
+        self.pause_quit_button.hide()
+
+    # ------------------------------------------------------------------
+    # Startup state check
+    # ------------------------------------------------------------------
+
+    def _check_paused_state(self):
+        """On startup, check if postprocessing was paused and show resume prompt."""
+        terc_code = self.terc_input.text().strip()
+        if not terc_code or not self.config:
+            return
+
+        try:
+            from datafusion.runners.postprocessing_runner import is_postprocessing_paused
+
+            engine = get_engine()
+            if is_postprocessing_paused(terc_code, engine):
+                input_dir = self.config.postprocessing.input_path / terc_code / "postprocessing" / "inventory_files"
+                self._on_pipeline_paused(str(input_dir))
+                self._append_log("Wykryto wstrzymany postprocessing. Możesz wznowić przetwarzanie.\n")
+        except Exception as exc:
+            _logger.debug("Could not check paused state: %s", exc)
+
+    # ------------------------------------------------------------------
+    # Styling / layout helpers
+    # ------------------------------------------------------------------
 
     def _apply_stylesheet(self) -> None:
         """Load QSS from file, resolve CSS variable references, and apply.
@@ -439,14 +412,12 @@ class DataFusionGUI(QMainWindow):
                     break
 
             if not style_path:
-                _logger.debug(f"Stylesheet not found in any of: {possible_paths}")
+                _logger.debug("Stylesheet not found in any of: %s", possible_paths)
                 return
 
             content = style_path.read_text(encoding="utf-8")
 
             # Extract CSS variables defined under :root { --var: value; }
-            import re
-
             var_pattern = re.compile(r"--([a-zA-Z0-9_-]+)\s*:\s*([^;]+);")
             variables = {m.group(1): m.group(2).strip() for m in var_pattern.finditer(content)}
 
@@ -460,7 +431,7 @@ class DataFusionGUI(QMainWindow):
             content_resolved = re.sub(r":root\s*\{.*?\}", "", content_resolved, flags=re.DOTALL)
             self.setStyleSheet(content_resolved)
         except Exception as e:
-            _logger.warning(f"Failed to apply stylesheet: {e}")
+            _logger.warning("Failed to apply stylesheet: %s", e)
 
     def center_on_screen(self) -> None:
         """Move the window to the center of the primary screen."""
@@ -472,13 +443,14 @@ class DataFusionGUI(QMainWindow):
         y = geom.center().y() - self.height() // 2
         self.move(x, y)
 
-    def close_event(self, event):
+    def closeEvent(self, event):  # noqa: N802
         """Handle window close event."""
-        try:
-            if getattr(self, "current_runner", None):
-                self.current_runner.terminate()
-        except Exception:
-            pass
+        if self.worker and self.worker.isRunning():
+            self.worker.requestInterruption()
+            if not self.worker.wait(3000):
+                _logger.warning("Worker did not stop in time, terminating")
+                self.worker.terminate()
+                self.worker.wait(1000)
         event.accept()
 
     def _show_error(self, message: str) -> None:
@@ -497,7 +469,7 @@ class DataFusionGUI(QMainWindow):
         label_text: str,
         placeholder: str,
         initial_value: str | None = None,
-        pick_fn: callable = None,
+        pick_fn: Callable | None = None,
     ) -> tuple[QLineEdit, QPushButton]:
         """Create a label + line edit + pick button row and add it to the layout."""
         row = QHBoxLayout()
@@ -536,15 +508,6 @@ class DataFusionGUI(QMainWindow):
             return None
         return path_str
 
-    def _start_runner(self, module: str, args: list[str]) -> None:
-        """Create a Runner, wire its signals, and start it."""
-        self.current_runner = Runner(script=module, args=args, use_module=True, cwd=Path.cwd())
-        self.current_runner.started.connect(lambda cmd: self._append_log(f"Start: {cmd}\n"))
-        self.current_runner.output.connect(self._append_log)
-        self.current_runner.error.connect(lambda e: self._append_log(f"[STDERR] {e}"))
-        self.current_runner.finished.connect(self._on_finished)
-        self.current_runner.start()
-
     def pick_file(self, target_input: QLineEdit):
         filename, _ = QFileDialog.getOpenFileName(
             self,
@@ -555,66 +518,15 @@ class DataFusionGUI(QMainWindow):
         if filename:
             target_input.setText(filename)
 
-    def pick_directory(self, target_input: QLineEdit):
-        directory = QFileDialog.getExistingDirectory(
-            self,
-            "Wybierz folder",
-            str(Path.cwd()),
-        )
-        if directory:
-            target_input.setText(directory)
-
-    def _check_terc_in_db(self, terc_code: str) -> bool:
-        """Check whether data for the given TERC code exists in the database."""
-        try:
-            from sqlalchemy.orm import Session
-
-            from datafusion.database.models.mapping_import_to_terc import MappingImportToTerc
-            from datafusion.database.session import get_engine
-
-            engine = get_engine()
-            with Session(engine) as session:
-                row = session.query(MappingImportToTerc).filter_by(terc=terc_code).first()
-                return row is not None
-        except Exception as exc:
-            _logger.warning("Nie udało się sprawdzić TERC w bazie danych: %s", exc)
-            return False
-
-    def run_postprocessing(self):
-        """Run the postprocessing pipeline."""
-        terc_code = self.terc_input.text().strip()
-        if not terc_code:
-            self._show_error("Podaj kod TERC")
-            return
-
-        inventory_path = self.inventory_path_input.text().strip()
-        if not inventory_path:
-            self._show_error("Podaj ścieżkę do folderu inwentaryzacji")
-            return
-
-        if not Path(inventory_path).is_dir():
-            self._show_error("Folder inwentaryzacji nie istnieje")
-            return
-
-        # Clear previous output and update status
-        self.log_view.clear()
-        self._show_status("Uruchomiono agregację...")
-
-        # Disable buttons during execution
-        self.postprocessing_button.setEnabled(False)
-        self.run_button.setEnabled(False)
-
-        self._start_runner("datafusion.runners.postprocessing_runner", ["--config", str(CONFIG_FILE)])
-
 
 def gui_runner_cli() -> None:
     """CLI entry point for the GUI runner."""
     app = QApplication([])
     try:
-        config_dict = _load_gui_config()
+        config = Config.from_file(CONFIG_PATH)
     except Exception:
-        config_dict = {}
-    window = DataFusionGUI(config_dict)
+        config = None
+    window = DataFusionGUI(config, CONFIG_PATH)
     window.show()
     app.exec()
 

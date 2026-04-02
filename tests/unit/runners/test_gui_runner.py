@@ -159,20 +159,20 @@ def qapp():
 
 def test_gui_initializes_with_prefilled_terc(qapp, tmp_path: Path):
     config_path = _write_config_yml(tmp_path / "config.yml", terc="1234567")
-    cfg_dict = _config_dict_from_file(config_path)
+    config = Config.from_file(config_path)
 
-    window = gui_runner.DataFusionGUI(cfg_dict)
+    window = gui_runner.DataFusionGUI(config, config_path)
     assert window.terc_input.text() == "1234567"
 
 
 def test_gui_initializes_with_empty_config(qapp):
-    window = gui_runner.DataFusionGUI({})
+    window = gui_runner.DataFusionGUI(None, Path("config.yml"))
 
     assert window.terc_input.text() == ""
 
 
 def test_run_pipeline_requires_terc(qapp, tmp_path: Path):
-    window = gui_runner.DataFusionGUI({})
+    window = gui_runner.DataFusionGUI(None, Path("config.yml"))
 
     devices = tmp_path / "devices.csv"
     classes = tmp_path / "classes.csv"
@@ -189,9 +189,9 @@ def test_run_pipeline_requires_terc(qapp, tmp_path: Path):
 
 def test_run_pipeline_requires_ceeb_devices_path(qapp, tmp_path: Path):
     config_path = _write_config_yml(tmp_path / "config.yml", terc="1234567")
-    cfg_dict = _config_dict_from_file(config_path)
+    config = Config.from_file(config_path)
 
-    window = gui_runner.DataFusionGUI(cfg_dict)
+    window = gui_runner.DataFusionGUI(config, config_path)
     classes = tmp_path / "classes.csv"
     classes.write_text("", encoding="utf-8")
     window.ceeb_devices_path_input.setText("")
@@ -203,9 +203,9 @@ def test_run_pipeline_requires_ceeb_devices_path(qapp, tmp_path: Path):
 
 def test_run_pipeline_requires_ceeb_classes_path(qapp, tmp_path: Path):
     config_path = _write_config_yml(tmp_path / "config.yml", terc="1234567")
-    cfg_dict = _config_dict_from_file(config_path)
+    config = Config.from_file(config_path)
 
-    window = gui_runner.DataFusionGUI(cfg_dict)
+    window = gui_runner.DataFusionGUI(config, config_path)
     devices = tmp_path / "devices.csv"
     devices.write_text("", encoding="utf-8")
     window.ceeb_devices_path_input.setText(str(devices))
@@ -213,37 +213,3 @@ def test_run_pipeline_requires_ceeb_classes_path(qapp, tmp_path: Path):
 
     window.run_pipeline()
     assert window.status_label.text() == "Podaj ścieżkę do pliku CEEB Klasy"
-
-
-def test_checkbox_adds_save_report_flag(qapp, tmp_path: Path, monkeypatch):
-    config_path = _write_config_yml(tmp_path / "config.yml")
-    monkeypatch.setattr(gui_runner, "CONFIG_FILE", config_path, raising=False)
-
-    cfg_dict = _config_dict_from_file(config_path)
-    window = gui_runner.DataFusionGUI(cfg_dict)
-    window.terc_input.setText("1234567")
-    devices = tmp_path / "devices.csv"
-    classes = tmp_path / "classes.csv"
-    devices.write_text("id,name\n1,x\n", encoding="utf-8")
-    classes.write_text("id,class\n1,A\n", encoding="utf-8")
-    window.ceeb_devices_path_input.setText(str(devices))
-    window.ceeb_classes_path_input.setText(str(classes))
-
-    # Enable checkbox
-    assert hasattr(window, "save_report_checkbox")
-    window.save_report_checkbox.setChecked(True)
-
-    window.run_pipeline()
-    assert window.worker is not None
-    assert window.worker.config_dict.get("global", {}).get("terc") == "1234567"
-
-
-def test_run_postprocessing_requires_inventory_path(qapp, tmp_path: Path):
-    config_path = _write_config_yml(tmp_path / "config.yml", terc="1234567")
-    cfg_dict = _config_dict_from_file(config_path)
-
-    window = gui_runner.DataFusionGUI(cfg_dict)
-    window.inventory_path_input.setEnabled(True)
-    window.inventory_path_input.setText("")
-    window.run_postprocessing()
-    assert window.status_label.text() == "Podaj ścieżkę do folderu inwentaryzacji"

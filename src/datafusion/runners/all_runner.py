@@ -45,8 +45,12 @@ def _run_data_fetch(config: Config, terc: str, engine: Engine) -> None:
     save_process_state(PROCESS_NAME, terc, 5, "completed", engine)
 
 
-def run_all(config: Config, force_from_start: bool = False) -> None:
-    """Run all datafusion processes in sequence."""
+def run_all(config: Config, force_from_start: bool = False, gui_mode: bool = False) -> bool:
+    """Run all datafusion processes in sequence.
+
+    Returns:
+        True if pipeline completed fully, False if paused (gui_mode only).
+    """
     _logger.info("Starting complete datafusion pipeline")
 
     terc = config.postprocessing.terc
@@ -74,9 +78,17 @@ def run_all(config: Config, force_from_start: bool = False) -> None:
 
         # Run postprocessing
         _logger.info("Step 7/7: Running postprocessing")
-        postprocessing_runner(config)
+        postprocessing_runner(config, gui_mode=gui_mode)
+
+        if gui_mode:
+            from datafusion.runners.postprocessing_runner import is_postprocessing_paused
+
+            if is_postprocessing_paused(terc, engine):
+                _logger.info("Postprocessing paused, waiting for user action")
+                return False
 
         _logger.info("Complete datafusion pipeline finished successfully")
+        return True
 
     except Exception as e:
         _logger.error("Error in datafusion pipeline: %s", str(e))
