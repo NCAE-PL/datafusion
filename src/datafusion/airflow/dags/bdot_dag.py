@@ -10,7 +10,6 @@ from datafusion.runners.bdot_runner import BDOTRunner
 
 
 def bdot_runner_task(**kwargs) -> None:
-
     dag_run = kwargs.get("dag_run")
 
     if dag_run.conf:

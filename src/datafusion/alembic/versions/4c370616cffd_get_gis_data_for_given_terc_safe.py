@@ -7,6 +7,7 @@ Create Date: 2025-11-25 12:20:11.951929
 """
 
 from collections.abc import Sequence
+from pathlib import Path
 
 from alembic import op
 
@@ -18,7 +19,9 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    with open("datafusion/sql_queries/get_gis_data_for_given_terc_safe.sql") as f:
+    sql_file = Path(__file__).resolve().parents[2] / "sql_queries" / "get_gis_data_for_given_terc_safe.sql"
+
+    with open(sql_file, encoding="utf-8") as f:
         op.execute(f.read())
 
 
