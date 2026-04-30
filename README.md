@@ -182,7 +182,7 @@ The GUI lets you run the full DataFusion pipeline without the CLI and monitor lo
 Start the GUI:
 
 ```bash
-start
+gui
 ```
 
 Step-by-step usage:
