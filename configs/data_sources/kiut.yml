@@ -35,7 +35,7 @@ polygonization:
   method: ANALYZE_COLORS_ON_MAP
   # 'Kolor tła w formacie RGBA (czerwony, zielony, niebieski, alfa)'
   # 'Background color in RGBA format (red, green, blue, alpha)'
-  background_rgba: 0, 0, 0, 0
+  background_rgba: [0, 0, 0, 0]
 wms:
   # 'Rozmiar granicy (bounding box) w pikselach'
   # 'Bounding box size in pixels'

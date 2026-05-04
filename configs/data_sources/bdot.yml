@@ -7,9 +7,6 @@ layer_name: OT_BUBD_A
 # 'Tymczasowa nazwa tabeli w bazie danych'
 # 'Temporary name of the table in the database'
 tmp_table_name: bdot10k
-# 'Schemat bazy danych dla tymczasowych tabel'
-# 'Database schema for temporary tables'
-tmp_table_schema: tmp
 # 'Nazwa kolumny geometrii w tabeli (e.g: wkt_geometry, geometry)'
 # 'The name of the geometry column in the table'
 geom_col_name: geometria

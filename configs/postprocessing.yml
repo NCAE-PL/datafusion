@@ -2,7 +2,7 @@
 # Postprocessing Configuration
 ##############################
 
-terc: !include global.yml
+# terc is injected from global config at runtime via config.py
 
 ##############################
 # Shared Column Names

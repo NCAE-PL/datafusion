@@ -11,15 +11,16 @@ class CEEBConfig(BaseModel):
         terc (str): Terc code used in import statements
         ceeb_devices_file_path (str): Path to the CSV or Excel file containing CEEB device data.
         ceeb_class_file_path (str): Path to the CSV or Excel file containing CEEB class data.
-        tmp_table_schema (str): Temporary table schema name used in the application.
         skip_file_validation (bool): If True, skips file existence validation.
     """
 
     terc: str
     ceeb_devices_file_path: str
     ceeb_class_file_path: str
-    tmp_table_schema: str
+    tmp_table_schema: str = "tmp"
     skip_file_validation: bool = False
+
+    model_config = {"extra": "forbid"}
 
     @model_validator(mode="after")
     def validate_files(self) -> "CEEBConfig":

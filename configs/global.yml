@@ -4,3 +4,6 @@
 # 'TERC (Territorial Electronic Register of Territorial Units) number -
 # identification code of territorial unit in Poland'
 terc: "0207011" # Kamienna Góra
+# 'Schemat bazy danych dla tymczasowych tabel'
+# 'Database schema for temporary tables'
+tmp_table_schema: tmp

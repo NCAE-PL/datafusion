@@ -7,11 +7,13 @@ class AddressConfig(BaseModel):
     url: str
     layer_name: str
     tmp_table_name: str
-    tmp_table_schema: str
+    tmp_table_schema: str = "tmp"
     geometry_column_name: str = "msgeometry"
     wfs_version: str = "2.0.0"
     timeout: int = 600
     srid: int = 2180
+
+    model_config = {"extra": "forbid"}
 
     def model_post_init(self, __context):
         if not self.teryt:

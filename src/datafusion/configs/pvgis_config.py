@@ -54,6 +54,8 @@ class PVGISConfig(BaseModel):
     tmp_table_schema: str = "tmp"
     base_url: str = "https://re.jrc.ec.europa.eu/api/seriescalc"
 
+    model_config = {"extra": "forbid"}
+
     @model_validator(mode="after")
     def validate_path(self) -> Self:
         if self.output_path is not None:

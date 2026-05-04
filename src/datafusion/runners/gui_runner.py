@@ -25,6 +25,8 @@ from PySide6.QtWidgets import (
 )
 
 from datafusion.configs.config import Config
+from datafusion.database import session as session_module
+from datafusion.runners import postprocessing_runner
 from datafusion.runners.all_runner import run_all
 from datafusion.utils.setup_logging import setup_logging
 
@@ -106,19 +108,6 @@ def _read_yaml(path: Path) -> dict:
         return yaml.safe_load(file_handle) or {}
 
 
-def _load_full_config() -> dict:
-    """Load config.yml with all !include directives resolved."""
-    import datafusion.configs.config as config_module
-
-    saved = config_module._current_config_dir
-    config_module._current_config_dir = CONFIG_FILE.parent
-    try:
-        with CONFIG_FILE.open("r", encoding="utf-8") as file_handle:
-            return yaml.safe_load(file_handle) or {}
-    finally:
-        config_module._current_config_dir = saved
-
-
 def _load_gui_config() -> dict:
     """Load GUI-relevant config from individual YAML files."""
     return {
@@ -129,10 +118,14 @@ def _load_gui_config() -> dict:
 
 def _build_runtime_config(config_dict: dict) -> Config:
     """Create Config object from the full config with GUI overrides applied."""
-    full_config = _load_full_config()
+    base_config = Config.from_file(CONFIG_FILE)
+    full_config = base_config.model_dump(mode="python")
+    full_config["global"] = full_config.pop("global_config")
+
     for key in ("global", "ceeb"):
         if key in config_dict and config_dict[key]:
             full_config.setdefault(key, {}).update(config_dict[key])
+
     return Config.from_dict(full_config, validate_files=False)
 
 
@@ -487,12 +480,9 @@ class DataFusionGUI(QMainWindow):
             return
 
         try:
-            from datafusion.database.session import get_engine
-            from datafusion.runners.postprocessing_runner import is_postprocessing_paused
-
             config = _build_runtime_config(self.config_dict)
-            engine = get_engine()
-            if is_postprocessing_paused(terc_code, engine):
+            engine = session_module.get_engine()
+            if postprocessing_runner.is_postprocessing_paused(terc_code, engine):
                 input_dir = config.postprocessing.input_path / terc_code / "postprocessing" / "inventory_files"
                 self._on_pipeline_paused(str(input_dir))
                 self._append_log("Wykryto wstrzymany postprocessing. Możesz wznowić przetwarzanie.\n")

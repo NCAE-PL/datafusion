@@ -22,9 +22,6 @@ endyear: 2023
 #promień w którego zasięgu będą szukane dane
 # Radius within which data will be searched.
 radius: 500.
-# 'Schemat bazy danych dla tymczasowych tabel punktów adresowych'
-# 'Database schema for temporary address points tables'
-tmp_table_schema: tmp
 # 'Ścieżka do miejsca, gdzie raport zostanie zapisany'
 # 'Path to the location where the report will be saved'
 output_path: Path

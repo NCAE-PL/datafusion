@@ -33,7 +33,6 @@ BDOT_CONFIG = {
     "terc": "1863011",
     "layer_name": "OT_BUBD_A",
     "tmp_table_name": "bdot",
-    "tmp_table_schema": "tmp",
     "geom_col_name": "geometria",
     "source_column_map": None,
 }
@@ -50,7 +49,6 @@ BORDER_CONFIG = {
     "tmp_table_name": "tmp_administative_boundaries",
     "wfs_version": "1.1.0",
     "timeout": 600,
-    "tmp_table_schema": "tmp",
 }
 
 
@@ -60,8 +58,7 @@ KIUT_CONFIG = {
     "layers": ["przewod_cieplowniczy", "przewod_gazowy"],
     "polygonization": {
         "grid_existence_threshold": 0.005,
-        "method": "ANALYZE_COLORS_ON_MAP",
-        "background_rgba": "0, 0, 0, 0",
+        "background_rgba": (0, 0, 0, 0),
     },
     "wms": {
         "bbox_size": 500,
@@ -78,7 +75,6 @@ CEEB_CONFIG: dict[str, str] = {
     "terc": "2212011",
     "ceeb_devices_file_path": str(get_resources(f"{ResourcesSubDirectory.CEEB}/{CEEB_DEVICES_MOCK_FILE}")),
     "ceeb_class_file_path": str(get_resources(f"{ResourcesSubDirectory.CEEB}/{CEEB_CLASSES_MOCK_FILE}")),
-    "tmp_table_schema": "tmp",
 }
 
 
@@ -95,13 +91,14 @@ ADDRESS_CONFIG = {
     "url": "https://opendata.geoportal.gov.pl/prg/adresy/",
     "layer_name": "PRG_PunktAdresowy",
     "tmp_table_name": "tmp_address_point_02",
-    "tmp_table_schema": "tmp",
     "geometry_column_name": "pozycja",
 }
 
 GLOBAL_CONFIG = {
     "terc": "1863011",
-    "output_path": "output/test",
+    "tmp_table_schema": "tmp",
+    "output_folder": "output/test",
+    "input_folder": "input/test",
 }
 
 PVGIS_CONFIG = {

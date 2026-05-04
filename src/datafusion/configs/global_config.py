@@ -14,5 +14,8 @@ class GlobalConfig(BaseModel):
     """
 
     terc: str
+    tmp_table_schema: str = "tmp"
     output_folder: Path = Path("output")
     input_folder: Path = Path("input")
+
+    model_config = {"extra": "forbid"}

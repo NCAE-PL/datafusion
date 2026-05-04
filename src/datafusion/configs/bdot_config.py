@@ -13,9 +13,11 @@ class BDOTConfig(BaseModel):
     terc: str
     layer_name: str = "OT_BUBD_A"
     tmp_table_name: str
-    tmp_table_schema: str
+    tmp_table_schema: str = "tmp"
     geom_col_name: str
     source_column_map: dict[str, str] | None = None
+
+    model_config = {"extra": "forbid"}
 
     def model_post_init(self, __context):
         if not self.url:

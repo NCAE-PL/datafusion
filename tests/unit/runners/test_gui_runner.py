@@ -28,7 +28,6 @@ def _minimal_config_dict(terc: str = "1863011") -> dict:
         "bdot": {
             "terc": terc,
             "tmp_table_name": "bdot",
-            "tmp_table_schema": "tmp",
             "geom_col_name": "geometria",
             "source_column_map": None,
         },
@@ -49,20 +48,17 @@ def _minimal_config_dict(terc: str = "1863011") -> dict:
             "tmp_table_name": "tmp_administrative_boundaries",
             "wfs_version": "1.1.0",
             "timeout": 600,
-            "tmp_table_schema": "tmp",
         },
         "ceeb": {
             "terc": terc,
             "ceeb_devices_file_path": _CEEB_DEVICES,
             "ceeb_class_file_path": _CEEB_CLASSES,
-            "tmp_table_schema": "tmp",
         },
         "address": {
             "terc": terc,
             "url": "https://opendata.geoportal.gov.pl/prg/adresy/",
             "layer_name": "PRG_PunktAdresowy",
             "tmp_table_name": "tmp_address_point",
-            "tmp_table_schema": "tmp",
             "geometry_column_name": "msgeometry",
         },
         "pvgis": {

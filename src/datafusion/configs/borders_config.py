@@ -9,6 +9,8 @@ class BordersConfig(BaseModel):
     tmp_table_name: str
     wfs_version: str
     timeout: int
-    tmp_table_schema: str
+    tmp_table_schema: str = "tmp"
     tmp_dir_root: str = Field(default_factory=tempfile.gettempdir)
     terc: str | None = None
+
+    model_config = {"extra": "forbid"}

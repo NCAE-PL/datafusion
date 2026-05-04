@@ -11,9 +11,6 @@ layer_name: ms:prg-adresy # for WFS 2.0
 # 'Tymczasowa nazwa tabeli dla punktów adresowych'
 # 'Temporary table name for address points'
 tmp_table_name: tmp_address_point_02
-# 'Schemat bazy danych dla tymczasowych tabel punktów adresowych'
-# 'Database schema for temporary address points tables'
-tmp_table_schema: tmp
 # 'Nazwa kolumny geometrii dla punktów adresowych'
 # 'Name of the geometry column for address points'
 # geometry_column_name: pozycja

@@ -12,7 +12,6 @@ def test_address_reader_instantiation(mock_database_settings: DBSettings):
         url="https://mapy.geoportal.gov.pl/wss/ext/KrajowaIntegracjaNumeracjiAdresowej",
         layer_name="ms:prg-adresy",
         tmp_table_name="tmp_address_point_test",
-        tmp_table_schema="tmp",
         geometry_column_name="msgeometry",
     )
     engine = get_test_engine(mock_database_settings)
@@ -32,7 +31,6 @@ def test_address_config_bbox_generation(mock_database_settings: DBSettings):
         url="https://mapy.geoportal.gov.pl/wss/ext/KrajowaIntegracjaNumeracjiAdresowej",
         layer_name="ms:prg-adresy",
         tmp_table_name="tmp_address_point_test",
-        tmp_table_schema="tmp",
         geometry_column_name="msgeometry",
     )
     engine = get_test_engine(mock_database_settings)

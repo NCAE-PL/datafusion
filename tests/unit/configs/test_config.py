@@ -1,93 +1,78 @@
-from pathlib import Path
-
-import pydantic
 import pytest
 
-from datafusion.configs.bdot_config import BDOTConfig
-from datafusion.configs.borders_config import BordersConfig
-from datafusion.configs.ceeb_config import CEEBConfig
 from datafusion.configs.config import Config, ConfigError
-from datafusion.configs.kiut_config import (
-    AnalyzeColorsOnMapConfig,
-    KIUTConfig,
-    WMSConfig,
-)
-from datafusion.configs.pvgis_config import PVGISConfig
 from tests.mock_configs import (
+    ADDRESS_CONFIG,
     BDOT_CONFIG,
     BORDER_CONFIG,
     CEEB_CONFIG,
-    CEEB_DEVICES_MOCK_FILE,
     KIUT_CONFIG,
+    MERGE_CONFIG,
+    POSTPROCESSING_CONFIG,
     PVGIS_CONFIG,
-    ResourcesSubDirectory,
 )
-from tests.utils import get_resources
 
 
-def test_config_manager(mock_config: Config):
-    assert isinstance(mock_config, Config)
-    assert mock_config.bdot == BDOTConfig(**BDOT_CONFIG)
-    assert mock_config.borders == BordersConfig(**BORDER_CONFIG)
-    assert mock_config.kiut == KIUTConfig(**KIUT_CONFIG)
-    assert mock_config.ceeb == CEEBConfig(**CEEB_CONFIG)
-    assert mock_config.pvgis == PVGISConfig(**PVGIS_CONFIG)
+def _base_config_dict() -> dict:
+    return {
+        "global": {
+            "terc": "1111111",
+            "tmp_table_schema": "tmp_global",
+            "output_folder": "output/global",
+            "input_folder": "input/global",
+        },
+        "bdot": dict(BDOT_CONFIG),
+        "kiut": dict(KIUT_CONFIG),
+        "borders": dict(BORDER_CONFIG),
+        "ceeb": dict(CEEB_CONFIG),
+        "address": dict(ADDRESS_CONFIG),
+        "pvgis": dict(PVGIS_CONFIG),
+        "merge_config": dict(MERGE_CONFIG),
+        "postprocessing": dict(POSTPROCESSING_CONFIG),
+    }
 
 
-def test_invalid_config():
-    with pytest.raises(pydantic.ValidationError):
-        Config(
-            bdot=BDOTConfig(
-                url="dummy_url",
-                nr_powiatu=222,  # INVALID FIELD IS HERE !!!
-                nr_wojewodztwa="9999",
-                layer_name="dummy_layer_name",
-                tmp_table_name="dummy_table_name",
-                tmp_table_schema="dummy_table_schema",
-                geom_col_name="dummy_geom_col_name",
-                source_column_map={"dummy_key": "dummy_value"},
-            ),
-            ceeb=CEEBConfig(
-                file_path=str(get_resources(f"{ResourcesSubDirectory.CEEB}/{CEEB_DEVICES_MOCK_FILE}")),
-                tmp_table_schema="tmp",
-            ),
-            borders=BordersConfig(
-                url="https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WFS/AdministrativeBoundaries",
-                layer_name="A05_Granice_jednostek_ewidencyjnych",
-                tmp_table_name="tmp_administative_boundaries",
-                wfs_version="1.1.0",
-                timeout="600",
-                tmp_table_schema="tmp",
-            ),
-            kiut=KIUTConfig(
-                terc_urzedowy_xml_path=get_resources("kiut/TERC_Urzedowy"),
-                terc="2212011",
-                layers=["przewod_cieplowniczy", "przewod_gazowy"],
-                polygonization=AnalyzeColorsOnMapConfig(grid_existence_threshold=0.005, background_rgba=(0, 0, 0, 0)),
-                wms=WMSConfig(
-                    bbox_size=500,
-                    image_size=1000,
-                    url="https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaUzbrojeniaTerenu",
-                    version="1.3.0",
-                    srid=2180,
-                ),
-                number_of_slices_of_image_side=50,
-            ),
-        )
+def test_from_dict_uses_section_precedence_and_builds_config() -> None:
+    config_dict = _base_config_dict()
+    config_dict["bdot"]["terc"] = "9999999"
+    config_dict["bdot"]["tmp_table_schema"] = "local_schema"
+
+    config = Config.from_dict(config_dict, validate_files=False)
+
+    assert isinstance(config, Config)
+    assert config.bdot.terc == "9999999"
+    assert config.bdot.tmp_table_schema == "local_schema"
+    assert config.address.terc == "0201011"
+    assert config.merge_config.output_path.name == "global"
 
 
-@pytest.mark.parametrize(
-    "path, expected_exception, expected_exception_msg,",
-    [
-        pytest.param(
-            Path(__file__),
-            ConfigError,
-            f"File: {Path(__file__)} does not exist or it is not in expected extensions: ['.json', '.yml', '.yaml']",
-            id="invalid extension",
-        ),
-    ],
-)
-def test_from_config_yml_path(path: Path, expected_exception, expected_exception_msg: str) -> None:
-    with pytest.raises(expected_exception) as e_info:
-        Config.from_file(path)
-    assert str(e_info.value) == expected_exception_msg
+def test_from_dict_rejects_unknown_fields() -> None:
+    config_dict = _base_config_dict()
+    config_dict["bdot"]["unknown_key"] = "boom"
+
+    with pytest.raises(ConfigError, match="Config validation failed"):
+        Config.from_dict(config_dict, validate_files=False)
+
+
+def test_from_file_invalid_extension(tmp_path) -> None:
+    invalid = tmp_path / "config.txt"
+    invalid.write_text("x", encoding="utf-8")
+
+    with pytest.raises(ConfigError, match="expected extensions"):
+        Config.from_file(invalid)
+
+
+def test_from_yml_include_missing_file_raises(tmp_path) -> None:
+    config_file = tmp_path / "config.yml"
+    config_file.write_text("global: !include missing.yml\n", encoding="utf-8")
+
+    with pytest.raises(ConfigError, match="Included file not found"):
+        Config.from_yml(config_file)
+
+
+def test_from_json_invalid_syntax_raises(tmp_path) -> None:
+    config_file = tmp_path / "config.json"
+    config_file.write_text('{"global": ', encoding="utf-8")
+
+    with pytest.raises(ConfigError, match="Error parsing JSON file"):
+        Config.from_json(config_file)

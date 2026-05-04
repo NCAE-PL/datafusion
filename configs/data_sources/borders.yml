@@ -14,6 +14,3 @@ wfs_version: 1.1.0
 # 'Czas oczekiwania na odpowiedź z serwera (w sekundach)'
 # 'Timeout for server response (in seconds)'
 timeout: 600
-# 'Schemat bazy danych dla tymczasowych tabel granic'
-# 'Database schema for temporary tables of boundaries'
-tmp_table_schema: tmp
