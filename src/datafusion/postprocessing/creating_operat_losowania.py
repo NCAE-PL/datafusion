@@ -260,68 +260,44 @@ def build_operat_b(
     )
 
     ceeb = revised_inventory.copy()
+    ceeb["typ_deklaracji"] = ceeb["typ_deklaracji"].astype(str).str.strip()
 
-    declaration_type_sets = ceeb.groupby("merged_id")["typ_deklaracji"].agg(lambda series: set(series))
-    only_b_ids = [merged_id for merged_id, declaration_set in declaration_type_sets.items() if declaration_set == {"B"}]
-    first_part = ceeb[ceeb["merged_id"].isin(only_b_ids)].copy()
+    residential_general_functions = {
+        "Budynki o trzech i więcej mieszkaniach",
+        "Budynki mieszkalne jednorodzinne",
+        "Budynki o dwóch mieszkaniach i wielomieszkaniowe",
+    }
+    tourism_functions_normalized = {value.strip().lower() for value in tourism_functions}
 
-    residential_mask = first_part[COLUMN_FUNCTIONAL_CATEGORY_TOP_DOWN].eq(
-        "Budynki o dwóch mieszkaniach i wielomieszkaniowe"
+    residential_mask = ceeb[COLUMN_FUNCTIONAL_CATEGORY_TOP_DOWN].isin(residential_general_functions)
+    type_a_mask = ceeb["typ_deklaracji"].eq("A")
+    type_b_mask = ceeb["typ_deklaracji"].eq("B")
+    tourism_mask = (
+        ceeb["funkcja_szczegolowa_budynku"].astype(str).str.strip().str.lower().isin(tourism_functions_normalized)
     )
-    equal_mask = equal_or_nan_with_tolerance(
-        first_part["pow_obrysu_m2"], first_part["pow_uzytkowa_m2"], float_tolerance
+
+    # Rules:
+    # 1) residential functions -> keep B declarations (A stays in operat A)
+    # 2) non-residential functions -> keep B declarations
+    # 3) non-residential tourism + A declaration -> move to B (type set to B)
+    include_mask = type_b_mask | ((~residential_mask) & type_a_mask & tourism_mask)
+    operat_b = ceeb.loc[include_mask].copy()
+    moved_a_to_b_mask = (~operat_b[COLUMN_FUNCTIONAL_CATEGORY_TOP_DOWN].isin(residential_general_functions)) & (
+        operat_b["typ_deklaracji"].eq("A")
     )
-    first_part.loc[residential_mask & equal_mask, "pow_uzytkowa_m2"] = (
-        first_part.loc[residential_mask & equal_mask, "pow_obrysu_m2"] * 0.5
+    operat_b.loc[moved_a_to_b_mask, "typ_deklaracji"] = "B"
+
+    # Area correction applies only for residential B declarations.
+    residential_b_mask = operat_b[COLUMN_FUNCTIONAL_CATEGORY_TOP_DOWN].isin(residential_general_functions) & operat_b[
+        "typ_deklaracji"
+    ].eq("B")
+    equal_mask = equal_or_nan_with_tolerance(operat_b["pow_obrysu_m2"], operat_b["pow_uzytkowa_m2"], float_tolerance)
+    operat_b.loc[residential_b_mask & equal_mask, "pow_uzytkowa_m2"] = (
+        operat_b.loc[residential_b_mask & equal_mask, "pow_obrysu_m2"] * 0.5
     )
-    first_part.loc[residential_mask & (~equal_mask), "pow_uzytkowa_m2"] = first_part.loc[
-        residential_mask & (~equal_mask), "pow_obrysu_m2"
+    operat_b.loc[residential_b_mask & (~equal_mask), "pow_uzytkowa_m2"] = operat_b.loc[
+        residential_b_mask & (~equal_mask), "pow_obrysu_m2"
     ]
-
-    second_part = ceeb[
-        (ceeb["funkcja_szczegolowa_budynku"].isin(tourism_functions)) & (ceeb["typ_deklaracji"] == "A")
-    ].copy()
-
-    group_types = (
-        ceeb.groupby("merged_id")
-        .agg(
-            number_of_declaration_types=(
-                "typ_deklaracji",
-                lambda series: len(set(series)),
-            ),
-            category=(
-                COLUMN_FUNCTIONAL_CATEGORY_TOP_DOWN,
-                lambda series: series.iloc[0],
-            ),
-        )
-        .reset_index()
-    )
-
-    third_ids = group_types[
-        (group_types["number_of_declaration_types"] == 2) & (group_types["category"] != "Budynki publiczne")
-    ]["merged_id"].tolist()
-    third_part = ceeb[(ceeb["merged_id"].isin(third_ids)) & (ceeb["typ_deklaracji"] == "B")].copy()
-    equal_mask_third = equal_or_nan_with_tolerance(
-        third_part["pow_obrysu_m2"], third_part["pow_uzytkowa_m2"], float_tolerance
-    )
-    third_part.loc[equal_mask_third, "pow_uzytkowa_m2"] = third_part.loc[equal_mask_third, "pow_obrysu_m2"] * 0.5
-    third_part.loc[~equal_mask_third, "pow_uzytkowa_m2"] = third_part.loc[~equal_mask_third, "pow_obrysu_m2"]
-
-    fourth_ids = group_types[
-        (group_types["number_of_declaration_types"] == 2) & (group_types["category"] == "Budynki publiczne")
-    ]["merged_id"].tolist()
-    fourth_part = ceeb[(ceeb["merged_id"].isin(fourth_ids)) & (ceeb["typ_deklaracji"] == "B")].copy()
-
-    excluded_ids = set(fourth_part["id"].tolist())
-    operat_b = pd.concat(
-        [
-            first_part[~first_part["id"].isin(excluded_ids)],
-            second_part[~second_part["id"].isin(excluded_ids)],
-            third_part,
-            fourth_part,
-        ],
-        ignore_index=True,
-    )
 
     if operat_b.empty:
         logger.warning("build_operat_b: operat_b empty after combining parts.")
