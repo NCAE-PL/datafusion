@@ -24,23 +24,6 @@ from datafusion.utils.validation import require_columns
 
 _logger = logging.getLogger(__name__)
 
-# ---------------------------
-# Config I/O + Inputs
-# ---------------------------
-
-
-def read_inputs_sampling(engine: Engine) -> tuple[pd.DataFrame]:
-    """
-    Returns: sampling_frame, sampling_input_path, inventory_output_path, sample_output_path.
-    """
-
-    sampling_frame = load_dataframe_from_db(engine, TABLE_OPERAT_LOSOWANIA)
-
-    if sampling_frame.empty:
-        raise ValueError("read_inputs_sampling: input operat_losowania.xlsx is empty")
-
-    return sampling_frame
-
 
 # ---------------------------
 # Inventory + reports
@@ -220,7 +203,7 @@ def run_sampling_miasta(
         columns = config.columns
         sampling_config = config.sampling
 
-        sampling_frame = read_inputs_sampling(engine)
+        sampling_frame = load_dataframe_from_db(engine, TABLE_OPERAT_LOSOWANIA)
         _logger.info("Number of lines in the input file: %d", len(sampling_frame))
 
         sampling_frame = apply_filters(sampling_frame, config, columns)

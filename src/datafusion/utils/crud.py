@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
+from collections.abc import Iterator
+from typing import Any, Literal
 
 from pandas import DataFrame, read_sql
-from sqlalchemy import MetaData, Table
+from sqlalchemy import MetaData, Table, func, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import NoSuchTableError, SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -109,7 +110,7 @@ def load_dataframe_from_db(
     columns: list[str] | None = None,
     chunk_size: int | None = None,
     allow_empty: bool = False,
-) -> DataFrame:
+) -> DataFrame | Iterator[DataFrame]:
     """
     Load a table from the database into a pandas DataFrame.
 
@@ -121,7 +122,8 @@ def load_dataframe_from_db(
         allow_empty: If True, allows loading empty tables without raising an error.
 
     Returns:
-        DataFrame containing the table data.
+        DataFrame containing the table data when chunk_size is None.
+        Iterator yielding DataFrames when chunk_size is provided.
 
     Raises:
         ValueError: If table_name is empty or contains invalid characters.
@@ -151,16 +153,17 @@ def load_dataframe_from_db(
 
         # Load data with proper error handling
         _logger.info(f"Loading table '{table_name}' from database")
-        df = read_sql(query, engine, chunksize=chunk_size)
-
-        # Handle empty table case
-        if not allow_empty and (df.empty if chunk_size is None else False):
-            raise RuntimeError(f"Table '{table_name}' is empty. Use allow_empty=True to load empty tables.")
-
         if chunk_size is None:
-            _logger.info(f"Loaded {len(df)} rows from '{table_name}'")
+            df = read_sql(query, engine)
 
-        return df
+            # Handle empty table case
+            if not allow_empty and df.empty:
+                raise RuntimeError(f"Table '{table_name}' is empty. Use allow_empty=True to load empty tables.")
+
+            _logger.info(f"Loaded {len(df)} rows from '{table_name}'")
+            return df
+
+        return read_sql(query, engine, chunksize=chunk_size)
 
     except NoSuchTableError as e:
         raise NoSuchTableError(f"Table '{table_name}' does not exist.") from e
@@ -172,7 +175,14 @@ def load_dataframe_from_db(
         raise
 
 
-def save_dataframe_to_db(engine: Engine, df: DataFrame, table_name: str, if_exists="replace", chunk_size=10000):
+def save_dataframe_to_db(
+    engine: Engine,
+    df: DataFrame,
+    table_name: str,
+    if_exists: Literal["fail", "replace", "append"] = "replace",
+    chunk_size: int = 10000,
+    add_index_column: str | None = None,
+) -> None:
     """
     Safely save DataFrame to database with error handling
 
@@ -182,10 +192,25 @@ def save_dataframe_to_db(engine: Engine, df: DataFrame, table_name: str, if_exis
         table_name: target table name
         if_exists: 'replace', 'append', or 'fail'
         chunk_size: number of rows per insert chunk
+        add_index_column: optional column name for auto-increment integer values
     """
     try:
         with engine.begin() as connection:  # Auto-commits on success, rolls back on error
-            df.to_sql(
+            df_to_save = df
+            if add_index_column:
+                start_value: int = 1
+                if if_exists == "append":
+                    try:
+                        table_obj = Table(table_name, MetaData(), autoload_with=connection)
+                        max_value = connection.execute(select(func.max(table_obj.c[add_index_column]))).scalar()
+                        if max_value is not None:
+                            start_value = int(max_value) + 1
+                    except NoSuchTableError:
+                        start_value = 1
+                df_to_save = df.copy()
+                df_to_save.insert(0, add_index_column, range(start_value, start_value + len(df_to_save)))
+
+            df_to_save.to_sql(
                 table_name,
                 connection,
                 if_exists=if_exists,
