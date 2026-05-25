@@ -7,18 +7,19 @@ from datafusion.configs.borders_config import BordersConfig
 from datafusion.configs.ceeb_config import CEEBConfig
 from datafusion.configs.kiut_config import KIUTConfig
 from datafusion.configs.merge_config import MergeConfig
+from datafusion.configs.postprocessing_config import PostprocessingConfig
 from datafusion.configs.pvgis_config import PVGISConfig
 
-CONFIG = BDOTConfig | CEEBConfig | KIUTConfig | BordersConfig | PVGISConfig | MergeConfig
+CONFIG = BDOTConfig | CEEBConfig | KIUTConfig | BordersConfig | PVGISConfig | MergeConfig | PostprocessingConfig
 
 
-class Runner(ABC):
+class Runner[ConfigT: CONFIG](ABC):
     def __init__(
         self,
-        config: CONFIG,
+        config: ConfigT,
         engine: Engine,
     ) -> None:
-        self.config = config
+        self.config: ConfigT = config
         self.engine = engine
 
     @abstractmethod

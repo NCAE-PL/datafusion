@@ -50,6 +50,7 @@ class Postprocessing(Runner):
         self, config: PostprocessingConfig, engine: Engine, db_settings: DBSettings, gui_mode: bool = False
     ) -> None:
         super().__init__(config=config, engine=engine)
+        self.config: PostprocessingConfig = config
         self.db_settings = db_settings
         self.gui_mode = gui_mode
 
@@ -71,7 +72,7 @@ class Postprocessing(Runner):
         _logger.info("Postprocessing started")
 
         state = self._load_state()
-        is_resumed = state and state.get("status") == "paused"
+        is_resumed = state is not None and state.get("status") == "paused"
 
         if is_resumed:
             _logger.info("Resuming from paused state (step 4)")
