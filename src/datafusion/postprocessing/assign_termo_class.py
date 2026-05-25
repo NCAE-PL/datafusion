@@ -184,7 +184,6 @@ def read_inputs_assign(
 
 
 def load_evaluation_tables(
-    base_directory: Path,
     inventory_type: str,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """
@@ -352,9 +351,31 @@ def run_assign_termo_class(
         _,
         roof_scoring_table,
         age_scoring_table,
-    ) = load_evaluation_tables(base_directory, inventory_type)
+    ) = load_evaluation_tables(inventory_type)
 
     inventory = join_evaluation_and_scores(inventory, thermal_evaluation, roof_scoring_table, age_scoring_table)
+
+    if "Punktacja_termo" in inventory.columns:
+        missing_score_mask = inventory["Punktacja_termo"].isna()
+        missing_score_count = int(missing_score_mask.sum())
+        if missing_score_count > 0:
+            total_rows = len(inventory)
+            missing_share = 100.0 * missing_score_count / max(1, total_rows)
+            unmatched_preview = (
+                inventory.loc[missing_score_mask, ["Rodzaj_budynku", "Ocieplenie_ścian", "Okna"]]
+                .value_counts()
+                .reset_index(name="count")
+                .head(10)
+                .to_dict("records")
+            )
+            raise ValueError(
+                "Thermal scoring coverage is incomplete: "
+                f"{missing_score_count}/{total_rows} rows ({missing_share:.2f}%) have null Punktacja_termo "
+                f"for inventory_type='{inventory_type}'. "
+                "This usually means inventory_type does not match inventory categories "
+                "(e.g. Stara_inwentaryzacja vs Nowa_inwentaryzacja). "
+                f"Top unmatched combinations: {unmatched_preview}"
+            )
 
     inventory = apply_termo_scoring(
         inventory,
@@ -373,9 +394,6 @@ def run_assign_termo_class(
         "Finished post_adjustments_and_join_demand. NaN counts for demand columns (heat, cold, heat_water):\n%s",
         inventory[["heat", "cold", "heat_water"]].isna().sum(),
     )
-
-    print("inventory.head()")
-    print(inventory.head())
 
     selected_columns = [
         "merged_id",
