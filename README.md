@@ -97,7 +97,7 @@ tests/resources/data_analyzer/ceeb_devices.xlsx
 2. You will need result of manual inventory check. You can use script to generate them
 ```
 src/datafusion/postprocessing/generate_mock_inwentaryzacja.py
-uv run src/datafusion/postprocessing/generate_mock_inwentaryzacja.py output/{terc_number}/inventory_files/my-mock-inventory.xlsx
+uv run src/datafusion/postprocessing/generate_mock_inwentaryzacja.py output/{terc_number}/postprocessing/inventory_files/my-mock-inventory.xlsx
 ```
 
 

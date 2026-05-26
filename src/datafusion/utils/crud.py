@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterator
 from typing import Any, Literal
 
 from pandas import DataFrame, read_sql
@@ -20,7 +19,7 @@ _logger = logging.getLogger(__name__)
 metadata = MetaData()
 
 
-def create_import_metadata(db_engine: Engine, table_name: str, metadata: dict[str, Any]) -> ImportMetadata:
+def create_import_metadata(db_engine: Engine, table_name: str, metadata: dict[str, Any]) -> ImportMetadata | None:
     try:
         with SessionContext(db_engine) as session:
             obj = ImportMetadata(table_name=table_name, meta=metadata)
@@ -108,9 +107,8 @@ def load_dataframe_from_db(
     engine: Engine,
     table_name: str,
     columns: list[str] | None = None,
-    chunk_size: int | None = None,
     allow_empty: bool = False,
-) -> DataFrame | Iterator[DataFrame]:
+) -> DataFrame:
     """
     Load a table from the database into a pandas DataFrame.
 
@@ -118,12 +116,10 @@ def load_dataframe_from_db(
         engine: SQLAlchemy engine for database connection.
         table_name: Name of the table to load.
         columns: Optional list of column names to load. If None, loads all columns.
-        chunk_size: If specified, returns an iterator yielding DataFrames of this size.
         allow_empty: If True, allows loading empty tables without raising an error.
 
     Returns:
-        DataFrame containing the table data when chunk_size is None.
-        Iterator yielding DataFrames when chunk_size is provided.
+        DataFrame containing the table data.
 
     Raises:
         ValueError: If table_name is empty or contains invalid characters.
@@ -139,31 +135,32 @@ def load_dataframe_from_db(
     try:
         # Load table metadata directly - this will raise NoSuchTableError if table doesn't exist
         table_obj = Table(table_name, metadata, autoload_with=engine)
+        if table_obj is None:
+            raise NoSuchTableError(f"Table '{table_name}' does not exist.")
 
         # Build query with optional column selection
         if columns:
             # Validate columns exist in table
-            table_columns = {col.name for col in table_obj.columns}
+            table_columns = set(table_obj.c.keys())
             invalid_columns = set(columns) - table_columns
             if invalid_columns:
-                raise ValueError(f"Invalid columns: {invalid_columns}. Available columns: {table_columns}")
+                raise ValueError(
+                    f"Table '{table_name}': Invalid columns: {invalid_columns}. Available columns: {table_columns}"
+                )
             query = table_obj.select().with_only_columns(*[table_obj.c[col] for col in columns])
         else:
             query = table_obj.select()
 
         # Load data with proper error handling
         _logger.info(f"Loading table '{table_name}' from database")
-        if chunk_size is None:
-            df = read_sql(query, engine)
+        df = read_sql(query, engine)
 
-            # Handle empty table case
-            if not allow_empty and df.empty:
-                raise RuntimeError(f"Table '{table_name}' is empty. Use allow_empty=True to load empty tables.")
+        # Handle empty table case
+        if not allow_empty and df.empty:
+            raise RuntimeError(f"Table '{table_name}' is empty. Use allow_empty=True to load empty tables.")
 
-            _logger.info(f"Loaded {len(df)} rows from '{table_name}'")
-            return df
-
-        return read_sql(query, engine, chunksize=chunk_size)
+        _logger.info(f"Loaded {len(df)} rows from '{table_name}'")
+        return df
 
     except NoSuchTableError as e:
         raise NoSuchTableError(f"Table '{table_name}' does not exist.") from e
