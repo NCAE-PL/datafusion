@@ -390,10 +390,19 @@ def run_assign_termo_class(
     )
 
     inventory = post_adjustments_and_join_demand(inventory, demand)
-    logger.info(
-        "Finished post_adjustments_and_join_demand. NaN counts for demand columns (heat, cold, heat_water):\n%s",
-        inventory[["heat", "cold", "heat_water"]].isna().sum(),
-    )
+    demand_columns = ["heat", "cold", "heat_water"]
+    present_demand_columns = [column for column in demand_columns if column in inventory.columns]
+    if present_demand_columns:
+        logger.info(
+            "Finished post_adjustments_and_join_demand. NaN counts for demand columns (%s):\n%s",
+            ", ".join(present_demand_columns),
+            inventory[present_demand_columns].isna().sum(),
+        )
+    else:
+        logger.warning(
+            "Finished post_adjustments_and_join_demand, but no demand columns (%s) are present in inventory.",
+            ", ".join(demand_columns),
+        )
 
     selected_columns = [
         "merged_id",
