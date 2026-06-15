@@ -10,7 +10,6 @@ import logging
 from collections.abc import Iterable
 
 import pandas as pd
-from shapely.strtree import STRtree
 
 from .constants import (
     DEFAULT_COMPLEX_DISTANCE,
@@ -26,62 +25,37 @@ from .helpers import _create_address_key
 logger = logging.getLogger(__name__)
 
 
-def _find_connected_buildings_with_spatial_index(
-    geometries: pd.Series, indices: list, start_idx: int, threshold: float
-) -> set:
-    """Find connected buildings using STRtree spatial index (optimized O(n log n)).
+def _split_non_living_complex_rows(
+    group: pd.DataFrame,
+    geom_col: str,
+    addr_distance_col: str,
+    threshold: float,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Split non-living buildings into mergeable and non-mergeable subsets.
 
-    Returns set of array positions (0-indexed) connected to start building.
+    Only buildings within ``threshold`` of the address building are eligible
+    for merging. This intentionally does not allow chain-merging through
+    intermediate buildings.
     """
-    # Filter out None geometries and create index mappings
-    valid_items = [(i, idx, geometries.loc[idx]) for i, idx in enumerate(indices) if geometries.loc[idx] is not None]
+    geoms = group[geom_col].map(_safe_wkt_parse)
+    addr_idx = group[addr_distance_col].astype(float).idxmin()
+    addr_geom = geoms.loc[addr_idx] if addr_idx in geoms.index else None
 
-    if not valid_items:
-        return set()
-
-    geom_list = [g for _, _, g in valid_items]
-    array_pos_to_idx = {i: (pos, idx) for i, (pos, idx, _) in enumerate(valid_items)}
-    idx_to_array_pos = {idx: i for i, (_, idx, _) in enumerate(valid_items)}
-
-    tree = STRtree(geom_list)
-
-    start_array_pos = idx_to_array_pos.get(start_idx)
-    if start_array_pos is None:
+    if addr_geom is None:
         logger.warning(
-            f"Address building (idx={start_idx}) has invalid geometry. Using first valid geometry as fallback."
+            "Address building (idx=%s) has invalid geometry. Keeping only the address row in the merged complex.",
+            addr_idx,
         )
-        start_array_pos = 0
+        complex_rows = group.loc[[addr_idx]].copy()
+    else:
+        distances = pd.Series(
+            [addr_geom.distance(current) if current is not None else float("inf") for current in geoms],
+            index=geoms.index,
+        )
+        complex_rows = group.loc[distances[distances <= threshold].index].copy()
 
-    visited = set()
-    queue = [start_array_pos]
-
-    while queue:
-        current_pos = queue.pop(0)
-        if current_pos in visited:
-            continue
-        visited.add(current_pos)
-
-        current_geom = geom_list[current_pos]
-
-        buffer = current_geom.buffer(threshold)
-        candidate_geoms = tree.query(buffer)
-
-        for candidate_geom in candidate_geoms:
-            candidate_pos = None
-            for pos in range(len(geom_list)):
-                if geom_list[pos] is candidate_geom:
-                    candidate_pos = pos
-                    break
-
-            if candidate_pos is None or candidate_pos in visited:
-                continue
-
-            dist = current_geom.distance(candidate_geom)
-            if dist <= threshold:
-                queue.append(candidate_pos)
-
-    result = {array_pos_to_idx[v][0] for v in visited if v in array_pos_to_idx}
-    return result
+    non_complex_rows = group.loc[~group.index.isin(complex_rows.index)].copy()
+    return complex_rows, non_complex_rows
 
 
 def _find_addr_type(group: pd.DataFrame, cond1: str, addr_distance: str) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -135,7 +109,7 @@ def conditional_split_building(
     """Divide building data into single, living and non-living partitions."""
     df = data.copy()
     df["n"] = 1
-    counts = df.groupby("bdot_key").size().reset_index(name="n")
+    counts = df.groupby("bdot_key", as_index=False).agg(n=("bdot_key", "size"))
     single_keys = set(counts.loc[counts["n"] == 1, "bdot_key"])
     ready_data = df.loc[df["bdot_key"].isin(single_keys)].copy()
     data_modify = df.loc[~df["bdot_key"].isin(single_keys)].copy()
@@ -195,11 +169,12 @@ def merge_building(
     bin_var: Iterable[str],
     living: bool,
     complex_distance: float | None = None,
-    log_file: bool = False,
 ) -> pd.DataFrame:
     """Merge buildings into single records.
 
-    Uses spatial index for large groups and O(n^2) for small groups.
+    Living groups are merged as before. Non-living groups are filtered by
+    distance from the address building, so only rows within the threshold
+    are merged together.
     """
     df = data.copy()
     df["functional_split"] = df[bdot_key].astype(str) + "_" + df[merge_var].astype(str)
@@ -221,49 +196,19 @@ def merge_building(
     if living:
         for g in to_merge_parts:
             merged_rows.append(
-                _merge_building_geometries_and_attributes(g, id, geom, addr_distance, addr_var, aggr_var, bin_var)
+                _merge_building_geometries_and_attributes(
+                    g, id, geom, addr_distance, list(addr_var), list(aggr_var), list(bin_var)
+                )
             )
     else:
-        threshold = float(complex_distance or DEFAULT_COMPLEX_DISTANCE)
-        spatial_index_threshold = 20
-
+        threshold = float(complex_distance if complex_distance is not None else DEFAULT_COMPLEX_DISTANCE)
         for g in to_merge_parts:
-            geoms = g[geom].apply(_safe_wkt_parse)
-            idxs = list(g.index)
-            addr_idx = g[addr_distance].astype(float).idxmin()
-
-            if len(idxs) > spatial_index_threshold:
-                logger.debug(f"Using spatial index for {len(idxs)} buildings (threshold={spatial_index_threshold})")
-                visited = _find_connected_buildings_with_spatial_index(geoms, idxs, addr_idx, threshold)
-            else:
-                dist_mat = [[float("inf") for _ in idxs] for __ in idxs]
-                for i, ii in enumerate(idxs):
-                    gi = geoms.loc[ii]
-                    if gi is None:
-                        continue
-                    for j, jj in enumerate(idxs):
-                        if i == j:
-                            continue
-                        gj = geoms.loc[jj]
-                        if gj is None:
-                            continue
-                        dist_mat[i][j] = gi.distance(gj)
-
-                start_pos = idxs.index(addr_idx)
-                visited = set()
-                queue = [start_pos]
-                while queue:
-                    pos = queue.pop(0)
-                    if pos in visited:
-                        continue
-                    visited.add(pos)
-                    neighbors = [j for j, d in enumerate(dist_mat[pos]) if d <= threshold]
-                    for nb in neighbors:
-                        if nb not in visited:
-                            queue.append(nb)
-
-            complex_rows = g.loc[[idxs[i] for i in sorted(visited)]]
-            non_complex_rows = g.loc[[idxs[i] for i in range(len(idxs)) if i not in visited]].copy()
+            complex_rows, non_complex_rows = _split_non_living_complex_rows(
+                group=g,
+                geom_col=geom,
+                addr_distance_col=addr_distance,
+                threshold=threshold,
+            )
             if not complex_rows.empty:
                 merged_rows.append(
                     _merge_building_geometries_and_attributes(
@@ -271,9 +216,9 @@ def merge_building(
                         id,
                         geom,
                         addr_distance,
-                        addr_var,
-                        aggr_var,
-                        bin_var,
+                        list(addr_var),
+                        list(aggr_var),
+                        list(bin_var),
                     )
                 )
             if not non_complex_rows.empty:
@@ -298,13 +243,13 @@ def create_pyszny_bdot(
     """Create final form of building data combining processed parts."""
     final_merged = pd.concat([data_ready, data_living, data_nonliving], axis=0, ignore_index=True)
     final_merged["inwentaryzacja"] = INVENTORY_YES
-    excluded = data_excluded.reindex(columns=final_merged.columns, fill_value=pd.NA)
+    excluded = data_excluded.reindex(columns=final_merged.columns)
     return pd.concat([final_merged, excluded], axis=0, ignore_index=True)
 
 
 __all__ = [
-    "_find_connected_buildings_with_spatial_index",
     "_find_addr_type",
+    "_split_non_living_complex_rows",
     "divide_inw_bdot",
     "conditional_split_building",
     "merge_building",
