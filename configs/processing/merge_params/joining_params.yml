@@ -29,7 +29,7 @@ nonliving_order:
 heat_source_analysis_params:
   # 'Średnia powierzchnia mieszkania w m2'
   # 'Average apartment area in m2'
-  avg_apartment_area: 68.3
+  avg_apartment_area: 51.9
   # 'Mnożnik GUS dla szacowania liczby mieszkań'
   # 'GUS multiplicator for apartment count estimation'
   gus_multiplicator: 1.0

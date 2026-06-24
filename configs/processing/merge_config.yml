@@ -14,7 +14,7 @@ heat_threshold: 0.5
 heat_development: "h3" # "h3", "none", "distance"
 expanded_logs: TRUE
 trash_treshold: 0.25
-avg_flat: 68.3
+avg_flat: 51.9
 gus_multiplicator: 1
 
 # Include sub-configurations
