@@ -1,7 +1,7 @@
 """Default configuration values and mappings for heat source analysis."""
 
 # Default numeric constants for heat source analysis
-DEFAULT_AVG_APARTMENT_AREA: float = 68.3  # Average apartment area in m2
+DEFAULT_AVG_APARTMENT_AREA: float = 51.9  # Average apartment area in m2
 DEFAULT_GUS_MULTIPLICATOR: float = 1.0  # GUS multiplicator for apartment count estimation
 DEFAULT_MIN_SOURCE_PROPORTION: float = 0.10  # Minimum source proportion threshold for multi-family buildings
 DEFAULT_TRASH_THRESHOLD: float = 0.25  # Threshold for removing low-weight heat source pairs

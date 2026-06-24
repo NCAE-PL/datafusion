@@ -128,7 +128,7 @@ MERGE_CONFIG = {
     "heat_development": "h3",
     "expanded_logs": True,
     "trash_treshold": 0.25,
-    "avg_flat": 68.3,
+    "avg_flat": 51.9,
     "gus_multiplicator": 1,
     "ceeb_params": {
         "ceeb_merger": [

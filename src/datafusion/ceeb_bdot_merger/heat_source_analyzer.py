@@ -15,6 +15,7 @@ from datafusion.constants import (
     COLUMN_CWU_SOURCE,
     COLUMN_PAIR_WEIGHT,
 )
+from datafusion.reporting.constants import POW_UZYTKOWA_OGRZEWANA
 
 from .heat_source_defaults import DEFAULT_FLOOR_AREA_RATIO
 from .helpers import _to_bool_series, _validate_columns_exist
@@ -83,6 +84,8 @@ class HeatSourceAnalyzer:
         self.avg_apartment_area = float(self.config.avg_apartment_area)
         self.gus_multiplicator = float(self.config.gus_multiplicator)
         self.floor_area_ratio_column = self.config.floor_area_ratio_column
+        self.heated_area_column = self.config.heated_area_column
+        self.reported_apartment_count_column = self.config.reported_apartment_count_column
         self.min_source_proportion = self.config.min_source_proportion
         self.trash_threshold = self.config.trash_threshold
         self.multifamily_building_type = self.config.multifamily_building_type
@@ -338,20 +341,56 @@ class HeatSourceAnalyzer:
         except (TypeError, ValueError):
             return DEFAULT_FLOOR_AREA_RATIO
 
+    def _get_positive_int(self, group_df: pd.DataFrame, column_name: str) -> int | None:
+        """Return a positive integer from the first row of the provided column if available."""
+        if column_name not in group_df.columns:
+            return None
+        value = group_df[column_name].iloc[0]
+        if pd.isna(value):
+            return None
+        try:
+            parsed = int(value)
+        except (TypeError, ValueError):
+            return None
+        return parsed if parsed > 0 else None
+
+    def _get_area_for_apartment_estimation(self, group_df: pd.DataFrame) -> float:
+        """Return the best available area estimate for apartment counting."""
+        for column_name in (self.heated_area_column, POW_UZYTKOWA_OGRZEWANA, "pow_uzytkowa_m2"):
+            if column_name not in group_df.columns:
+                continue
+            value = group_df[column_name].iloc[0]
+            if pd.isna(value):
+                continue
+            try:
+                area = float(value)
+            except (TypeError, ValueError):
+                continue
+            if area > 0:
+                return area
+
+        return 0.0
+
     def _estimate_apartment_count(self, group_df: pd.DataFrame) -> int:
         """Estimate the number of apartments for this building group."""
-        try:
-            usable_area = float(group_df["pow_uzytkowa_m2"].iloc[0])
-        except (TypeError, ValueError):
-            usable_area = 0.0
-
-        floor_ratio = self._get_floor_area_ratio(group_df)
-        gus_ratio = self.gus_multiplicator or 1.0
-
-        if self.avg_apartment_area <= 0 or usable_area <= 0:
+        building_type = group_df["Rodzaj_budynku_A"].iloc[0]
+        if building_type != self.multifamily_building_type:
             return self.min_apartment_count
 
-        raw_apartments = usable_area * gus_ratio * max(floor_ratio, 0.0) / self.avg_apartment_area
+        reported_count = self._get_positive_int(group_df, self.reported_apartment_count_column)
+        if reported_count is not None:
+            return max(self.min_apartment_count, reported_count)
+
+        usable_area = self._get_area_for_apartment_estimation(group_df)
+        if usable_area <= 0 or self.avg_apartment_area <= 0:
+            return self.min_apartment_count
+
+        # Keep the old floor-area-ratio fallback when no heated-area column is present.
+        if self.heated_area_column not in group_df.columns and POW_UZYTKOWA_OGRZEWANA not in group_df.columns:
+            usable_area *= max(self._get_floor_area_ratio(group_df), 0.0)
+
+        gus_ratio = self.gus_multiplicator or 1.0
+        raw_apartments = usable_area * gus_ratio / self.avg_apartment_area
         apartments = math.floor(raw_apartments) if raw_apartments >= 0 else 0
         return max(self.min_apartment_count, int(apartments))
 
@@ -371,50 +410,46 @@ class HeatSourceAnalyzer:
         hierarchy: list[str],
         role_col: str,
     ) -> pd.DataFrame:
-        """Select and weight primary heat sources based on hierarchy."""
+        """Select primary heat sources, aggregate duplicates, and calculate weights."""
         # Filter declarations for specific role (CO or CWU)
         role_df = group_df[group_df[role_col]].copy()
 
         if role_df.empty:
             return pd.DataFrame(columns=["heat_source_classified", "weight", "role"])
 
-        # Compute proportions per heat_source_classified (count-weighted)
-        source_counts = role_df["heat_source_classified"].value_counts()
-
-        # Convert to DataFrame for easier manipulation
-        source_df = source_counts.to_frame("count").reset_index()
-        source_df.columns = ["heat_source_classified", "count"]
-
-        # Calculate initial weights
-        total_count = source_df["count"].sum()
-        if total_count > 0:
-            source_df["weight"] = source_df["count"] / total_count
-        else:
-            source_df["weight"] = 0.0
-
-        # For multi-family, filter out sources below min_source_proportion
         building_type = group_df["Rodzaj_budynku_A"].iloc[0]
-        if building_type == self.multifamily_building_type and len(source_df) > 1:
-            source_df = source_df[source_df["weight"] >= self.min_source_proportion]
+        if building_type == self.multifamily_building_type:
+            source_counts = role_df["heat_source_classified"].value_counts()
+            source_weights = (
+                source_counts / source_counts.sum() if source_counts.sum() > 0 else source_counts.astype(float)
+            )
+            keep_sources = source_weights[source_weights >= self.min_source_proportion].index
+            role_df = role_df[role_df["heat_source_classified"].isin(keep_sources)].copy()
 
-        # Renormalize weights if any were filtered out
-        if not source_df.empty and source_df["weight"].sum() > 0:
-            source_df["weight"] = source_df["weight"] / source_df["weight"].sum()
+        if role_df.empty:
+            return pd.DataFrame(columns=["heat_source_classified", "weight", "role"])
 
-        # Sort according to hierarchy
-        source_df["hierarchy_index"] = (
-            source_df["heat_source_classified"]
+        role_df["_hierarchy_index"] = (
+            role_df["heat_source_classified"]
             .map({source: i for i, source in enumerate(hierarchy)})
             .fillna(len(hierarchy))
-        )  # Put unknown sources at the end
+        )
+        role_df["_original_index"] = role_df.index
+        role_df = role_df.sort_values(["_hierarchy_index", "_original_index"], ascending=[True, True]).reset_index(
+            drop=True
+        )
 
-        source_df = source_df.sort_values("hierarchy_index")
+        selected_sources = role_df.head(max_sources).copy()
+        if selected_sources.empty:
+            return pd.DataFrame(columns=["heat_source_classified", "weight", "role"])
 
-        # Select top N where N == max_sources
-        selected_sources = source_df.head(max_sources).copy()
-        selected_sources["role"] = role_col
+        aggregated_sources = (
+            selected_sources.groupby("heat_source_classified", as_index=False).size().rename(columns={"size": "count"})
+        )
+        aggregated_sources["weight"] = aggregated_sources["count"] / aggregated_sources["count"].sum()
+        aggregated_sources["role"] = role_col
 
-        return selected_sources[["heat_source_classified", "weight", "role"]]
+        return aggregated_sources[["heat_source_classified", "weight", "role"]]
 
     def _create_pairs_and_weights(self, co_df: pd.DataFrame, cwu_df: pd.DataFrame, max_weight: float) -> pd.DataFrame:
         """Create cartesian product of CO and CWU sources with calculated weights."""

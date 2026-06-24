@@ -100,6 +100,14 @@ class HeatSourceAnalysisParams(BaseModel):
         gt=0,
         description="Average apartment area in m2 used for apartment count estimation.",
     )
+    heated_area_column: str = Field(
+        default="pow_uzytkowa_ogrzewana",
+        description="Preferred heated usable area column used when estimating apartment count.",
+    )
+    reported_apartment_count_column: str = Field(
+        default="liczba_mieszkan",
+        description="Optional column with validated apartment count from CEEB.",
+    )
     gus_multiplicator: float = Field(
         default=DEFAULT_GUS_MULTIPLICATOR,
         gt=0,
@@ -182,6 +190,11 @@ class MergeConfig(BaseModel):
     string_param: float = 1.0
     complex_distance: float = 10.0
     trash_threshold: float = DEFAULT_TRASH_THRESHOLD
+    avg_flat: float = Field(
+        default=DEFAULT_AVG_APARTMENT_AREA,
+        gt=0,
+        description="Average apartment area used for apartment count estimation.",
+    )
     gini_in_topsis: bool = False
     gini_lorenz: bool = False
     gini_method: str = "trapz"
@@ -213,6 +226,9 @@ class MergeConfig(BaseModel):
         # gini_method must be one of allowed
         if self.gini_method not in {"trapz", "aprox"}:
             errors.append("gini_method must be 'trapz' or 'aprox'")
+
+        # Keep heat-source apartment estimate aligned with top-level avg_flat when provided.
+        self.heat_source_analysis_params.avg_apartment_area = float(self.avg_flat)
 
         # classification_method allowed values
         if self.classification_method not in {
