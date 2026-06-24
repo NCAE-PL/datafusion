@@ -43,7 +43,18 @@ def test_from_dict_uses_section_precedence_and_builds_config() -> None:
     assert config.bdot.terc == "9999999"
     assert config.bdot.tmp_table_schema == "local_schema"
     assert config.address.terc == "0201011"
+    assert config.merge_config.output_path is not None
     assert config.merge_config.output_path.name == "global"
+
+
+def test_from_dict_propagates_avg_flat_to_heat_source_analysis_params() -> None:
+    config_dict = _base_config_dict()
+    config_dict["merge_config"]["avg_flat"] = 60.0
+
+    config = Config.from_dict(config_dict, validate_files=False)
+
+    assert config.merge_config.avg_flat == 60.0
+    assert config.merge_config.heat_source_analysis_params.avg_apartment_area == 60.0
 
 
 def test_from_dict_rejects_unknown_fields() -> None:
