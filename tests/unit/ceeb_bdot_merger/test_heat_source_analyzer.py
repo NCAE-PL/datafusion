@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pandas as pd
+from pytest import approx
 
 from datafusion.ceeb_bdot_merger.heat_source_analyzer import HeatSourceAnalyzer
 from datafusion.configs.merge_config import HeatSourceAnalysisParams
@@ -98,3 +99,50 @@ def test_run_applies_separate_limits_for_co_and_cwu() -> None:
     assert set(result["co_source"]) == {"District heating", "Gas boiler"}
     assert set(result["cwu_source"]) == {"Gas boiler", "Heat pump"}
     assert set(result["proportion"]) == {0.25}
+
+
+def test_run_non_multifamily_uses_one_best_physical_device() -> None:
+    analyzer = HeatSourceAnalyzer(HeatSourceAnalysisParams())
+    merged_df = pd.DataFrame(
+        [
+            _row(
+                Rodzaj_budynku_A=SINGLE_FAMILY,
+                Źródło_ciepła="Kocioł gazowy",
+                **{"C.O.": True, "C.W.U.": False},
+            ),
+            _row(
+                Rodzaj_budynku_A=SINGLE_FAMILY,
+                Źródło_ciepła="Ogrzewanie elektryczne",
+                **{"C.O.": False, "C.W.U.": True},
+            ),
+        ]
+    )
+
+    result = analyzer.run(merged_df)
+
+    assert len(result) == 1
+    assert result[["co_source", "cwu_source", "proportion", "max_heat_sources"]].iloc[0].to_dict() == {
+        "co_source": "Gas boiler",
+        "cwu_source": "Gas boiler",
+        "proportion": 1.0,
+        "max_heat_sources": 1,
+    }
+
+
+def test_remove_trash_pairs_removes_one_minimum_pair_per_iteration() -> None:
+    analyzer = HeatSourceAnalyzer(HeatSourceAnalysisParams(trash_threshold=0.25))
+    pairs = pd.DataFrame(
+        {
+            "co_source": ["a", "b", "c", "d"],
+            "cwu_source": ["w", "x", "y", "z"],
+            "pair_weight": [0.05, 0.10, 0.40, 0.45],
+        }
+    )
+
+    result = analyzer._remove_trash_pairs(pairs)
+
+    assert result[["co_source", "cwu_source"]].to_dict("records") == [
+        {"co_source": "c", "cwu_source": "y"},
+        {"co_source": "d", "cwu_source": "z"},
+    ]
+    assert result["pair_weight"].tolist() == approx([0.475, 0.525])

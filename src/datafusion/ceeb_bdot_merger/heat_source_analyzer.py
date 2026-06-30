@@ -403,6 +403,24 @@ class HeatSourceAnalyzer:
 
         return max(self.min_apartment_count, apartment_count)
 
+    def _select_single_best_source_for_building(self, group_df: pd.DataFrame) -> str | None:
+        """Select one physical heat source for non-multifamily buildings."""
+        heating_df = group_df[group_df["C.O."] | group_df["C.W.U."]].copy()
+        if heating_df.empty:
+            heating_df = group_df.copy()
+
+        if heating_df.empty:
+            return None
+
+        hierarchy_order = {source: index for index, source in enumerate(self.central_hierarchy)}
+        heating_df["_hierarchy_index"] = (
+            heating_df["heat_source_classified"].map(hierarchy_order).fillna(len(self.central_hierarchy))
+        )
+        heating_df["_original_index"] = heating_df.index
+        heating_df = heating_df.sort_values(["_hierarchy_index", "_original_index"], ascending=[True, True])
+
+        return str(heating_df["heat_source_classified"].iloc[0])
+
     def _select_weighted_sources(
         self,
         group_df: pd.DataFrame,
@@ -474,29 +492,23 @@ class HeatSourceAnalyzer:
         return result_df
 
     def _remove_trash_pairs(self, pairs_df: pd.DataFrame) -> pd.DataFrame:
-        """Remove junk pairs using iterative pruning."""
+        """Remove junk pairs using the legacy R iterative pruning rule."""
         if len(pairs_df) <= 1:
             return pairs_df
 
         df = pairs_df.copy()
 
-        # While min weight < threshold and more than 1 row
         while df[COLUMN_PAIR_WEIGHT].min() < self.trash_threshold and len(df) > 1:
             min_weight = df[COLUMN_PAIR_WEIGHT].min()
-            min_rows = df[COLUMN_PAIR_WEIGHT] == min_weight
+            row_to_remove = df[COLUMN_PAIR_WEIGHT] == min_weight
 
-            if min_rows.sum() == 1:
-                # Remove single min-weight row
-                df = df[~min_rows].copy()
-                # Redistribute its weight equally to remaining rows
-                df[COLUMN_PAIR_WEIGHT] += min_weight / len(df)
+            if row_to_remove.sum() == 1:
+                df = df[~row_to_remove].copy()
             else:
-                # Multiple rows with same min weight, remove one randomly
-                # For deterministic behavior, remove the first one
-                first_min_index = df[min_rows].index[0]
+                first_min_index = df[row_to_remove].index[0]
                 df = df.drop(first_min_index).copy()
-                # Redistribute its weight equally to remaining rows
-                df[COLUMN_PAIR_WEIGHT] += min_weight / len(df)
+
+            df[COLUMN_PAIR_WEIGHT] += min_weight / len(df)
 
         return df
 
@@ -550,11 +562,24 @@ class HeatSourceAnalyzer:
             # Calculate max_weight (from R logic)
             max_weight = self.max_weight
 
-            # Select CO sources
-            co_sources = self._select_weighted_sources(group, max_heat_sources, self.central_hierarchy, "C.O.")
+            if building_type != self.multifamily_building_type:
+                single_source = self._select_single_best_source_for_building(group)
+                if single_source is None:
+                    co_sources = pd.DataFrame(columns=["heat_source_classified", "weight", "role"])
+                    cwu_sources = pd.DataFrame(columns=["heat_source_classified", "weight", "role"])
+                else:
+                    co_sources = pd.DataFrame(
+                        [{"heat_source_classified": single_source, "weight": 1.0, "role": "C.O."}]
+                    )
+                    cwu_sources = pd.DataFrame(
+                        [{"heat_source_classified": single_source, "weight": 1.0, "role": "C.W.U."}]
+                    )
+            else:
+                # Select CO sources
+                co_sources = self._select_weighted_sources(group, max_heat_sources, self.central_hierarchy, "C.O.")
 
-            # Select CWU sources
-            cwu_sources = self._select_weighted_sources(group, max_heat_sources, self.cwu_hierarchy, "C.W.U.")
+                # Select CWU sources
+                cwu_sources = self._select_weighted_sources(group, max_heat_sources, self.cwu_hierarchy, "C.W.U.")
 
             # Create pairs
             pairs = self._create_pairs_and_weights(co_sources, cwu_sources, max_weight)

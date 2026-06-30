@@ -57,6 +57,25 @@ def test_from_dict_propagates_avg_flat_to_heat_source_analysis_params() -> None:
     assert config.merge_config.heat_source_analysis_params.avg_apartment_area == 60.0
 
 
+def test_from_dict_propagates_legacy_trash_treshold_to_heat_source_analysis_params() -> None:
+    config_dict = _base_config_dict()
+    config_dict["merge_config"]["trash_treshold"] = 0.4
+
+    config = Config.from_dict(config_dict, validate_files=False)
+
+    assert config.merge_config.trash_threshold == 0.4
+    assert config.merge_config.heat_source_analysis_params.trash_threshold == 0.4
+
+
+def test_from_dict_reads_heat_source_analysis_params_nested_in_joining_params() -> None:
+    config_dict = _base_config_dict()
+    config_dict["merge_config"]["joining_params"]["heat_source_analysis_params"] = {"trash_threshold": 0.35}
+
+    config = Config.from_dict(config_dict, validate_files=False)
+
+    assert config.merge_config.heat_source_analysis_params.trash_threshold == 0.35
+
+
 def test_from_dict_rejects_unknown_fields() -> None:
     config_dict = _base_config_dict()
     config_dict["bdot"]["unknown_key"] = "boom"
