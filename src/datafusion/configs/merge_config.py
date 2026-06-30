@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Self
+from typing import Any, Self
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -204,6 +204,31 @@ class MergeConfig(BaseModel):
     bdot_params: BdotParams = Field(default_factory=BdotParams)
     joining_params: JoiningParams = Field(default_factory=JoiningParams)
     heat_source_analysis_params: HeatSourceAnalysisParams = Field(default_factory=HeatSourceAnalysisParams)
+
+    @model_validator(mode="before")
+    @classmethod
+    def normalize_legacy_heat_source_config(cls, data: Any) -> Any:
+        """Normalize legacy heat-source settings before Pydantic drops unknown keys."""
+        if not isinstance(data, dict):
+            return data
+
+        values = dict(data)
+
+        if "trash_treshold" in values and "trash_threshold" not in values:
+            values["trash_threshold"] = values["trash_treshold"]
+
+        joining_params = values.get("joining_params")
+        if isinstance(joining_params, dict) and "heat_source_analysis_params" in joining_params:
+            values["joining_params"] = dict(joining_params)
+            nested_heat_params = values["joining_params"].pop("heat_source_analysis_params")
+            values.setdefault("heat_source_analysis_params", nested_heat_params)
+
+        if "trash_threshold" in values:
+            heat_source_analysis_params = dict(values.get("heat_source_analysis_params") or {})
+            heat_source_analysis_params.setdefault("trash_threshold", values["trash_threshold"])
+            values["heat_source_analysis_params"] = heat_source_analysis_params
+
+        return values
 
     @model_validator(mode="after")
     def validate_model(self) -> Self:
