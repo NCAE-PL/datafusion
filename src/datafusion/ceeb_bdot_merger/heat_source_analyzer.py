@@ -44,6 +44,27 @@ CEEB_DEVICE_SPECIFIC_COLUMNS = {
     "bdot_key",  # Processing artifact from joining
     "ulica_sim",  # Processing artifact from similarity matching
     "id_ceeb",  # CEEB identifier (conflicts with BDOT id, renamed during merge)
+    # CEEB building-category flags are retained in the raw ceeb_devices table,
+    # but are not used by the building-level heat-source result.
+    "Garaż",
+    "Piekarnia/gastronomia",
+    "Handlowo-usługowy",
+    "Kotłownia",
+    "Funkcja_technologiczna",
+    "Szkoła",
+    "Gospodarstwo_rolne",
+    "Szpital",
+    "Przemysłowy",
+    "Muzeum/biblioteka",
+    "Zabytek",
+    "Silos/magazyn",
+    "Biuro",
+    "Dworzec/terminal",
+    "Obiekt_kultury_fizycznej",
+    "Pozostałe_budynki",
+    "Obiekt_kulturalny",
+    "Obiekt_kultu_religijnego",
+    "Obiekt_kulturalny.1",
 }
 
 # Building-level columns that should be preserved (excluded from device-specific filtering)
@@ -374,7 +395,7 @@ class HeatSourceAnalyzer:
     def _estimate_apartment_count(self, group_df: pd.DataFrame) -> int:
         """Estimate the number of apartments for this building group."""
         building_type = group_df["Rodzaj_budynku_A"].iloc[0]
-        if building_type != self.multifamily_building_type:
+        if pd.isna(building_type) or building_type != self.multifamily_building_type:
             return self.min_apartment_count
 
         reported_count = self._get_positive_int(group_df, self.reported_apartment_count_column)
@@ -398,7 +419,7 @@ class HeatSourceAnalyzer:
         """Estimate maximum number of heat sources per building."""
         building_type = group_df["Rodzaj_budynku_A"].iloc[0]
 
-        if building_type != self.multifamily_building_type:  # Multi-family
+        if pd.isna(building_type) or building_type != self.multifamily_building_type:  # Multi-family
             return self.single_family_max_heat_sources
 
         return max(self.min_apartment_count, apartment_count)
@@ -562,7 +583,7 @@ class HeatSourceAnalyzer:
             # Calculate max_weight (from R logic)
             max_weight = self.max_weight
 
-            if building_type != self.multifamily_building_type:
+            if pd.isna(building_type) or building_type != self.multifamily_building_type:
                 single_source = self._select_single_best_source_for_building(group)
                 if single_source is None:
                     co_sources = pd.DataFrame(columns=["heat_source_classified", "weight", "role"])

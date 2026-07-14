@@ -179,8 +179,6 @@ class MergeConfig(BaseModel):
 
     terc: str
     output_path: Path | None = None
-    mock_data_path: Path | None = None
-
     expanded_logs: bool = True
     h3_resolution: int = 7
     coord_system: str = "EPSG:2180"

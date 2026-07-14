@@ -8,7 +8,14 @@ from datafusion.constants import (
     COLUMN_FUNCTIONAL_CATEGORY_TOP_DOWN,
     COLUMN_H3_CONNECTIVITY,
 )
-from datafusion.postprocessing.creating_operat_losowania import build_operat_b
+from datafusion.postprocessing.creating_operat_losowania import (
+    apply_connectivity_flags,
+    build_operat_a,
+    build_operat_b,
+    make_a_subset_with_optional_solar_swap,
+    normalize_string,
+)
+from tests.unit.legacy_case_mapping import build_operat_fixture
 
 
 def _row(
@@ -32,6 +39,96 @@ def _row(
         COLUMN_CWU_SOURCE: "y",
         COLUMN_H3_CONNECTIVITY: False,
     }
+
+
+def test_normalize_string_strips_and_optionally_lowercases_columns() -> None:
+    dataframe = pd.DataFrame({"name": ["  Abc  "], "missing_ok": [" X "]})
+
+    normalize_string(dataframe, ["name", "not_present"], lowercase=True)
+
+    assert dataframe["name"].tolist() == ["abc"]
+
+
+def test_apply_connectivity_flags_sets_heat_gas_and_h3_booleans() -> None:
+    dataframe = pd.DataFrame(
+        [
+            {COLUMN_CO_SOURCE: "Miejska sieć ciepłownicza", COLUMN_CWU_SOURCE: "x"},
+            {COLUMN_CO_SOURCE: "x", COLUMN_CWU_SOURCE: "Kocioł gazowy"},
+        ]
+    )
+
+    apply_connectivity_flags(dataframe)
+
+    assert dataframe[["heat_connected", "gas_connected", COLUMN_H3_CONNECTIVITY]].to_dict("records") == [
+        {"heat_connected": True, "gas_connected": False, COLUMN_H3_CONNECTIVITY: True},
+        {"heat_connected": False, "gas_connected": True, COLUMN_H3_CONNECTIVITY: False},
+    ]
+
+
+def test_make_a_subset_with_optional_solar_swap_filters_a_and_replaces_solar_sources() -> None:
+    dataframe = pd.DataFrame(
+        [
+            {
+                "typ_deklaracji": "A",
+                COLUMN_FUNCTIONAL_CATEGORY_TOP_DOWN: "Budynki mieszkalne jednorodzinne",
+                COLUMN_CO_SOURCE: "Solar collectors",
+                COLUMN_CWU_SOURCE: "Solar collectors",
+            },
+            {
+                "typ_deklaracji": "A",
+                COLUMN_FUNCTIONAL_CATEGORY_TOP_DOWN: "Budynki publiczne",
+                COLUMN_CO_SOURCE: "Solar collectors",
+                COLUMN_CWU_SOURCE: "Solar collectors",
+            },
+            {
+                "typ_deklaracji": "B",
+                COLUMN_FUNCTIONAL_CATEGORY_TOP_DOWN: "Budynki mieszkalne jednorodzinne",
+                COLUMN_CO_SOURCE: "Solar collectors",
+                COLUMN_CWU_SOURCE: "Solar collectors",
+            },
+        ]
+    )
+
+    result = make_a_subset_with_optional_solar_swap(
+        dataframe,
+        solar_enabled=True,
+        solar_centralne_value="Solar collectors",
+        solar_cwu_value="Solar collectors",
+        solar_replacement_value="Electric heating",
+    )
+
+    assert len(result) == 1
+    assert result[[COLUMN_CO_SOURCE, COLUMN_CWU_SOURCE]].iloc[0].to_dict() == {
+        COLUMN_CO_SOURCE: "Electric heating",
+        COLUMN_CWU_SOURCE: "Electric heating",
+    }
+
+
+def test_build_operat_a_replaces_low_share_cwu_groups_and_marks_losowania() -> None:
+    dataframe = pd.DataFrame(
+        [
+            {
+                COLUMN_CO_SOURCE: "Gas boiler",
+                COLUMN_CWU_SOURCE: "Electric heating",
+                COLUMN_FUNCTIONAL_CATEGORY_TOP_DOWN: "single",
+                COLUMN_H3_CONNECTIVITY: False,
+                "weight": 0.1,
+            },
+            {
+                COLUMN_CO_SOURCE: "District heating",
+                COLUMN_CWU_SOURCE: "District heating",
+                COLUMN_FUNCTIONAL_CATEGORY_TOP_DOWN: "single",
+                COLUMN_H3_CONNECTIVITY: False,
+                "weight": 0.9,
+            },
+        ]
+    )
+
+    result = build_operat_a(dataframe, ratio_threshold_a=0.2)
+
+    assert result.loc[0, COLUMN_CWU_SOURCE] == "Gas boiler"
+    assert result.loc[1, COLUMN_CWU_SOURCE] == "District heating"
+    assert set(result["losowania"]) == {"A"}
 
 
 def test_build_operat_b_applies_declaration_rules_and_tourism_transition() -> None:
@@ -178,3 +275,39 @@ def test_build_operat_b_area_correction_applies_only_to_residential_b() -> None:
     assert row_20["pow_uzytkowa_m2"] == 100.0
     assert row_21["pow_uzytkowa_m2"] == 150.0
     assert row_22["pow_uzytkowa_m2"] == 350.0
+
+
+def test_build_operat_b_legacy_fixture_cases_cover_tourism_and_non_residential_filters() -> None:
+    fixture = build_operat_fixture(1052, 1055, 1056)
+
+    result = build_operat_b(
+        revised_inventory=fixture,
+        tourism_functions={"hotel", "pensjonat", "dom wypoczynkowy", "sanatorium"},
+        threshold_b_ratio=0.0,
+        float_tolerance=1e-6,
+    )
+
+    kept = result[["test_id", "typ_deklaracji"]].sort_values(["test_id", "typ_deklaracji"]).reset_index(drop=True)
+
+    assert kept.to_dict("records") == [
+        {"test_id": 1052, "typ_deklaracji": "B"},
+        {"test_id": 1056, "typ_deklaracji": "B"},
+    ]
+
+
+def test_build_operat_b_legacy_fixture_cases_cover_residential_area_correction() -> None:
+    fixture = build_operat_fixture(1047, 1054, 1058)
+
+    result = build_operat_b(
+        revised_inventory=fixture,
+        tourism_functions={"hotel", "pensjonat", "dom wypoczynkowy", "sanatorium"},
+        threshold_b_ratio=0.0,
+        float_tolerance=1e-6,
+    )
+
+    corrected = result.set_index("test_id")
+
+    assert corrected.loc[1047, "typ_deklaracji"] == "B"
+    assert corrected.loc[1047, "pow_uzytkowa_m2"] == 39.78
+    assert corrected.loc[1054, "pow_uzytkowa_m2"] == 79.56
+    assert corrected.loc[1058, "pow_uzytkowa_m2"] == 414.63

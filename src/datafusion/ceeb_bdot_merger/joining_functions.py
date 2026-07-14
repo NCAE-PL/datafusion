@@ -407,10 +407,12 @@ def alahomora(
         axis=0,
         ignore_index=True,
     )
+    if address_key in second_join["merged_data"].columns:
+        second_joined_keys = second_join["merged_data"][address_key]
+    else:
+        second_joined_keys = pd.Series(dtype=first_join["unmerged_data"][address_key].dtype)
     remaining_ceeb_data = (
-        first_join["unmerged_data"]
-        .loc[~first_join["unmerged_data"][address_key].isin(second_join["merged_data"][address_key])]
-        .copy()
+        first_join["unmerged_data"].loc[~first_join["unmerged_data"][address_key].isin(second_joined_keys)].copy()
     )
     return {
         "merged_data": merged_data,

@@ -17,6 +17,7 @@ from datafusion.ceeb_bdot_merger.merge_utils import (
     divide_inw_bdot,
     merge_building,
 )
+from tests.unit.legacy_case_mapping import get_building_rows
 
 
 def test_merge_building_non_living_does_not_chain_join_through_intermediate_building() -> None:
@@ -310,6 +311,27 @@ def test_divide_inw_bdot_excluded_rows_get_inventory_no_and_unknown_status() -> 
     assert excluded.iloc[0]["inwentaryzacja"] == INVENTORY_NO
     assert excluded.iloc[0]["status"] == STATUS_UNKNOWN
     assert excluded.iloc[0]["merged_id"] == 1
+
+
+def test_divide_inw_bdot_fixture_backed_case_1064_excludes_non_inventory_building() -> None:
+    data = get_building_rows(1064)
+
+    result = divide_inw_bdot(
+        data=data,
+        divide_var="funkcja_szczegolowa_budynku",
+        divide_values=["budynek gospodarczy"],
+        col_to_keep=["id", "ulica", "numer_porzadkowy", "funkcja_szczegolowa_budynku"],
+        ulica="ulica",
+        numer="numer_porzadkowy",
+    )
+
+    excluded = result["bdot_excluded"]
+    included = result["bdot_included"]
+
+    assert excluded[["test_id", "inwentaryzacja", "status"]].to_dict("records") == [
+        {"test_id": 1064, "inwentaryzacja": INVENTORY_NO, "status": STATUS_UNKNOWN}
+    ]
+    assert included["funkcja_szczegolowa_budynku"].tolist() == ["pawilon handlowo-usługowy"]
 
 
 def test_divide_inw_bdot_included_rows_get_address_key() -> None:
