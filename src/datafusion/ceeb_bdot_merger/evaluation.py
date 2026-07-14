@@ -58,8 +58,6 @@ def prep_to_evaluation(
     h3_col: str,
     heat_dist: str,
     gini_indicator: bool,
-    lorenz_gini: bool,
-    method_gini: str,
 ) -> pd.DataFrame:
     """Calculate variables needed for multi-criteria evaluation per H3 hexagon."""
     # Validate inputs
@@ -75,7 +73,9 @@ def prep_to_evaluation(
 
     df = data.copy()
 
-    df["heat_area"] = df.get(heat_ind, 0).astype(float) * df.get(area, 0).astype(float)
+    heat_vals = pd.to_numeric(df[heat_ind], errors="coerce").fillna(0)
+    area_vals = pd.to_numeric(df[area], errors="coerce").fillna(0)
+    df["heat_area"] = heat_vals * area_vals
     grouped = df.groupby(h3_col, dropna=True)
 
     logger.info(f"Processing {len(df)} buildings grouped into {grouped.ngroups} H3 hexagons")
@@ -162,12 +162,14 @@ def miernik_syntetyczny(
         raise ValidationError(f"Invalid method '{method}'. Must be one of: {valid_methods}")
 
     result_df = data.copy()
-    stym = data[var_stymulanta].to_numpy(dtype=float)
+    stym_df = data[var_stymulanta].to_numpy(dtype=float)
+    stym_df = np.nan_to_num(stym_df, nan=0.0)
     if var_destymulanta:
         dest = 1.0 - data[var_destymulanta].to_numpy(dtype=float)
-        df_temp = np.concatenate([stym, dest], axis=1)
+        dest = np.nan_to_num(dest, nan=0.0)
+        df_temp = np.concatenate([stym_df, dest], axis=1)
     else:
-        df_temp = stym
+        df_temp = stym_df
 
     if method == "average":
         index_var = _calculate_synthetic_index_average(df_temp)

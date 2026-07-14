@@ -149,7 +149,6 @@ class BdotModificationPipeline:
             addr_var=bp.bdot_addr_var,
             bin_var=bp.bdot_binary_var,
             living=True,
-            log_file=cfg.expanded_logs,
         )
 
         final_non_living = merge_building(
@@ -164,7 +163,6 @@ class BdotModificationPipeline:
             bin_var=bp.bdot_binary_var,
             living=False,
             complex_distance=cfg.complex_distance,
-            log_file=cfg.expanded_logs,
         )
 
         pyszny_bdot = create_pyszny_bdot(

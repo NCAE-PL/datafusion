@@ -10,7 +10,7 @@ from datafusion.configs.merge_config import BdotParams, CeebParams
 _logger = logging.getLogger(__name__)
 
 # Constants
-DEFAULT_BOOL_VALUE = "Tak"
+DEFAULT_BOOL_VALUE = True
 DEFAULT_DEVICE_COUNT = 1
 FILL_VALUE = 0
 

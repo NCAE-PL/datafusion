@@ -133,6 +133,7 @@ docs/build
 
 .kilocode
 .cursor
+.opencode
 CLAUDE.md
 AGENTS.md
 

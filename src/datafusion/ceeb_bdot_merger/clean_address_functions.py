@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 import re
 import string
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
 import numpy as np
 import pandas as pd
@@ -38,7 +38,7 @@ def _generic_duplicator(
     data: pd.DataFrame,
     property_number_var: str,
     pattern: str,
-    processor_fn: callable,
+    processor_fn: Callable[[pd.DataFrame, str], pd.DataFrame],
     duplication_id: str,
     id_prefix: str,
     log_file: bool = False,
@@ -241,6 +241,8 @@ def clean_street_name(
     numbers - in the end of string must be numbers.
     """
     df = data.copy()
+    if bdot_var is None:
+        bdot_var = []
     # Remove abbreviations like ul., pl., os., ulica from street names
     # Remove Polish number suffixes from street names
     # Remove content in brackets from street names
@@ -253,6 +255,8 @@ def clean_street_name(
     if street_column in df.columns:
         for pattern in pattern_to_clean:
             df[street_column] = df[street_column].str.replace(pattern, "", regex=True).str.strip()
+        df[street_column] = df[street_column].str.replace(r"\.{2,}", ".", regex=True)
+        df[street_column] = df[street_column].str.replace(r"\s{2,}", " ", regex=True).str.strip()
 
     if house_number_column is not None and house_number_column in df.columns:
         bdot_var_lower = [str(x).lower() for x in bdot_var]
@@ -586,6 +590,7 @@ def dash_duplicator(prob_mixed: pd.DataFrame, var_number: str) -> tuple[pd.DataF
         return new_df, False
 
     if dec_x == "number":
+        assert left_hand is not None, "left_hand guaranteed non-None by earlier guard"
         left_val = int(left_hand.group(1))
         right_val = int(right_hand.group(1))
 
@@ -727,7 +732,7 @@ def duplicated_by_dash(
         if log_file:
             _logger.info(f"Number of observation to modified: {rows_to_mod}")
             if repaired_data:
-                _logger.info(f"Number of observation after replication: {len(repaired_df)}")
+                _logger.info(f"Number of observation after replication: {sum(len(d) for d in repaired_data)}")
             if rewizja_ceeb:
                 _logger.info(f"Number of observations with invalid patterns kept as-is: {len(rewizja_ceeb)}")
 
@@ -762,7 +767,10 @@ def comma_duplicator(data: pd.DataFrame, property_number_var: str) -> pd.DataFra
 
     # Check if pattern is like "123a, b" (number followed by letters separated by comma)
     if re.search(ExtractionPatterns.COMMA_NUMBER_LETTERS, numer_val):
-        number_to_add = re.search(ExtractionPatterns.LEADING_NUMBER, numer_val).group(1)
+        leading_number = re.search(ExtractionPatterns.LEADING_NUMBER, numer_val)
+        if leading_number is None:
+            raise AddressParsingError(f"Could not extract leading number from comma pattern: {numer_val}")
+        number_to_add = leading_number.group(1)
         new_numbers = numer_val.split(",")
         new_numbers = [new_numbers[0]] + [number_to_add + n.strip() for n in new_numbers[1:]]
     else:
@@ -893,7 +901,7 @@ def duplicated_by_and(
 def mieszkania_modification(
     data: pd.DataFrame,
     duplication_id: str,
-    living_indicator: str,
+    living_indicator: Iterable[str],
     declaration_type: str,
     var_div2: str,
     var_div1: str,
@@ -906,8 +914,8 @@ def mieszkania_modification(
         DataFrame containing address information.
     duplication_id : str
         Column name that points that record came from same record before replication.
-    living_indicator : str
-        Value of declaration_type which indicates living building.
+    living_indicator : Iterable[str]
+        Values of declaration_type which indicate living building.
     declaration_type : str
         Column name that points to declaration type.
     var_div2 : str
