@@ -13,6 +13,7 @@ from statsmodels.tools import add_constant
 from datafusion.configs.postprocessing_config import PostprocessingConfig
 from datafusion.postprocessing.helpers.helpers_estimations import (
     h3_get_parent,
+    heat_source_fraction_columns,
     pps_systematic,
     raking_calibration,
     read_estimations_inputs,
@@ -54,9 +55,9 @@ class EstimationA:
         self.mieszkalne_pv = float(params_config.mieszkalne_pv or params_config.mieszkalne_r or 0.0)
 
         self.seed_h3 = int(params_config.seed_h3)
-        self.seed_lasso = int(params_config.seed_lass or params_config.seed_lasso or 123)
-        self.seed_operat = int(params_config.seed_open or params_config.seed_operat or 789)
-        self.seed_termo = int(params_config.seed_term or params_config.seed_termo or 542)
+        self.seed_lasso = int(params_config.seed_lass or getattr(params_config, "seed_lasso", None) or 123)
+        self.seed_operat = int(params_config.seed_open or getattr(params_config, "seed_operat", None) or 789)
+        self.seed_termo = int(params_config.seed_term or getattr(params_config, "seed_termo", None) or 542)
 
         self.raking_bounds_operat = (
             params_config.raking_bounds_operat_a
@@ -856,22 +857,11 @@ class EstimationA:
             combined_dataframe["rodzaj_budynku2"].astype(str) + "_" + combined_dataframe["zefir_termo"].astype(str)
         )
 
-        proportion_columns = [
-            "boiler_new",
-            "boiler_old",
-            "Kocioł_gazowy",
-            "Miejska_sieć_ciepłownicza",
-            "Ogrzewanie_elektryczne",
-            "Pompa_ciepła",
-            "heat_connect",
-            "heat_disconnect",
-            "cwu_boiler_new",
-            "cwu_boiler_old",
-            "cwu_Kocioł_gazowy",
-            "cwu_Miejska_sieć_ciepłownicza",
-            "cwu_Ogrzewanie_elektryczne",
-            "cwu_Pompa_ciepła",
-        ]
+        proportion_columns = (
+            heat_source_fraction_columns(termo_dataframe[self.central_heating_column])
+            + ["heat_connect", "heat_disconnect"]
+            + heat_source_fraction_columns(termo_dataframe[self.hot_water_column], prefix="cwu_")
+        )
         for column in proportion_columns:
             if column not in combined_dataframe.columns:
                 combined_dataframe[column] = 0.0

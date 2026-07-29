@@ -10,6 +10,16 @@ DEFAULT_MIN_APARTMENT_COUNT: int = 1  # Minimum apartment count
 DEFAULT_MAX_WEIGHT: float = 1.0  # Default max weight for heat source pairs
 DEFAULT_SINGLE_FAMILY_MAX_HEAT_SOURCES: int = 1  # Max heat sources for single-family buildings
 
+# Default mapping of secondary source types to collapse into parent category.
+# Mirrors the R weighted_boilers function which groups non-primary sources
+# (Kominek, Kocioł olejowy, Trzon kuchenny, Piec kaflowy) into boiler_old.
+DEFAULT_SOURCE_COLLAPSE_MAPPING: dict[str, str] = {
+    "fireplace": "boiler_old",
+    "oil_boiler": "boiler_old",
+    "kitchen_stove": "boiler_old",
+    "tile_stove": "boiler_old",
+}
+
 # Default building type strings
 DEFAULT_MULTIFAMILY_BUILDING_TYPE: str = "Budynek wielorodzinny"  # Multi-family building type
 

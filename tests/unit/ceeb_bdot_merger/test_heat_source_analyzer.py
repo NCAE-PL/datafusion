@@ -192,7 +192,7 @@ def test_run_non_multifamily_uses_one_best_physical_device() -> None:
     assert len(result) == 1
     assert result[["co_source", "cwu_source", "proportion", "max_heat_sources"]].iloc[0].to_dict() == {
         "co_source": "Gas boiler",
-        "cwu_source": "Gas boiler",
+        "cwu_source": "Electric heating",
         "proportion": 1.0,
         "max_heat_sources": 1,
     }
@@ -470,3 +470,50 @@ def test_run_fixture_backed_divice_dimension_cases_match_expected_source_pairs()
             "weight": 1.0,
         }
     ]
+
+
+def test_collapse_secondary_sources_remaps_mapped_sources() -> None:
+    analyzer = HeatSourceAnalyzer(HeatSourceAnalysisParams())
+    df = pd.DataFrame(
+        {
+            "heat_source_classified": ["fireplace", "oil_boiler", "kitchen_stove", "tile_stove", "gas_boiler"],
+        }
+    )
+
+    result = analyzer._collapse_secondary_sources(df)
+
+    assert result["heat_source_classified"].tolist() == [
+        "boiler_old",
+        "boiler_old",
+        "boiler_old",
+        "boiler_old",
+        "gas_boiler",
+    ]
+
+
+def test_collapse_secondary_sources_empty_mapping_is_noop() -> None:
+    analyzer = HeatSourceAnalyzer(HeatSourceAnalysisParams(source_collapse_mapping={}))
+    df = pd.DataFrame({"heat_source_classified": ["fireplace", "oil_boiler"]})
+
+    result = analyzer._collapse_secondary_sources(df)
+
+    assert result["heat_source_classified"].tolist() == ["fireplace", "oil_boiler"]
+
+
+def test_run_fireplace_collapses_to_old_boiler_in_output() -> None:
+    analyzer = HeatSourceAnalyzer(HeatSourceAnalysisParams())
+    merged_df = pd.DataFrame(
+        [
+            _row(
+                Rodzaj_budynku_A=SINGLE_FAMILY,
+                Źródło_ciepła="Kominek",
+                **{"C.O.": True, "C.W.U.": True},
+            ),
+        ]
+    )
+
+    result = analyzer.run(merged_df)
+
+    assert len(result) == 1
+    assert result["co_source"].iloc[0] == "Old solid fuel boiler (Class 4 or below)"
+    assert result["cwu_source"].iloc[0] == "Old solid fuel boiler (Class 4 or below)"
