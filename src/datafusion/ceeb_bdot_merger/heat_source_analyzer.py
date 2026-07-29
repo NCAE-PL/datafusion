@@ -41,7 +41,6 @@ CEEB_DEVICE_SPECIFIC_COLUMNS = {
     "Numer_lokalu",  # Apartment/unit number (varies per declaration)
     "duplication_id",  # Processing artifact
     "ulica_mod",  # Processing artifact from address cleaning
-    "bdot_key",  # Processing artifact from joining
     "ulica_sim",  # Processing artifact from similarity matching
     "id_ceeb",  # CEEB identifier (conflicts with BDOT id, renamed during merge)
     # CEEB building-category flags are retained in the raw ceeb_devices table,
@@ -117,6 +116,7 @@ class HeatSourceAnalyzer:
         self.solid_fuel_manual = self.config.solid_fuel_manual
         self.boiler_new = self.config.boiler_new
         self.boiler_old = self.config.boiler_old
+        self.source_collapse_mapping = self.config.source_collapse_mapping
 
     def run(self, merged_df: pd.DataFrame) -> pd.DataFrame:
         """Process merged data to generate weighted heat source pairs with building metadata.
@@ -142,6 +142,9 @@ class HeatSourceAnalyzer:
 
         # Normalize heat source names
         merged_df = self._normalize_heat_source_names(merged_df)
+
+        # Collapse secondary sources (fireplace, oil_boiler, etc.) into parent categories
+        merged_df = self._collapse_secondary_sources(merged_df)
 
         # Handle unheated buildings
         merged_df = self._ensure_at_least_one_heating_per_building(merged_df)
@@ -186,6 +189,20 @@ class HeatSourceAnalyzer:
         translation_series = pd.Series(self.source_translation)
         # Map heat source names, keeping original if not in translation map
         df["heat_source_classified"] = df["Źródło_ciepła"].map(translation_series).fillna(df["Źródło_ciepła"])
+        return df
+
+    def _collapse_secondary_sources(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Collapse secondary source types into their parent category.
+
+        Mirrors the R ``weighted_boilers`` function which groups non-primary sources
+        (Kominek, Kocioł olejowy, Trzon kuchenny, Piec kaflowy) into boiler_old.
+        Sources not present in the mapping are left unchanged.
+        """
+        df = df.copy()
+        collapse_map = pd.Series(self.source_collapse_mapping)
+        df["heat_source_classified"] = (
+            df["heat_source_classified"].map(collapse_map).fillna(df["heat_source_classified"])
+        )
         return df
 
     def _ensure_at_least_one_heating_per_building(self, df: pd.DataFrame) -> pd.DataFrame:
@@ -584,16 +601,23 @@ class HeatSourceAnalyzer:
             max_weight = self.max_weight
 
             if pd.isna(building_type) or building_type != self.multifamily_building_type:
-                single_source = self._select_single_best_source_for_building(group)
-                if single_source is None:
+                co_source = self._select_single_best_source_for_building(group[group["C.O."]])
+                cwu_source = self._select_single_best_source_for_building(group[group["C.W.U."]])
+                if co_source is None:
+                    co_source = (
+                        cwu_source if cwu_source is not None else self._select_single_best_source_for_building(group)
+                    )
+                if cwu_source is None:
+                    cwu_source = (
+                        co_source if co_source is not None else self._select_single_best_source_for_building(group)
+                    )
+                if co_source is None:
                     co_sources = pd.DataFrame(columns=["heat_source_classified", "weight", "role"])
                     cwu_sources = pd.DataFrame(columns=["heat_source_classified", "weight", "role"])
                 else:
-                    co_sources = pd.DataFrame(
-                        [{"heat_source_classified": single_source, "weight": 1.0, "role": "C.O."}]
-                    )
+                    co_sources = pd.DataFrame([{"heat_source_classified": co_source, "weight": 1.0, "role": "C.O."}])
                     cwu_sources = pd.DataFrame(
-                        [{"heat_source_classified": single_source, "weight": 1.0, "role": "C.W.U."}]
+                        [{"heat_source_classified": cwu_source, "weight": 1.0, "role": "C.W.U."}]
                     )
             else:
                 # Select CO sources

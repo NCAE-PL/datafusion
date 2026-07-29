@@ -86,8 +86,6 @@ class BdotModificationPipeline:
             h3_col=cfg.h3_name,
             heat_dist=bp.heat_distance,
             gini_indicator=cfg.gini_in_topsis,
-            lorenz_gini=cfg.gini_lorenz,
-            method_gini=cfg.gini_method,
         )
 
         final_results = miernik_syntetyczny(

@@ -136,8 +136,13 @@ def survey_weighted_sum_table(
         context="survey_weighted_sum_table",
     )
 
-    grouped = dataframe.groupby(list(group_by), dropna=False, observed=True)
-    result = grouped.apply(lambda d: np.sum(d[value_column] * d[weight_column])).rename("Freq").reset_index()
+    weighted_dataframe = dataframe.assign(_weighted_value=dataframe[value_column] * dataframe[weight_column])
+    result = (
+        weighted_dataframe.groupby(list(group_by), dropna=False, observed=True)["_weighted_value"]
+        .sum()
+        .reset_index()
+        .rename(columns={"_weighted_value": "Freq"})
+    )
     return result
 
 
@@ -425,3 +430,9 @@ def translate_heat_source_column(col_name: str) -> str:
     # Re-normalize to snake_case for the final column name
     final_name = translated.replace(" ", "_")
     return f"{prefix}{final_name}"
+
+
+def heat_source_fraction_columns(values: pd.Series, *, prefix: str = "") -> list[str]:
+    """Return stable fraction column names for observed heat-source values."""
+    columns = [translate_heat_source_column(f"{prefix}{value}") for value in values.dropna().astype(str).unique()]
+    return sorted(set(columns))

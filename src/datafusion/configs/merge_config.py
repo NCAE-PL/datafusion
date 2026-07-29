@@ -18,6 +18,7 @@ from datafusion.ceeb_bdot_merger.heat_source_defaults import (
     DEFAULT_SINGLE_FAMILY_MAX_HEAT_SOURCES,
     DEFAULT_SOLID_FUEL_AUTO,
     DEFAULT_SOLID_FUEL_MANUAL,
+    DEFAULT_SOURCE_COLLAPSE_MAPPING,
     DEFAULT_SOURCE_TRANSLATION,
     DEFAULT_TRASH_THRESHOLD,
 )
@@ -92,6 +93,7 @@ class HeatSourceAnalysisParams(BaseModel):
     """
 
     source_translation: dict[str, str] = Field(default_factory=lambda: DEFAULT_SOURCE_TRANSLATION.copy())
+    source_collapse_mapping: dict[str, str] = Field(default_factory=lambda: DEFAULT_SOURCE_COLLAPSE_MAPPING.copy())
     central_hierarchy: list[str] = Field(default_factory=lambda: DEFAULT_CENTRAL_HIERARCHY.copy())
     cwu_hierarchy: list[str] = Field(default_factory=lambda: DEFAULT_CWU_HIERARCHY.copy())
     final_mapping: dict[str, str] = Field(default_factory=lambda: DEFAULT_FINAL_MAPPING.copy())

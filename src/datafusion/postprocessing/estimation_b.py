@@ -8,6 +8,7 @@ from sqlalchemy.engine import Engine
 
 from datafusion.configs.postprocessing_config import PostprocessingConfig
 from datafusion.postprocessing.helpers.helpers_estimations import (
+    heat_source_fraction_columns,
     pps_systematic,
     raking_calibration,
     read_estimations_inputs,
@@ -48,8 +49,8 @@ class EstimationB:
         self.non_residential_pv_factor = params_config.niemieszkalne_pv
 
         self.seed_h3 = int(params_config.seed_h3)
-        self.seed_operat = int(params_config.seed_open or params_config.seed_operat or 789)
-        self.seed_termo = int(params_config.seed_term or params_config.seed_termo or 542)
+        self.seed_operat = int(params_config.seed_open or getattr(params_config, "seed_operat", None) or 789)
+        self.seed_termo = int(params_config.seed_term or getattr(params_config, "seed_termo", None) or 542)
 
         self.raking_bounds_operat = params_config.raking_bounds_operat_b
         self.raking_bounds_termo = params_config.raking_bounds_termo_b
@@ -675,22 +676,11 @@ class EstimationB:
         )
         combined["strata"] = combined[self.building_type_column].astype(str) + "_" + combined["zefir_termo"].astype(str)
 
-        proportion_columns = [
-            "boiler_new",
-            "boiler_old",
-            "Kocioł_gazowy",
-            "Miejska_sieć_ciepłownicza",
-            "Ogrzewanie_elektryczne",
-            "Pompa_ciepła",
-            "heat_connect",
-            "heat_disconnect",
-            "cwu_boiler_new",
-            "cwu_boiler_old",
-            "cwu_Kocioł_gazowy",
-            "cwu_Miejska_sieć_ciepłownicza",
-            "cwu_Ogrzewanie_elektryczne",
-            "cwu_Pompa_ciepła",
-        ]
+        proportion_columns = (
+            heat_source_fraction_columns(termo_dataframe[self.central_heating_column])
+            + ["heat_connect", "heat_disconnect"]
+            + heat_source_fraction_columns(termo_dataframe[self.hot_water_column], prefix="cwu_")
+        )
         for column in proportion_columns:
             if column not in combined.columns:
                 combined[column] = 0.0

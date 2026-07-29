@@ -46,6 +46,20 @@ NUMERIC_COLUMNS = SHARE_COLUMNS + [
 BUILDING_TYPES_RESIDENTIAL = ["jednorodzinny", "wielorodzinny"]
 BUILDING_TYPES_NON_RESIDENTIAL = ["biuro", "handlowy", "inny"]
 
+PROTOSTREFY_STATIC_PREFIX_COLUMNS = [
+    "zefir_termo",
+    "Rodzaj_budynku",
+    "powierzchnia",
+    "yearly_heat_demand",
+    "yearly_cooling_demand",
+    "yearly_heat_water_demand",
+    "max_nominal_power_pv",
+    "base_nominal_power_pv",
+]
+PROTOSTREFY_HEAT_CONNECTION_COLUMNS = ["heat_connect", "heat_disconnect"]
+PROTOSTREFY_STATIC_SUFFIX_COLUMNS = ["ee_heat_demand", "ee_demand"]
+PROTOSTREFY_INTERNAL_COLUMNS = {"strata"}
+
 # ---------------------------
 # Logic of EE division for residential buildings
 # ---------------------------
@@ -123,6 +137,65 @@ def divide_living_energy(
     }
 
 
+def _is_fraction_column(column: str) -> bool:
+    static_columns = set(
+        PROTOSTREFY_STATIC_PREFIX_COLUMNS + PROTOSTREFY_HEAT_CONNECTION_COLUMNS + PROTOSTREFY_STATIC_SUFFIX_COLUMNS
+    )
+    return (
+        column not in static_columns
+        and column not in PROTOSTREFY_INTERNAL_COLUMNS
+        and not column.endswith("_jk")
+        and not column.endswith("_jk_se")
+    )
+
+
+def _build_protostrefy_columns(dataframe: pd.DataFrame) -> tuple[list[str], list[str]]:
+    co_columns = sorted(
+        column for column in dataframe.columns if _is_fraction_column(column) and not column.startswith("cwu_")
+    )
+    cwu_columns = sorted(
+        column for column in dataframe.columns if _is_fraction_column(column) and column.startswith("cwu_")
+    )
+    expected_columns = (
+        PROTOSTREFY_STATIC_PREFIX_COLUMNS
+        + co_columns
+        + PROTOSTREFY_HEAT_CONNECTION_COLUMNS
+        + cwu_columns
+        + PROTOSTREFY_STATIC_SUFFIX_COLUMNS
+    )
+    new_columns = (
+        [
+            "zefir_termo",
+            "building_type",
+            "usable_area_[m2]",
+            "yearly_heat_demand_[kwh]",
+            "yearly_cooling_demand_[kwh]",
+            "yearly_heat_water_demand_[kwh]",
+            "max_nominal_power_pv_[kw]",
+            "base_nominal_power_pv_[kw]",
+        ]
+        + [f"co_{column}_[%]" for column in co_columns]
+        + PROTOSTREFY_HEAT_CONNECTION_COLUMNS
+        + [f"{column}_[%]" for column in cwu_columns]
+        + ["ee_heat_demand_[kwh]", "ee_demand_[kwh]"]
+    )
+    return expected_columns, new_columns
+
+
+def _validate_fraction_sums(dataframe: pd.DataFrame, prefix: str, *, tolerance: float = 1e-6) -> None:
+    columns = [column for column in dataframe.columns if column.startswith(prefix) and column.endswith("_[%]")]
+    if not columns:
+        raise ValueError(f"No {prefix.rstrip('_')} fraction columns found in protostrefy output.")
+    sums = dataframe[columns].sum(axis=1)
+    invalid = (sums - 1.0).abs() > tolerance
+    if invalid.any():
+        bad_sums = sums[invalid]
+        raise ValueError(
+            f"{prefix.rstrip('_').upper()} fractions do not sum to 1.0 for {int(invalid.sum())} rows. "
+            f"Min={bad_sums.min():.12f}, max={bad_sums.max():.12f}."
+        )
+
+
 # ---------------------------
 # Protostrefy
 # ---------------------------
@@ -168,14 +241,6 @@ def run_protostrefy(
             f"Efficiencies must be > 0. Got heat_pump={heat_pump_efficiency}, "
             f"electric_heater={electric_heater_efficiency}."
         )
-
-    expected_columns = protozones_config.expected_cols
-    new_columns = protozones_config.new_cols
-
-    if not expected_columns or not new_columns:
-        raise RuntimeError("The protostrefy.expected_cols or protostrefy.new_cols section is missing in the config.")
-    if not isinstance(expected_columns, (list, tuple)) or not isinstance(new_columns, (list, tuple)):
-        raise TypeError("protostrefy.expected_cols and protostrefy.new_cols must be lists in config.")
 
     output_path = base_path / "strefy" / "protostrefy.xlsx"
 
@@ -275,11 +340,16 @@ def run_protostrefy(
     if "strata" in combined_zones.columns:
         combined_zones = combined_zones.drop(columns=["strata"])
 
+    expected_columns, new_columns = _build_protostrefy_columns(combined_zones)
+
+    fraction_columns = [column for column in expected_columns if _is_fraction_column(column)]
+    combined_zones[fraction_columns] = combined_zones[fraction_columns].fillna(0.0)
+
     # Use set operations for efficient column checking
     missing_columns = set(expected_columns) - set(combined_zones.columns)
     if missing_columns:
         raise KeyError(
-            "Missing columns in protozones before rename (from YAML protostrefy.expected_cols): "
+            "Missing columns in protozones before rename: "
             f"{missing_columns}. Present columns: {list(combined_zones.columns)}"
         )
 
@@ -291,6 +361,8 @@ def run_protostrefy(
         )
 
     combined_zones.columns = list(new_columns)
+    _validate_fraction_sums(combined_zones, "co_")
+    _validate_fraction_sums(combined_zones, "cwu_")
     save_dataframe_to_db(engine, combined_zones, "protostrefy")
 
     _ensure_directory(output_path)
