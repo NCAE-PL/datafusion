@@ -82,6 +82,20 @@ services:
   # ===========================================
   # Core Application Services (Default)
   # ===========================================
+  db-migrate:
+    <<: *core-common
+    build:
+      <<: *core-build
+      target: core
+    container_name: datafusion-db-migrate
+    depends_on:
+      db:
+        condition: service_healthy
+    profiles:
+      - core
+      - gui
+    entrypoint: ["alembic", "upgrade", "head"]
+
   core:
     <<: *core-common
     build:
@@ -89,11 +103,10 @@ services:
       target: core
     container_name: datafusion-core
     depends_on:
-      db:
-        condition: service_healthy
+      db-migrate:
+        condition: service_completed_successfully
     profiles:
       - core
-    entrypoint: ["/app/scripts/db-migrate.sh"]
     command: ["run"]
 
   gui:
@@ -103,8 +116,8 @@ services:
       target: gui
     container_name: datafusion-gui
     depends_on:
-      db:
-        condition: service_healthy
+      db-migrate:
+        condition: service_completed_successfully
     environment:
       <<: *database-env
       DISPLAY: ${DISPLAY}
@@ -114,7 +127,6 @@ services:
       QT_X11_NO_MITSHM: 1
     profiles:
       - gui
-    entrypoint: ["/app/scripts/db-migrate.sh"]
     command: ["gui"]
 
   # ===========================================

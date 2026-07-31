@@ -80,8 +80,6 @@ COPY src/datafusion/sql_queries/ ${PROJECT_DIR}/src/datafusion/sql_queries/
 COPY scripts/ ${PROJECT_DIR}/scripts/
 COPY src/datafusion/gui/ ${PROJECT_DIR}/src/datafusion/gui/
 
-RUN chmod +x ${PROJECT_DIR}/scripts/db-migrate.sh
-
 # Create non-root user matching host UID/GID for proper file permissions
 RUN groupadd --gid $HOST_GID appgroup && \
     useradd --uid $HOST_UID --gid $HOST_GID --shell /bin/bash --create-home appuser && \
