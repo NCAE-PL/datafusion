@@ -3,12 +3,14 @@ from __future__ import annotations
 import argparse
 import logging
 import random
-import subprocess
 from pathlib import Path
 
 import pandas as pd
+from sqlalchemy.engine import Engine
 
 from datafusion.constants import TABLE_BUILDING_INVENTORY
+from datafusion.database.session import get_engine
+from datafusion.utils.crud import load_dataframe_from_db
 
 _logger = logging.getLogger(__name__)
 
@@ -42,65 +44,14 @@ def generate_mock_values() -> dict[str, str]:
     }
 
 
-def _load_inventory_from_db(container_name: str = "datafusion-db") -> pd.DataFrame:
-    """Load building_inventory table from database using docker exec."""
-    cmd = [
-        "docker",
-        "exec",
-        container_name,
-        "psql",
-        "-U",
-        "postgres",
-        "-d",
-        "postgres",
-        "-t",
-        "-c",
-        f"SELECT * FROM {TABLE_BUILDING_INVENTORY};",
-    ]
-
-    result = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
-
-    if result.returncode != 0:
-        raise RuntimeError(f"Failed to load data: {result.stderr}")
-
-    if not result.stdout.strip():
-        return pd.DataFrame()
-
-    from io import StringIO
-
-    df = pd.read_csv(StringIO(result.stdout), sep="|", header=None, skipinitialspace=True)
-
-    df.columns = [
-        "merged_id",
-        "ulica",
-        "numer_porzadkowy",
-        "geom_wkt",
-        "nazwa_funkcji_ogolnej",
-        "przydzial",
-        "Dach",
-        "Okna",
-        "Wiek_budynku_p_modern",
-        "Ocieplenie_ścian",
-        "Uwagi",
-        "Zrobione",
-        "street_view",
-    ]
-
-    for col in df.columns:
-        if df[col].dtype == object:
-            df[col] = df[col].str.strip()
-
-    return df[["merged_id", "ulica", "numer_porzadkowy", "geom_wkt", "nazwa_funkcji_ogolnej", "przydzial"]]
-
-
-def generate_mock_inwentaryzacja(output_path: Path, seed: int | None = None) -> pd.DataFrame:
+def generate_mock_inwentaryzacja(output_path: Path, engine: Engine, seed: int | None = None) -> pd.DataFrame:
     """Generate mock manual check data from building_inventory table."""
     if seed is not None:
         random.seed(seed)
 
     _logger.info("Loading data from %s", TABLE_BUILDING_INVENTORY)
 
-    inventory_df = _load_inventory_from_db()
+    inventory_df = load_dataframe_from_db(engine, TABLE_BUILDING_INVENTORY, allow_empty=True)
 
     if inventory_df.empty:
         _logger.warning("building_inventory is empty, nothing to process")
@@ -136,21 +87,15 @@ def generate_mock_inwentaryzacja(output_path: Path, seed: int | None = None) -> 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate mock manual check result from building_inventory table")
     parser.add_argument(
-        "output_path",
-        type=Path,
-        help="Output excel file path (e.g., input/0207011/postprocessing/inventory_files/inwentaryzacja_mock.xlsx)",
+        "terc_code",
+        type=str,
+        help="TERC code (e.g., 0207011)",
     )
     parser.add_argument(
         "--seed",
         type=int,
         default=None,
         help="Random seed for reproducibility",
-    )
-    parser.add_argument(
-        "--container",
-        type=str,
-        default="datafusion-db",
-        help="Docker container name for database",
     )
 
     args = parser.parse_args()
@@ -160,7 +105,9 @@ def main() -> None:
         format="%(asctime)s - %(levelname)s - %(message)s",
     )
 
-    generate_mock_inwentaryzacja(args.output_path, args.seed)
+    engine = get_engine()
+    output_path = Path("input") / args.terc_code / "postprocessing" / "inventory_files" / "my-mock-inventory.xlsx"
+    generate_mock_inwentaryzacja(output_path, engine, args.seed)
 
 
 if __name__ == "__main__":
