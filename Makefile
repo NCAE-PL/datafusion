@@ -155,7 +155,7 @@ HOST_GID := $(shell id -g)
 # Docker - Build core without cache
 build-core:
 	@echo "Building core services without cache..."
-	@OST_UID=$(HOST_UID) HOST_GID=$(HOST_GID) docker compose build $(if $(FRESH),--no-cache) core
+	@HOST_UID=$(HOST_UID) HOST_GID=$(HOST_GID) docker compose build $(if $(FRESH),--no-cache) core
 	@echo "Core services built successfully."
 
 # Docker - Start core services
