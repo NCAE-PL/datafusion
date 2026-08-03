@@ -25,15 +25,6 @@ msgid "data_merger"
 msgstr ""
 
 #: ../../autoapi/data_merger/index.rst:10
-#: ../../autoapi/datafusion/airflow/dags/address_dag/index.rst:12
-#: ../../autoapi/datafusion/airflow/dags/bdot_dag/index.rst:12
-#: ../../autoapi/datafusion/airflow/dags/borders_dag/index.rst:12
-#: ../../autoapi/datafusion/airflow/dags/ceeb_dag/index.rst:12
-#: ../../autoapi/datafusion/airflow/dags/kiut_dag/index.rst:12
-#: ../../autoapi/datafusion/airflow/dags/main_dag/index.rst:10
-#: ../../autoapi/datafusion/airflow/dags/pvgis_dag/index.rst:12
-#: ../../autoapi/datafusion/airflow/dags/report_dag/index.rst:12
-#: ../../autoapi/datafusion/airflow/dags/utils/index.rst:12
 #: ../../autoapi/datafusion/configs/address_config/index.rst:10
 #: ../../autoapi/datafusion/configs/bdot_config/index.rst:10
 #: ../../autoapi/datafusion/configs/borders_config/index.rst:10
@@ -104,28 +95,6 @@ msgstr ""
 msgid "Module Contents"
 msgstr "Zawartość modułu"
 
-#: ../../autoapi/datafusion/airflow/dags/address_dag/index.rst:2
-msgid "datafusion.airflow.dags.address_dag"
-msgstr ""
-
-#: ../../autoapi/datafusion/airflow/dags/bdot_dag/index.rst:2
-msgid "datafusion.airflow.dags.bdot_dag"
-msgstr ""
-
-#: ../../autoapi/datafusion/airflow/dags/borders_dag/index.rst:2
-msgid "datafusion.airflow.dags.borders_dag"
-msgstr ""
-
-#: ../../autoapi/datafusion/airflow/dags/ceeb_dag/index.rst:2
-msgid "datafusion.airflow.dags.ceeb_dag"
-msgstr ""
-
-#: ../../autoapi/datafusion/airflow/dags/index.rst:2
-msgid "datafusion.airflow.dags"
-msgstr ""
-
-#: ../../autoapi/datafusion/airflow/dags/index.rst:8
-#: ../../autoapi/datafusion/airflow/index.rst:8
 #: ../../autoapi/datafusion/configs/index.rst:8
 #: ../../autoapi/datafusion/database/index.rst:8
 #: ../../autoapi/datafusion/database/models/index.rst:8
@@ -143,30 +112,6 @@ msgstr ""
 #: ../../autoapi/datafusion/utils/index.rst:8
 msgid "Submodules"
 msgstr "Podmoduły"
-
-#: ../../autoapi/datafusion/airflow/dags/kiut_dag/index.rst:2
-msgid "datafusion.airflow.dags.kiut_dag"
-msgstr ""
-
-#: ../../autoapi/datafusion/airflow/dags/main_dag/index.rst:2
-msgid "datafusion.airflow.dags.main_dag"
-msgstr ""
-
-#: ../../autoapi/datafusion/airflow/dags/pvgis_dag/index.rst:2
-msgid "datafusion.airflow.dags.pvgis_dag"
-msgstr ""
-
-#: ../../autoapi/datafusion/airflow/dags/report_dag/index.rst:2
-msgid "datafusion.airflow.dags.report_dag"
-msgstr ""
-
-#: ../../autoapi/datafusion/airflow/dags/utils/index.rst:2
-msgid "datafusion.airflow.dags.utils"
-msgstr ""
-
-#: ../../autoapi/datafusion/airflow/index.rst:2
-msgid "datafusion.airflow"
-msgstr ""
 
 #: ../../autoapi/datafusion/configs/address_config/index.rst:2
 msgid "datafusion.configs.address_config"
@@ -3045,4 +2990,3 @@ msgstr ""
 
 #~ msgid "datafusion.report.utils"
 #~ msgstr ""
-

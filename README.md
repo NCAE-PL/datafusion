@@ -136,7 +136,6 @@ POSTGRES_HOST=localhost
 POSTGRES_DB="postgres"
 POSTGRES_USER="postgres"
 POSTGRES_PASSWORD="postgres"
-POSTGRES_DB_AIRFLOW=airflow
 LOG_CFG=logging.yml
 ```
 
@@ -232,7 +231,6 @@ For detailed configuration documentation, see [configs/README.md](configs/README
 | `make lint` | Run ruff formatter and linter |
 | `make test` | Run tests with coverage |
 | `make clean` | Remove temporary files and venv |
-| `make build-airflow` | Build and start Airflow services |
 | `make build-core` | Build core services without cache |
 | `make build-database` | Build database and run migrations |
 | `make docs` | Build Sphinx documentation |

@@ -5,7 +5,6 @@ workflow:
     - when: always
 
 stages:
-  - image_build
   - test
 
 variables:
@@ -15,7 +14,6 @@ variables:
   POSTGRES_PORT: 5432
   POSTGRES_HOST: db
   DOCKER_POSTGRES_HOST: db
-  POSTGRES_DB_AIRFLOW: airflow
   CI: true
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
 
@@ -71,22 +69,3 @@ run_tests:
       - report.xml
     reports:
       junit: report.xml
-
-airflow_image_build:
-  stage: image_build
-  image:
-    name: docker.nexus.services.idea.edu.pl/kaniko-project/executor:debug
-    entrypoint: [""]
-  script:
-    - >
-      /kaniko/executor --context $CI_PROJECT_DIR \
-        --dockerfile $CI_PROJECT_DIR/Dockerfile_airflow \
-        --destination docker.nexus.services.idea.edu.pl/datafusion/airflow:latest \
-        --destination docker.nexus.services.idea.edu.pl/datafusion/airflow:${CI_COMMIT_SHA:0:8} \
-      | tee build.log
-  artifacts:
-    paths:
-      - build.log
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "web"
-    - when: never

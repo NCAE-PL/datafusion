@@ -1,5 +1,5 @@
 # Dockerfile for DataFusion Core Application
-# Lightweight container without Airflow dependencies
+# Lightweight container for the core application
 
 ARG PYTHON_IMAGE=python:3.12-slim
 

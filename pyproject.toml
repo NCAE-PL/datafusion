@@ -12,7 +12,6 @@ requires-python = ">=3.12"
 classifiers = ["Programming Language :: Python :: 3.12"]
 dependencies = [
     "alembic~=1.13.2",
-    "apache-airflow==2.10.1",
     "geoalchemy2~=0.15.2",
     "geopandas",
     "h3~=4.3.0",
@@ -80,7 +79,6 @@ gui = "datafusion.runners.gui_runner:gui_runner_cli"
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["datafusion*"]
-exclude = ["airflow"]
 
 [tool.setuptools.package-data]
 datafusion = ["resources/*.xlsx", "resources/*.json", "gui/*.qss"]

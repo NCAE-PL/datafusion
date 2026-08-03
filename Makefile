@@ -57,7 +57,7 @@ endif
 
 
 # Phony targets
-.PHONY: help check-tools install install-dev lint clean docker-gui build-airflow build-core build-database docs test docker-start docker-run
+.PHONY: help check-tools install install-dev lint clean docker-gui build-core build-database docs test docker-start docker-run
 
 # Default target
 .DEFAULT_GOAL := help
@@ -77,7 +77,6 @@ help:
 	@echo "                   FRESH=yes to force rebuild"
 	@echo "  docker-gui     - Start GUI service"
 	@echo "  docker-run     - Run core container interactively"
-	@echo "  build-airflow  - Build and start all services including Airflow"
 	@echo "  build-core     - Build core services without cache"
 	@echo ""
 	@echo "Other targets:"
@@ -141,13 +140,6 @@ docker-gui:
 	@bash scripts/run-gui-docker.sh
 	@echo "GUI service started."
 
-# Docker - Airflow services (optional profile)
-build-airflow:
-	@echo "Building all services including Airflow..."
-	@docker compose --profile airflow build
-	@docker compose --profile airflow up -d
-	@echo "All services started. Airflow UI available at http://localhost:8080"
-
 # Get current user UID and GID for Docker
 HOST_UID := $(shell id -u)
 HOST_GID := $(shell id -g)
@@ -192,4 +184,3 @@ docs: $(VENV_ACTIVATE)
 	sphinx-build -b html $(DOCS_SOURCE) $(DOCS_BUILD)
 	@echo "Documentation built successfully."
 	@echo "Documentation available at: file://$(abspath $(DOCS_BUILD))/index.html"
-
