@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import sys
 from pathlib import Path
 
 import click
@@ -91,8 +92,9 @@ class Postprocessing(Runner):
             run_sampling_miasta(output_dir, self.engine, self.config)
 
             self._save_state(3, "paused")
-            if self.gui_mode:
+            if self.gui_mode or not sys.stdin.isatty():
                 _logger.info("Paused: place data files in %s/inventory_files/", input_dir)
+                _logger.info("Run again to resume from this point.")
                 return
             print("\n")
             print("=" * 60)

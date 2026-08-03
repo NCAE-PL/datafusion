@@ -1,4 +1,5 @@
 import logging
+import sys
 from pathlib import Path
 
 import click
@@ -13,7 +14,7 @@ from datafusion.runners.borders_runner import import_borders
 from datafusion.runners.ceeb_runner import ceeb_runner
 from datafusion.runners.kiut_runner import run_kiut
 from datafusion.runners.merge_runner import merge_runner
-from datafusion.runners.postprocessing_runner import postprocessing_runner
+from datafusion.runners.postprocessing_runner import is_postprocessing_paused, postprocessing_runner
 from datafusion.utils.crud import get_process_state, save_process_state
 from datafusion.utils.setup_logging import setup_logging
 
@@ -21,7 +22,7 @@ setup_logging()
 
 _logger = logging.getLogger(__name__)
 
-PROCESS_NAME = "all_steps"
+PROCESS_NAME = "building_data"
 
 
 def _run_data_fetch(config: Config, terc: str, engine: Engine) -> None:
@@ -57,6 +58,17 @@ def run_all(config: Config, force_from_start: bool = False, gui_mode: bool = Fal
     engine = get_engine()
 
     try:
+        # If postprocessing was paused, skip directly to resuming it
+        if not force_from_start and is_postprocessing_paused(terc, engine):
+            _logger.info("Postprocessing was paused, resuming directly...")
+            postprocessing_runner(config, gui_mode=gui_mode)
+            if gui_mode or not sys.stdin.isatty():
+                if is_postprocessing_paused(terc, engine):
+                    _logger.info("Postprocessing paused, waiting for user action")
+                    return False
+            _logger.info("Complete datafusion pipeline finished successfully")
+            return True
+
         # Check if steps 1-5 need to run
         should_run_data_fetch = force_from_start
         if not force_from_start:
@@ -80,9 +92,7 @@ def run_all(config: Config, force_from_start: bool = False, gui_mode: bool = Fal
         _logger.info("Step 7/7: Running postprocessing")
         postprocessing_runner(config, gui_mode=gui_mode)
 
-        if gui_mode:
-            from datafusion.runners.postprocessing_runner import is_postprocessing_paused
-
+        if gui_mode or not sys.stdin.isatty():
             if is_postprocessing_paused(terc, engine):
                 _logger.info("Postprocessing paused, waiting for user action")
                 return False
