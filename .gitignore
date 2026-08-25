@@ -132,6 +132,8 @@ docs/build
 .kilocode
 .cursor
 .opencode
+.graphify*
+graphify*
 CLAUDE.md
 AGENTS.md
 

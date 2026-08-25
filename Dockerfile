@@ -81,7 +81,7 @@ COPY scripts/ ${PROJECT_DIR}/scripts/
 COPY src/datafusion/gui/ ${PROJECT_DIR}/src/datafusion/gui/
 
 # Create non-root user matching host UID/GID for proper file permissions
-RUN groupadd --gid $HOST_GID appgroup && \
+RUN getent group $HOST_GID > /dev/null 2>&1 || groupadd --gid $HOST_GID appgroup && \
     useradd --uid $HOST_UID --gid $HOST_GID --shell /bin/bash --create-home appuser && \
     chown -R $HOST_UID:$HOST_GID /app
 

@@ -165,7 +165,7 @@ docker-run:
 # Database - Local development
 build-database: install
 	@echo "Building database..."
-	@docker compose down db -v
+	@docker compose down --volumes --remove-orphans
 	@docker compose up -d db
 	@echo "Waiting for database to be ready..."
 	@sleep 4
