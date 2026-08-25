@@ -1,6 +1,7 @@
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 
 import pandas as pd
 import pytest
@@ -71,8 +72,10 @@ def test_ogr_caller(
 ) -> None:
     test_engine = get_test_engine(mock_database_settings)
     with TemporaryDirectory() as tmp_dir:
+        assert bdot_reader.config.url is not None
         content = BytesIO(bdot_reader.read(bdot_reader.config.url))
         layer = bdot_reader._fetch_layer(content, Path(tmp_dir))
+        assert layer is not None
         create_schema_if_not_exists(mock_config.bdot.tmp_table_schema, test_engine)
         ogr(layer, mock_database_settings)
 
@@ -84,3 +87,27 @@ def test_ogr_caller(
         )
     assert not [col for col in df.columns if col not in _EXPECTED_COLUMNS]
     assert df.shape[0] == _EXPECTED_N_ROWS
+
+
+def test_ogr_caller_omits_source_layer_when_disabled(
+    monkeypatch: pytest.MonkeyPatch,
+    mock_database_settings: DBSettings,
+) -> None:
+    captured_commands: list[list[str]] = []
+
+    def run(command: list[str], **kwargs: object) -> SimpleNamespace:
+        captured_commands.append(command)
+        return SimpleNamespace(stderr="", stdout="")
+
+    monkeypatch.setattr("datafusion.utils.ogr.subprocess.run", run)
+    ogr = OgrCaller(
+        table_name="tmp.tmp_address_point_test",
+        layer_name="ms:prg-adresy",
+        layer_type="POINT",
+        use_layer_name=False,
+    )
+
+    ogr(Path("address_points.gml"), mock_database_settings)
+
+    assert captured_commands
+    assert "ms:prg-adresy" not in captured_commands[0]

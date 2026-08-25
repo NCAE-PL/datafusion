@@ -5,6 +5,7 @@ This module provides the AddressWfsClient class for interacting with Geoportal W
 """
 
 import logging
+import xml.etree.ElementTree as ET
 
 from owslib.wfs import WebFeatureService
 from sqlalchemy.engine import Engine
@@ -47,6 +48,7 @@ class AddressWfsClient:
             version=self.config.wfs_version,
             timeout=self.config.timeout,
         )
+        assert wfs is not None
         _logger.debug("WFS connection established to %s", wfs.url)
 
         if self.config.layer_name not in wfs.contents:
@@ -67,7 +69,7 @@ class AddressWfsClient:
         )
 
         feature_params = self._prepare_wfs_feature_params()
-        response = wfs.getfeature(**feature_params)
+        response = wfs.getfeature(**feature_params)  # type: ignore[arg-type]
         _logger.debug("Received response from WFS service")
 
         response_content = response.read()
@@ -78,9 +80,9 @@ class AddressWfsClient:
 
     def _prepare_wfs_feature_params(
         self,
-    ) -> dict[str, str | tuple[float, float, float, float]]:
+    ) -> dict[str, str | int | tuple[float, float, float, float, str]]:
         """Prepare WFS GetFeature request parameters."""
-        feature_params: dict[str, str | tuple[float, float, float, float]] = {
+        feature_params: dict[str, str | int | tuple[float, float, float, float, str]] = {
             "typename": self.config.layer_name,
             "startindex": 0,
             "srsname": f"urn:ogc:def:crs:EPSG::{self.config.srid}",
@@ -108,3 +110,16 @@ class AddressWfsClient:
                 f"Response size: {len(response_content) if response_content else 0} bytes. "
                 f"Minimum expected size: {_MIN_RESPONSE_SIZE_BYTES} bytes"
             )
+
+        try:
+            root = ET.fromstring(response_content)
+        except ET.ParseError as e:
+            raise ValueError("Invalid XML response received from WFS service") from e
+
+        root_name = root.tag.rsplit("}", 1)[-1]
+        if root_name != "FeatureCollection":
+            raise ValueError(f"Unexpected WFS response element: {root_name}")
+
+        number_returned = root.get("numberReturned")
+        if number_returned is not None and int(number_returned) == 0:
+            raise ValueError(f"WFS response contains no address features for TERC {self.config.terc}")

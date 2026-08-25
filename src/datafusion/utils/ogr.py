@@ -24,7 +24,7 @@ class OgrCaller:
         self.fixed_axis_order = fixed_axis_order
         self.use_layer_name = use_layer_name
 
-    def __call__(self, file: Path, db_settings: DBSettings, replace: bool = True) -> None:
+    def __call__(self, file: Path, db_settings: DBSettings) -> None:
         db_params = (
             f"PG:host={db_settings.POSTGRES_HOST} "
             f"user={db_settings.POSTGRES_USER} "
