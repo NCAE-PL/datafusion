@@ -51,3 +51,31 @@ Merge procedure from PVGIS database and Address database
 .. code-block:: bash
 
    pvgis_merger -c config.yml
+
+Run postprocessing
+------------------
+
+Run postprocessing after the source imports and merge are complete:
+
+.. code-block:: bash
+
+   postprocessing -c config.yml
+
+After Step 3, the command pauses for field inventory work. Complete the generated
+templates in the output postprocessing directory and place the resulting `.xlsx`
+files in the displayed `inventory_files` directory. Press Enter to validate and
+continue. Type `q` or `exit` to save the paused state and return later. Run the
+same command again to resume from the paused state.
+
+Run the complete pipeline
+-------------------------
+
+The complete pipeline uses the same postprocessing checkpoint:
+
+.. code-block:: bash
+
+   run -c config.yml
+
+If the command is paused, place the completed inventory files in the displayed
+directory and run the same command again. The pipeline reports a paused state
+instead of reporting success until postprocessing finishes.

@@ -12,7 +12,12 @@ from datafusion.configs.postprocessing_config import PostprocessingConfig
 from datafusion.constants import CONFIG_PATH
 from datafusion.database.db_settings import DBSettings
 from datafusion.database.session import get_engine
-from datafusion.postprocessing.assign_termo_class import run_assign_termo_class
+from datafusion.postprocessing.assign_termo_class import (
+    _discover_inventory_files,
+    _inspect_inventory_files,
+    _InventoryInspection,
+    run_assign_termo_class,
+)
 from datafusion.postprocessing.creating_operat_losowania import run_creating_operat_losowania
 from datafusion.postprocessing.estimation_a import run_estimation_a
 from datafusion.postprocessing.estimation_b import run_estimation_b
@@ -26,6 +31,8 @@ from datafusion.utils.setup_logging import setup_logging
 setup_logging()
 _logger = logging.getLogger(__name__)
 
+CHECKPOINT_WIDTH = 72
+
 
 def get_base_directories(terc: str, config: PostprocessingConfig) -> dict[str, Path]:
     """
@@ -34,6 +41,7 @@ def get_base_directories(terc: str, config: PostprocessingConfig) -> dict[str, P
     output_base_dir = config.output_path / terc / "postprocessing"
     input_base_dir = config.input_path / terc / "postprocessing"
     input_base_dir.mkdir(parents=True, exist_ok=True)
+    (input_base_dir / "inventory_files").mkdir(parents=True, exist_ok=True)
     output_base_dir.mkdir(parents=True, exist_ok=True)
 
     return {
@@ -42,18 +50,160 @@ def get_base_directories(terc: str, config: PostprocessingConfig) -> dict[str, P
     }
 
 
+def _show_inventory_checkpoint(input_dir: Path, output_dir: Path) -> None:
+    """Show the interactive manual-inventory handoff instructions."""
+    inventory_dir = (input_dir / "inventory_files").resolve()
+    output_dir = output_dir.resolve()
+    inventory_files, _ = _discover_inventory_files(inventory_dir)
+
+    click.echo()
+    click.secho("=" * CHECKPOINT_WIDTH, fg="yellow", bold=True)
+    click.secho("POSTPROCESSING PAUSED", fg="yellow", bold=True)
+    click.secho("=" * CHECKPOINT_WIDTH, fg="yellow", bold=True)
+    click.echo("Step 3 of 6 completed successfully.")
+    click.echo()
+    click.secho("ACTION REQUIRED", fg="yellow", bold=True)
+    click.echo("Complete the field inventory, then place the resulting Excel files in:")
+    click.echo(f"  {inventory_dir}")
+    click.echo()
+    click.echo("Templates generated in:")
+    click.echo(f"  {output_dir}")
+    click.echo("  inwentaryzacja.xlsx")
+    click.echo("  wylosowane.xlsx")
+    click.echo()
+    click.echo(f"Current status: {len(inventory_files)} Excel files found.")
+    click.echo("Expected files must contain an exact 'Zrobione' column with completed rows.")
+    click.echo()
+    click.echo("[Enter] Check files and continue")
+    click.echo("[q]     Save progress and exit")
+    click.echo("[exit]  Save progress and exit")
+    click.secho("=" * CHECKPOINT_WIDTH, fg="yellow", bold=True)
+
+
+def _show_inventory_report(inspection: _InventoryInspection) -> None:
+    """Show the results of inventory-file validation."""
+    click.echo()
+    click.secho("Inventory file check", bold=True)
+    if inspection.files:
+        for report in inspection.files:
+            if report.error is not None:
+                click.secho(f"  {report.filename}: {report.error}", fg="red")
+            elif report.warning is not None:
+                click.secho(f"  {report.filename}: {report.warning}", fg="yellow")
+            else:
+                click.secho(f"  {report.filename}: {report.completed_rows} completed rows", fg="green")
+    else:
+        click.echo("  No Excel files found.")
+
+    for filename in inspection.ignored_files:
+        click.secho(f"  {filename}: ignored; only .xlsx files are processed", fg="yellow")
+
+    completed_rows = sum(report.completed_rows for report in inspection.files)
+    click.echo(f"Completed rows found: {completed_rows}")
+    if inspection.duplicate_rows:
+        click.echo(f"Duplicate IDs removed: {inspection.duplicate_rows}")
+    click.echo(f"Usable inventory rows: {inspection.usable_rows}")
+
+    for error in inspection.errors:
+        click.secho(f"ERROR: {error}", fg="red")
+
+
+def _log_inventory_report(inspection: _InventoryInspection) -> None:
+    """Log inventory validation details for non-interactive execution."""
+    for report in inspection.files:
+        if report.error is not None:
+            _logger.error("Inventory file %s: %s", report.filename, report.error)
+        elif report.warning is not None:
+            _logger.warning("Inventory file %s: %s", report.filename, report.warning)
+        else:
+            _logger.info("Inventory file %s: %d completed rows", report.filename, report.completed_rows)
+    for filename in inspection.ignored_files:
+        _logger.warning("Ignoring non-Excel inventory file: %s", filename)
+    for error in inspection.errors:
+        _logger.error("Inventory validation: %s", error)
+    _logger.info("Usable inventory rows: %d", inspection.usable_rows)
+
+
+def _prompt_for_inventory(
+    input_dir: Path, output_dir: Path, initial_inspection: _InventoryInspection | None = None
+) -> bool:
+    """Wait for and validate manually completed inventory files."""
+    if initial_inspection is None:
+        _show_inventory_checkpoint(input_dir, output_dir)
+    else:
+        _show_inventory_report(initial_inspection)
+        click.secho("Fix the files above, then try again.", fg="red")
+
+    inventory_dir = (input_dir / "inventory_files").resolve()
+    while True:
+        try:
+            user_input = input("Action [Enter=check, q/exit=quit]: ")
+        except (EOFError, KeyboardInterrupt):
+            _logger.info("Exiting. Run again to resume from this point.")
+            click.echo("Postprocessing remains paused. Run the command again to resume.")
+            return False
+
+        command = user_input.strip().casefold()
+        if command in {"q", "exit"}:
+            _logger.info("Exiting. Run again to resume from this point.")
+            click.echo("Postprocessing remains paused. Run the command again to resume.")
+            return False
+        if command:
+            click.secho("Unknown command. Press Enter to check files, or type q/exit to quit.", fg="red")
+            continue
+
+        inspection = _inspect_inventory_files(inventory_dir)
+        _show_inventory_report(inspection)
+        if inspection.ready:
+            click.secho(
+                f"Inventory validated: {inspection.usable_files} files, {inspection.usable_rows} usable rows.",
+                fg="green",
+                bold=True,
+            )
+            click.secho("Resuming postprocessing...", fg="green")
+            return True
+
+        click.secho("Validation failed. Fix the files and try again.", fg="red", bold=True)
+        click.echo("[Enter] Check again    [q]/[exit] Quit and resume later")
+
+
+def _validate_resumed_inventory(input_dir: Path, output_dir: Path) -> bool:
+    """Validate inventory files before a CLI run resumes from Step 3."""
+    inspection = _inspect_inventory_files((input_dir / "inventory_files").resolve())
+    if not sys.stdin.isatty():
+        _log_inventory_report(inspection)
+        if inspection.ready:
+            _logger.info("Inventory files validated; resuming postprocessing.")
+            return True
+        _logger.info("Postprocessing remains paused. Run again after fixing the inventory files.")
+        return False
+
+    if inspection.ready:
+        _show_inventory_report(inspection)
+        _logger.info("Inventory files validated; resuming postprocessing.")
+        return True
+
+    return _prompt_for_inventory(input_dir, output_dir, initial_inspection=inspection)
+
+
 class Postprocessing(Runner):
     """Runner of postprocessing"""
 
     PROCESS_NAME = "postprocessing"
 
     def __init__(
-        self, config: PostprocessingConfig, engine: Engine, db_settings: DBSettings, gui_mode: bool = False
+        self,
+        config: PostprocessingConfig,
+        engine: Engine,
+        db_settings: DBSettings,
+        gui_mode: bool = False,
+        force_from_start: bool = False,
     ) -> None:
         super().__init__(config=config, engine=engine)
         self.config: PostprocessingConfig = config
         self.db_settings = db_settings
         self.gui_mode = gui_mode
+        self.force_from_start = force_from_start
 
     def _load_state(self) -> dict | None:
         """Load postprocessing state from database."""
@@ -69,11 +219,11 @@ class Postprocessing(Runner):
             engine=self.engine,
         )
 
-    def run(self) -> None:
+    def run(self) -> bool:
         _logger.info("Postprocessing started")
 
         state = self._load_state()
-        is_resumed = state is not None and state.get("status") == "paused"
+        is_resumed = not self.force_from_start and state is not None and state.get("status") == "paused"
 
         if is_resumed:
             _logger.info("Resuming from paused state (step 4)")
@@ -92,22 +242,20 @@ class Postprocessing(Runner):
             run_sampling_miasta(output_dir, self.engine, self.config)
 
             self._save_state(3, "paused")
-            if self.gui_mode or not sys.stdin.isatty():
+            if self.gui_mode:
                 _logger.info("Paused: place data files in %s/inventory_files/", input_dir)
                 _logger.info("Run again to resume from this point.")
-                return
-            print("\n")
-            print("=" * 60)
-            print("ACTION REQUIRED: Please place data files in folder:")
-            print(f"  {input_dir}/inventory_files/")
-            print("After placing the files, press Enter to continue...")
-            print("OR type 'exit' or just 'q' to close and resume later...")
-            print("=" * 60)
-            user_input = input("Press Enter to continue after placing data files in input folder...")
-            if user_input.strip().lower() == "exit" or user_input.strip().lower() == "q":
-                _logger.info("Exiting. Run again to resume from this point.")
-                return
+                return False
+            if not sys.stdin.isatty():
+                _logger.info("Paused: place data files in %s/inventory_files/", input_dir.resolve())
+                _logger.info("Templates generated in %s: inwentaryzacja.xlsx, wylosowane.xlsx", output_dir.resolve())
+                _logger.info("Run again to resume from this point.")
+                return False
+            if not _prompt_for_inventory(input_dir, output_dir):
+                return False
         else:
+            if not self.gui_mode and not _validate_resumed_inventory(input_dir, output_dir):
+                return False
             global_values = run_find_global_values(self.engine, self.config, output_dir)
 
         _logger.info("Step 4/6: assign_termo_class...")
@@ -124,6 +272,7 @@ class Postprocessing(Runner):
 
         self._save_state(6, "completed")
         _logger.info("\n 🏁 Postprocessing successfully finished 🏁")
+        return True
 
 
 def is_postprocessing_paused(terc: str, engine: Engine) -> bool:
@@ -132,7 +281,7 @@ def is_postprocessing_paused(terc: str, engine: Engine) -> bool:
     return state is not None and state.get("status") == "paused"
 
 
-def postprocessing_runner(config: Config, gui_mode: bool = False) -> None:
+def postprocessing_runner(config: Config, gui_mode: bool = False, force_from_start: bool = False) -> bool:
     """Run the postprocessing pipeline with the given configuration."""
     _logger.info("Starting postprocessing runner")
     engine = get_engine()
@@ -143,8 +292,9 @@ def postprocessing_runner(config: Config, gui_mode: bool = False) -> None:
         engine=engine,
         db_settings=db_settings,
         gui_mode=gui_mode,
+        force_from_start=force_from_start,
     )
-    runner.run()
+    return runner.run()
 
 
 @click.command()

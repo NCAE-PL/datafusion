@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
@@ -28,6 +29,151 @@ from datafusion.utils.crud import load_dataframe_from_db, save_dataframe_to_db
 from datafusion.utils.validation import require_columns
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class _InventoryFileReport:
+    """Validation details for one field inventory workbook."""
+
+    filename: str
+    completed_rows: int = 0
+    warning: str | None = None
+    error: str | None = None
+
+
+@dataclass(frozen=True)
+class _InventoryInspection:
+    """Parsed field inventory files and their validation details."""
+
+    inventory: pd.DataFrame
+    files: tuple[_InventoryFileReport, ...]
+    ignored_files: tuple[str, ...]
+    duplicate_rows: int
+    errors: tuple[str, ...]
+
+    @property
+    def usable_rows(self) -> int:
+        """Return the number of unique inventory rows ready for processing."""
+        return len(self.inventory)
+
+    @property
+    def usable_files(self) -> int:
+        """Return the number of workbooks containing completed rows."""
+        return sum(report.completed_rows > 0 for report in self.files)
+
+    @property
+    def ready(self) -> bool:
+        """Return whether the inventory can be passed to Step 4."""
+        return not self.errors and self.usable_rows > 0
+
+
+_INVENTORY_KEY_COLUMNS = [
+    "id",
+    "merged_id",
+    "Rodzaj_budynku",
+    "Ocieplenie_ścian",
+    "Okna",
+    "Dach",
+    "Wiek_budynku_p_modern",
+]
+
+
+def _discover_inventory_files(inventory_directory: Path) -> tuple[list[Path], tuple[str, ...]]:
+    """Find supported inventory files and report unrelated regular files."""
+    entries = sorted(inventory_directory.iterdir(), key=lambda path: (path.name.casefold(), path.name))
+    inventory_files = [
+        path for path in entries if path.is_file() and path.suffix.lower() == ".xlsx" and not path.name.startswith("~$")
+    ]
+    ignored_files = tuple(
+        path.name
+        for path in entries
+        if path.is_file() and not path.name.startswith("~$") and path.suffix.lower() != ".xlsx"
+    )
+    return inventory_files, ignored_files
+
+
+def _inspect_inventory_files(inventory_directory: Path) -> _InventoryInspection:
+    """Parse inventory workbooks and collect user-facing validation details."""
+    inventory_files, ignored_files = _discover_inventory_files(inventory_directory)
+    file_reports: list[_InventoryFileReport] = []
+    inventory_parts: list[pd.DataFrame] = []
+
+    for file_path in inventory_files:
+        try:
+            part_dataframe = pd.read_excel(file_path, engine="openpyxl")
+        except Exception:
+            logger.debug("Unable to read inventory file %s", file_path, exc_info=True)
+            file_reports.append(
+                _InventoryFileReport(
+                    filename=file_path.name,
+                    error="could not be read as a valid Excel workbook",
+                )
+            )
+            continue
+
+        part_dataframe = trim_whitespace(
+            part_dataframe,
+            [column for column in _INVENTORY_KEY_COLUMNS if column in part_dataframe.columns],
+        )
+        if "Zrobione" not in part_dataframe.columns:
+            file_reports.append(
+                _InventoryFileReport(
+                    filename=file_path.name,
+                    warning="missing the required 'Zrobione' column",
+                )
+            )
+            continue
+
+        non_null_values = part_dataframe.loc[part_dataframe["Zrobione"].notna(), "Zrobione"]
+        non_blank_values = non_null_values.map(lambda value: not (isinstance(value, str) and not value.strip())).astype(
+            bool
+        )
+        completed_mask = pd.Series(False, index=part_dataframe.index)
+        completed_mask.loc[non_blank_values.index] = non_blank_values
+        part_dataframe = part_dataframe.loc[completed_mask].copy()
+        completed_rows = len(part_dataframe)
+
+        if part_dataframe.empty:
+            file_reports.append(
+                _InventoryFileReport(
+                    filename=file_path.name,
+                    warning="contains no completed rows in 'Zrobione'",
+                )
+            )
+            continue
+
+        file_reports.append(_InventoryFileReport(filename=file_path.name, completed_rows=completed_rows))
+        inventory_parts.append(part_dataframe)
+
+    errors = tuple(f"{report.filename}: {report.error}" for report in file_reports if report.error is not None)
+    if not inventory_files:
+        errors += (f"No inventory Excel files (*.xlsx) found in {inventory_directory}",)
+
+    if inventory_parts:
+        inventory = pd.concat(inventory_parts, ignore_index=True, copy=False)
+        inventory = trim_whitespace(
+            inventory,
+            [column for column in _INVENTORY_KEY_COLUMNS if column in inventory.columns],
+        )
+    else:
+        inventory = pd.DataFrame()
+
+    duplicate_rows = 0
+    if "id" in inventory.columns:
+        unique_inventory = inventory.drop_duplicates(subset=["id"], keep="first").copy()
+        duplicate_rows = len(inventory) - len(unique_inventory)
+        inventory = unique_inventory
+
+    if inventory.empty:
+        errors += (f"No usable inventory rows found in {inventory_directory}",)
+
+    return _InventoryInspection(
+        inventory=inventory,
+        files=tuple(file_reports),
+        ignored_files=ignored_files,
+        duplicate_rows=duplicate_rows,
+        errors=errors,
+    )
 
 
 # ---------------------------
@@ -63,56 +209,23 @@ def read_inputs_assign(
     if random_sample.empty:
         raise ValueError("Wylosowane is empty")
 
-    key_columns = [
-        "id",
-        "merged_id",
-        "Rodzaj_budynku",
-        "Ocieplenie_ścian",
-        "Okna",
-        "Dach",
-        "Wiek_budynku_p_modern",
-    ]
     blank_inventory = trim_whitespace(
         blank_inventory,
-        [column for column in key_columns if column in blank_inventory.columns],
+        [column for column in _INVENTORY_KEY_COLUMNS if column in blank_inventory.columns],
     )
     random_sample = trim_whitespace(
         random_sample,
-        [column for column in key_columns if column in random_sample.columns],
+        [column for column in _INVENTORY_KEY_COLUMNS if column in random_sample.columns],
     )
     demand = trim_whitespace(
         demand,
-        [column for column in key_columns if column in demand.columns],
+        [column for column in _INVENTORY_KEY_COLUMNS if column in demand.columns],
     )
 
-    inventory_files: list[Path] = sorted(
-        (path for path in inventory_directory.glob("*.xlsx") if path.is_file()),
-        key=lambda path: path.name.lower(),
-    )
-    if not inventory_files:
-        raise FileNotFoundError(f"No personal inventory files (*.xlsx) in: {inventory_directory}")
-
-    inventory_parts: list[pd.DataFrame] = []
-    for file_path in inventory_files:
-        part_dataframe = pd.read_excel(file_path, engine="openpyxl")
-        part_dataframe = trim_whitespace(
-            part_dataframe,
-            [column for column in key_columns if column in part_dataframe.columns],
-        )
-        if "Zrobione" in part_dataframe.columns:
-            part_dataframe = part_dataframe[~part_dataframe["Zrobione"].isna()].copy()
-        if not part_dataframe.empty:
-            inventory_parts.append(part_dataframe)
-
-    if inventory_parts:
-        inventory = pd.concat(inventory_parts, ignore_index=True, copy=False)
-    else:
-        raise ValueError(f"All personal inventory files in {inventory_directory} are empty or have no 'Zrobione' rows.")
-
-    inventory = trim_whitespace(inventory, [column for column in key_columns if column in inventory.columns])
-
-    if "id" in inventory.columns:
-        inventory = inventory.drop_duplicates(subset=["id"], keep="first").copy()
+    inspection = _inspect_inventory_files(inventory_directory)
+    if not inspection.ready:
+        raise ValueError("; ".join(inspection.errors))
+    inventory = inspection.inventory
 
     inventory = inventory.drop(columns=["street_view"], errors="ignore")
 

@@ -23,5 +23,5 @@ class Runner[ConfigT: CONFIG](ABC):
         self.engine = engine
 
     @abstractmethod
-    def run(self) -> None:
+    def run(self) -> bool | None:
         pass
