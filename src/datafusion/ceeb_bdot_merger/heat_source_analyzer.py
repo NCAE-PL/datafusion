@@ -40,7 +40,6 @@ CEEB_DEVICE_SPECIFIC_COLUMNS = {
     "Liczba_zainstalowanych_źródeł_ciepła",
     "Numer_lokalu",  # Apartment/unit number (varies per declaration)
     "duplication_id",  # Processing artifact
-    "ulica_mod",  # Processing artifact from address cleaning
     "ulica_sim",  # Processing artifact from similarity matching
     "id_ceeb",  # CEEB identifier (conflicts with BDOT id, renamed during merge)
     # CEEB building-category flags are retained in the raw ceeb_devices table,

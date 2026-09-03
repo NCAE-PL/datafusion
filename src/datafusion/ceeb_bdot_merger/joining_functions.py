@@ -3,10 +3,10 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 import pandas as pd
-from rapidfuzz import process
 
 from .constants import ColumnNames
 from .helpers import _create_address_key, _validate_columns_exist
+from .string_distance import NGramConfig, NGramCosineMatcher
 
 
 def prepare_data_to_join(input_data: pd.DataFrame, street_var: str, number_var: str) -> pd.DataFrame:
@@ -34,25 +34,23 @@ def prepare_data_to_join(input_data: pd.DataFrame, street_var: str, number_var: 
     _validate_columns_exist(input_data, [street_var], context="prepare_data_to_join")
 
     prepared_data = input_data.copy()
-    # street normalize: remove spaces, to lower, trim, replace leading 'al.' with 'aleja'
+    # Keep the source street spelling while using one normalized representation
+    # to build the deterministic address key.
     street_values = prepared_data.get(street_var, pd.Series(["" for _ in range(len(prepared_data))]))
-    street_modified = (
+    normalized_streets = (
         street_values.astype(str)
         .str.replace(" ", "", regex=False)
         .str.lower()
         .str.replace(r"^al\.", "aleja", regex=True)
         .str.strip()
     )
-    prepared_data[ColumnNames.ULICA_MOD] = street_modified
     # numer lower
     if number_var in prepared_data.columns:
         prepared_data[number_var] = prepared_data[number_var].astype(str).str.lower()
     else:
         prepared_data[number_var] = ""
     # use helper to create a predictable address key
-    prepared_data[ColumnNames.BDOT_KEY] = _create_address_key(
-        prepared_data[ColumnNames.ULICA_MOD], prepared_data[number_var]
-    )
+    prepared_data[ColumnNames.BDOT_KEY] = _create_address_key(normalized_streets, prepared_data[number_var])
     return prepared_data
 
 
@@ -99,7 +97,7 @@ def deterministic_join(
     _validate_columns_exist(ceeb_data, [join_key], context="deterministic_join:ceeb_data")
 
     # inner join many-to-many by key; drop duplicate address columns from right side
-    columns_to_drop = [col for col in [number_var, street_var, ColumnNames.ULICA_MOD] if col in ceeb_data.columns]
+    columns_to_drop = [col for col in [number_var, street_var] if col in ceeb_data.columns]
     ceeb_data_for_join = ceeb_data.drop(columns=columns_to_drop, errors="ignore")
 
     # Handle potential ID column conflicts by renaming CEEB's ID column
@@ -121,13 +119,13 @@ def deterministic_join(
 def similarity_join(
     building_target_data: pd.DataFrame,
     ceeb_source_data: pd.DataFrame,
-    street_similarity_var: str,
     number_var: str,
     street_var: str,
     address_key: str,
-    similarity_method: str,
-    max_similarity_distance: float,
-    similarity_threshold: float,
+    string_param1: int = 1,
+    string_param2: int = 2,
+    threshold1: float = 0.1,
+    threshold2: float = 0.2,
 ) -> dict[str, pd.DataFrame]:
     """
     Merge CEEB and building data based on similarity match.
@@ -141,23 +139,16 @@ def similarity_join(
         Building data.
     ceeb_source_data : pd.DataFrame
         CEEB report.
-    street_similarity_var : str
-        ulica_mod column.
     number_var : str
         Column name that points to address number.
     street_var : str
         Column name that points to street names.
     address_key : str
         bdot_key column.
-    similarity_method : str
-        Method of string matching algorithm. One of:
-        "osa", "lv", "dl", "hamming", "lcs", "qgram", "cosine", "jaccard",
-        "jw","soundex". The best results have been achieved with cosine so far.
-    max_similarity_distance : float
-        Number between 0 and 1. Describes maximum distance
-        to recognize string as similar.
-    similarity_threshold : float
-        See arguments in stringdist::amatch.
+    string_param1, string_param2 : int
+        N-gram sizes used by the matcher.
+    threshold1, threshold2 : float
+        Per n-gram distance quality gates.
 
     Returns
     -------
@@ -169,12 +160,12 @@ def similarity_join(
     # validate required columns
     _validate_columns_exist(
         building_target_data,
-        [street_similarity_var, address_key],
+        [street_var, address_key],
         context="similarity_join:building_target_data",
     )
     _validate_columns_exist(
         ceeb_source_data,
-        [street_similarity_var, number_var, address_key],
+        [street_var, number_var, address_key],
         context="similarity_join:ceeb_source_data",
     )
     if building_target_data.empty or ceeb_source_data.empty:
@@ -188,36 +179,39 @@ def similarity_join(
     # Use index to uniquely identify rows from `ceeb_source_data` for correct post-join filtering.
     ceeb_working_data["__original_index__"] = ceeb_source_data.index
     # Candidate choices are unique street values from building data
-    unique_streets = pd.unique(building_target_data[street_similarity_var])
+    building_streets = building_target_data[street_var].astype(str)
+    normalized_building_streets = (
+        building_streets.str.replace(" ", "", regex=False).str.lower().str.replace(r"^al\.", "aleja", regex=True)
+    )
+    street_lookup = dict(zip(normalized_building_streets, building_streets, strict=False))
+    unique_streets = pd.unique(normalized_building_streets.dropna())
 
     # Deduplicate queries from CEEB to avoid repeated matching work
-    unique_queries = pd.unique(ceeb_working_data[street_similarity_var])
-    score_cutoff = (1 - max_similarity_distance) * 100
-
-    matched_map = {}
-    for q in unique_queries:
-        if pd.isna(q):
-            matched_map[q] = None
-            continue
-        result = process.extractOne(q, unique_streets, score_cutoff=score_cutoff)
-        matched_map[q] = result[0] if result else None
-
-    ceeb_working_data[ColumnNames.ULICA_SIM] = ceeb_working_data[street_similarity_var].map(matched_map)
+    matcher = NGramCosineMatcher(
+        [
+            NGramConfig(string_param1, 2 / 3, threshold1),
+            NGramConfig(string_param2, 1 / 3, threshold2),
+        ]
+    ).fit(unique_streets)
+    normalized_queries = ceeb_working_data[street_var].astype(str).str.replace(" ", "", regex=False).str.lower()
+    normalized_matches = {q: matcher.best_match(q)[0] for q in pd.unique(normalized_queries.dropna())}
+    ceeb_working_data["__matched_street_key__"] = normalized_queries.map(normalized_matches)
+    ceeb_working_data[ColumnNames.ULICA_SIM] = ceeb_working_data["__matched_street_key__"].map(street_lookup)
 
     # Filter out rows where the match is the same as the original or no match was found
     ceeb_working_data = ceeb_working_data.dropna(subset=[ColumnNames.ULICA_SIM])
-    ceeb_working_data = ceeb_working_data[
-        ceeb_working_data[street_similarity_var] != ceeb_working_data[ColumnNames.ULICA_SIM]
-    ]
+    ceeb_working_data = ceeb_working_data[ceeb_working_data[street_var] != ceeb_working_data[ColumnNames.ULICA_SIM]]
 
     # Create the new join key based on the similarity-matched street name
     ceeb_working_data[address_key] = _create_address_key(
-        ceeb_working_data[ColumnNames.ULICA_SIM], ceeb_working_data[number_var]
+        ceeb_working_data["__matched_street_key__"], ceeb_working_data[number_var]
     )
 
     # Select columns to drop from the right side of the join
     columns_to_drop = [
-        column for column in [number_var, street_var, ColumnNames.ULICA_MOD] if column in ceeb_working_data.columns
+        column
+        for column in [number_var, street_var, ColumnNames.ULICA_SIM, "__matched_street_key__"]
+        if column in ceeb_working_data.columns
     ]
 
     # Handle potential ID column conflicts by renaming CEEB's ID column
@@ -255,190 +249,22 @@ def similarity_join(
     }
 
 
-def number_remover_join(
-    building_data: pd.DataFrame,
-    ceeb_target_data: pd.DataFrame,
-    street_mod_var: str,
-    number_var: str,
-    street_var: str,
-    address_key: str,
-) -> dict[str, pd.DataFrame]:
-    """
-    Remove non-number symbols from dataframe column and join.
-
-    Parameters
-    ----------
-    building_data : pd.DataFrame
-        Building data.
-    ceeb_target_data : pd.DataFrame
-        CEEB report.
-    street_mod_var : str
-        ulica_mod column.
-    number_var : str
-        Column name that points to address number.
-    street_var : str
-        Column name that points to street names.
-    address_key : str
-        bdot_key column.
-
-    Returns
-    -------
-    Dict[str, pd.DataFrame]
-        Dictionary with two dataframes: 'merged_data' (result), 'unmerged_data' (missed).
-    """
-    # validate required columns
-    _validate_columns_exist(
-        building_data,
-        [street_mod_var, number_var, address_key],
-        context="number_remover_join:building_data",
-    )
-    _validate_columns_exist(ceeb_target_data, [address_key], context="number_remover_join:ceeb_target_data")
-
-    if building_data.empty:
-        return {"merged_data": pd.DataFrame(), "unmerged_data": building_data}
-
-    # Build temp_key = lower(street) + normalized(number)
-    working_data = building_data.copy()
-    street_lower = working_data.get(street_mod_var, pd.Series([""] * len(working_data))).astype(str).str.lower()
-    number_values = working_data.get(number_var, pd.Series([""] * len(working_data))).astype(str).str.lower()
-    # Normalize the address number by removing all non-alphanumeric characters.
-    # This is more robust than just extracting the first number.
-    normalized_number = number_values.str.replace(r"[^a-z0-9]", "", regex=True)
-    working_data[ColumnNames.TEMP_KEY] = (street_lower + normalized_number).str.replace(" ", "", regex=False)
-    # Build fast membership index of target keys
-    target_keys_index = pd.Index(pd.unique(ceeb_target_data.get(address_key, pd.Series(dtype=str))))
-    match_flag = working_data[ColumnNames.TEMP_KEY].isin(target_keys_index)
-    data_to_join = working_data.loc[match_flag].copy()
-    data_to_join[address_key] = data_to_join[ColumnNames.TEMP_KEY]
-    data_to_join = data_to_join.drop(columns=[ColumnNames.TEMP_KEY], errors="ignore")
-    unmerged_data = working_data.loc[~match_flag].copy()
-    unmerged_data = unmerged_data.drop(columns=[ColumnNames.TEMP_KEY], errors="ignore")
-    # left join to bring ceeb_target_data attributes (without address duplicates)
-    columns_to_drop = [
-        col for col in [number_var, street_var, ColumnNames.ULICA_MOD] if col in ceeb_target_data.columns
-    ]
-    ceeb_data_for_join = ceeb_target_data.drop(columns=columns_to_drop, errors="ignore")
-
-    # Handle potential ID column conflicts by renaming CEEB's ID column
-    # This ensures we have a clean 'id' column in the merged data for downstream processing
-    if "id" in data_to_join.columns and "id" in ceeb_data_for_join.columns:
-        ceeb_data_for_join = ceeb_data_for_join.rename(columns={"id": "id_ceeb"})
-
-    merged_data = data_to_join.merge(ceeb_data_for_join, how="left", on=address_key)
-    return {"merged_data": merged_data, "unmerged_data": unmerged_data}
-
-
-def alahomora(
-    building_data: pd.DataFrame,
-    ceeb_data: pd.DataFrame,
-    street_mod_var: str,
-    number_var: str,
-    street_var: str,
-    address_key: str,
-) -> dict[str, pd.DataFrame]:
-    """
-    Merge CEEB and building data based on modification of address number.
-
-    Working around address number by removing all non-number values. First procedure
-    is done in CEEB data and next after non-merged data on building data.
-
-    Parameters
-    ----------
-    building_data : pd.DataFrame
-        Building data.
-    ceeb_data : pd.DataFrame
-        CEEB report.
-    street_mod_var : str
-        ulica_mod column.
-    number_var : str
-        Column name that points to address number.
-    street_var : str
-        Column name that points to street names.
-    address_key : str
-        bdot_key column.
-
-    Returns
-    -------
-    Dict[str, pd.DataFrame]
-        Dictionary with three dataframes: 'merged_data' (merged),
-        'unmerged_building_data' (non-merged from building_data),
-        'unmerged_ceeb_data' (non-merged from ceeb_data).
-    """
-    # validate required columns on both sides
-    _validate_columns_exist(
-        building_data,
-        [street_mod_var, number_var, street_var, address_key],
-        context="alahomora:building_data",
-    )
-    _validate_columns_exist(
-        ceeb_data,
-        [street_mod_var, number_var, street_var, address_key],
-        context="alahomora:ceeb_data",
-    )
-
-    if building_data.empty or ceeb_data.empty:
-        return {
-            "merged_data": pd.DataFrame(),
-            "unmerged_building_data": building_data,
-            "unmerged_ceeb_data": ceeb_data,
-        }
-
-    first_join = number_remover_join(
-        building_data=ceeb_data,
-        ceeb_target_data=building_data,
-        street_mod_var=street_mod_var,
-        number_var=number_var,
-        street_var=street_var,
-        address_key=address_key,
-    )
-    remaining_building_data = building_data.loc[
-        ~building_data[address_key].isin(first_join["merged_data"][address_key])
-    ].copy()
-    second_join = number_remover_join(
-        building_data=remaining_building_data,
-        ceeb_target_data=first_join["unmerged_data"],
-        street_mod_var=street_mod_var,
-        number_var=number_var,
-        street_var=street_var,
-        address_key=address_key,
-    )
-    merged_data = pd.concat(
-        [first_join["merged_data"], second_join["merged_data"]],
-        axis=0,
-        ignore_index=True,
-    )
-    if address_key in second_join["merged_data"].columns:
-        second_joined_keys = second_join["merged_data"][address_key]
-    else:
-        second_joined_keys = pd.Series(dtype=first_join["unmerged_data"][address_key].dtype)
-    remaining_ceeb_data = (
-        first_join["unmerged_data"].loc[~first_join["unmerged_data"][address_key].isin(second_joined_keys)].copy()
-    )
-    return {
-        "merged_data": merged_data,
-        "unmerged_building_data": second_join["unmerged_data"],
-        "unmerged_ceeb_data": remaining_ceeb_data,
-    }
-
-
 def magic_join(
     building_data: pd.DataFrame,
     ceeb_data: pd.DataFrame,
     address_key: str,
-    street_mod_var: str,
     number_var: str,
     street_var: str,
-    similarity_method: str,
-    max_similarity_distance: float,
-    similarity_threshold: float,
+    string_param1: int = 1,
+    string_param2: int = 2,
+    threshold1: float = 0.1,
+    threshold2: float = 0.2,
 ) -> dict[str, pd.DataFrame]:
     """
     Merge CEEB and building data.
 
-    The procedure consists of four steps. First both data are prepared for joining.
-    Next deterministic join is applied. Third step is merging based on similarity in
-    street names (new value of bdot_key). Final step is working around address
-    number. In each merging step, non-merged data from previous step is used.
+    The procedure consists of preparing both inputs, a deterministic join, and a
+    similarity join. Unmatched rows are returned after the similarity step.
 
     Parameters
     ----------
@@ -448,21 +274,14 @@ def magic_join(
         CEEB report.
     address_key : str
         bdot_key column.
-    street_mod_var : str
-        ulica_mod column.
     number_var : str
         Column name that points to address number.
     street_var : str
         Column name that points to street names.
-    similarity_method : str
-        Method of string matching algorithm. One of:
-        "osa", "lv", "dl", "hamming", "lcs", "qgram", "cosine", "jaccard",
-        "jw","soundex". The best results have been achieved with cosine so far.
-    max_similarity_distance : float
-        Number between 0 and 1. Describes maximum distance
-        to recognize string as similar.
-    similarity_threshold : float
-        See arguments in stringdist::amatch.
+    string_param1, string_param2 : int
+        N-gram sizes used by the matcher.
+    threshold1, threshold2 : float
+        Per n-gram distance quality gates.
 
     Returns
     -------
@@ -477,34 +296,23 @@ def magic_join(
     # Step 1: deterministic join
     deterministic_result = deterministic_join(building_prepared, ceeb_prepared, address_key, number_var, street_var)
 
-    # Step 2: similarity join on street names (rapidfuzz)
+    # Step 2: similarity join on canonical street names.
     similarity_result = similarity_join(
         building_target_data=deterministic_result["unmerged_building_data"],
         ceeb_source_data=deterministic_result["unmerged_ceeb_data"],
-        street_similarity_var=street_mod_var,
         number_var=number_var,
         street_var=street_var,
         address_key=address_key,
-        similarity_method=similarity_method,
-        max_similarity_distance=max_similarity_distance,
-        similarity_threshold=similarity_threshold,
-    )
-
-    # Step 3: numeric-based address handling
-    numeric_result = alahomora(
-        building_data=similarity_result["unmerged_building_data"],
-        ceeb_data=similarity_result["unmerged_ceeb_data"],
-        street_mod_var=street_mod_var,
-        number_var=number_var,
-        street_var=street_var,
-        address_key=address_key,
+        string_param1=string_param1,
+        string_param2=string_param2,
+        threshold1=threshold1,
+        threshold2=threshold2,
     )
 
     merged_data = pd.concat(
         [
             deterministic_result["merged_data"],
             similarity_result["merged_data"],
-            numeric_result["merged_data"],
         ],
         axis=0,
         ignore_index=True,
@@ -512,8 +320,8 @@ def magic_join(
 
     return {
         "merged_data": merged_data,
-        "unmerged_building_data": numeric_result["unmerged_building_data"],
-        "unmerged_ceeb_data": numeric_result["unmerged_ceeb_data"],
+        "unmerged_building_data": similarity_result["unmerged_building_data"],
+        "unmerged_ceeb_data": similarity_result["unmerged_ceeb_data"],
     }
 
 

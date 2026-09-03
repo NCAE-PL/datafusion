@@ -23,7 +23,6 @@ dependencies = [
     "psycopg2-binary~=2.9.9",
     "pydantic-settings~=2.4.0",
     "pydantic~=2.8.2",
-    "RapidFuzz~=3.14.1",
     "requests~=2.32.3",
     "retrying",
     "statsmodels",

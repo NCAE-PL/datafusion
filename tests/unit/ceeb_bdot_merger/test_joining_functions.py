@@ -2,13 +2,10 @@ from __future__ import annotations
 
 import pandas as pd
 
-from datafusion.ceeb_bdot_merger.constants import ColumnNames
 from datafusion.ceeb_bdot_merger.joining_functions import (
     _filter_by_building_type,
-    alahomora,
     deterministic_join,
     magic_join,
-    number_remover_join,
 )
 
 
@@ -25,53 +22,7 @@ def test_deterministic_join_returns_merged_and_unmerged_sides() -> None:
     assert result["unmerged_ceeb_data"]["id"].tolist() == [11]
 
 
-def test_number_remover_join_matches_normalized_house_numbers() -> None:
-    building = pd.DataFrame(
-        {
-            "id": [1, 2],
-            ColumnNames.ULICA_MOD: ["main", "side"],
-            "numer": ["1/2", "7"],
-            "bdot_key": ["main_1/2", "side_7"],
-        }
-    )
-    ceeb = pd.DataFrame({"ceeb_id": [10], "bdot_key": ["main12"], "payload": ["matched"]})
-
-    result = number_remover_join(building, ceeb, "ulica_mod", "numer", "ulica", "bdot_key")
-
-    assert result["merged_data"][["id", "ceeb_id", "bdot_key", "payload"]].to_dict("records") == [
-        {"id": 1, "ceeb_id": 10, "bdot_key": "main12", "payload": "matched"}
-    ]
-    assert result["unmerged_data"]["id"].tolist() == [2]
-
-
-def test_alahomora_matches_when_either_side_needs_number_normalization() -> None:
-    building = pd.DataFrame(
-        {
-            "id": [1, 2],
-            "ulica": ["Main", "Side"],
-            "numer": ["1/2", "7/8"],
-            ColumnNames.ULICA_MOD: ["main", "side"],
-            "bdot_key": ["main12", "side78"],
-        }
-    )
-    ceeb = pd.DataFrame(
-        {
-            "ceeb_id": [10, 11],
-            "ulica": ["Main", "Side"],
-            "numer": ["12", "78"],
-            ColumnNames.ULICA_MOD: ["main", "side"],
-            "bdot_key": ["main_12", "side_78"],
-        }
-    )
-
-    result = alahomora(building, ceeb, "ulica_mod", "numer", "ulica", "bdot_key")
-
-    assert set(result["merged_data"]["bdot_key"]) == {"main12", "side78"}
-    assert result["unmerged_building_data"].empty
-    assert result["unmerged_ceeb_data"].empty
-
-
-def test_magic_join_combines_deterministic_similarity_and_numeric_steps() -> None:
+def test_magic_join_combines_deterministic_and_similarity_steps() -> None:
     building = pd.DataFrame(
         {
             "id": [1, 2, 3, 4],
@@ -91,12 +42,10 @@ def test_magic_join_combines_deterministic_similarity_and_numeric_steps() -> Non
         building,
         ceeb,
         address_key="bdot_key",
-        street_mod_var="ulica_mod",
         number_var="numer",
         street_var="ulica",
-        similarity_method="cosine",
-        max_similarity_distance=0.25,
-        similarity_threshold=1.0,
+        threshold1=0.2,
+        threshold2=0.3,
     )
 
     assert set(result["merged_data"]["ceeb_id"]) == {10, 11}

@@ -185,9 +185,10 @@ class MergeConfig(BaseModel):
     h3_resolution: int = 7
     coord_system: str = "EPSG:2180"
     h3_name: str = "h3_index"
-    string_method: str = "cosine"
-    string_max_distance: float = 0.1
-    string_param: float = 1.0
+    string_param1: int = Field(default=1, gt=0)
+    string_param2: int = Field(default=2, gt=0)
+    threshold1: float = Field(default=0.1, ge=0, le=1)
+    threshold2: float = Field(default=0.2, ge=0, le=1)
     complex_distance: float = 10.0
     trash_threshold: float = DEFAULT_TRASH_THRESHOLD
     avg_flat: float = Field(
@@ -267,29 +268,6 @@ class MergeConfig(BaseModel):
         # numeric bounds
         if not (self.complex_distance > 1):
             errors.append("complex_distance must be a number greater than 1")
-        if not (0 < self.string_max_distance < 1):
-            errors.append("string_max_distance must be a number between 0 and 1")
-
-        # string method allowed values (follow R list)
-        allowed_string_methods = {
-            "sa",
-            "lv",
-            "dl",
-            "hamming",
-            "lcs",
-            "qgram",
-            "cosine",
-            "jaccard",
-            "jw",
-            "soundex",
-        }
-        if self.string_method not in allowed_string_methods:
-            errors.append("string_method must be one of: sa, lv, dl, hamming, lcs, qgram, cosine, jaccard, jw, soundex")
-
-        # special-case: if using 'jw' method, require smaller max distance (<= 0.25)
-        if self.string_method == "jw" and not (0 < self.string_max_distance <= 0.25):
-            errors.append("for 'jw' string_method, string_max_distance must be > 0 and <= 0.25")
-
         if errors:
             raise ValueError("; ".join(errors))
 

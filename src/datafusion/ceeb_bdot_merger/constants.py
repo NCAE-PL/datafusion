@@ -55,7 +55,6 @@ H3_NEIGHBOR_RING_SIZE = 1
 class ColumnNames:
     """Column name constants used across BDOT/CEEB merging code."""
 
-    ULICA_MOD = "ulica_mod"
     BDOT_KEY = "bdot_key"
     TEMP_KEY = "temp_key"
     ULICA_SIM = "ulica_sim"

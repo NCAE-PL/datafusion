@@ -126,6 +126,7 @@ class MergeReader:
             flags_list=flags_list,
             duplication_id="duplication_id",
             log_file=expanded_logs,
+            reference_streets=clean_buildings_report[bdot_street_col].dropna().unique(),
         )
         clean_ceeb = address_cleaner.clean()
 
@@ -141,12 +142,12 @@ class MergeReader:
             building_data=pyszny_bdot,
             ceeb_data=clean_ceeb,
             address_key="bdot_key",
-            street_mod_var="ulica_mod",
             number_var=bdot_number_col,
             street_var=bdot_street_col,
-            similarity_method=self.config.string_method,
-            max_similarity_distance=self.config.string_max_distance,
-            similarity_threshold=self.config.string_param,
+            string_param1=self.config.string_param1,
+            string_param2=self.config.string_param2,
+            threshold1=self.config.threshold1,
+            threshold2=self.config.threshold2,
         )
 
         # Heat source analysis

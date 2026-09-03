@@ -16,6 +16,8 @@ from datafusion.ceeb_bdot_merger.clean_address_functions import (
     normalize_slash_pattern,
     oficyna_remover,
     remove_records_with_excessive_letters,
+    standardize_patron_streets,
+    standardize_street_abbreviations,
 )
 from datafusion.ceeb_bdot_merger.constants import ColumnNames
 from datafusion.ceeb_bdot_merger.joining_functions import prepare_data_to_join, similarity_join
@@ -33,6 +35,16 @@ def test_legacy_case_mapping_tracks_direct_stage_and_unsupported_rows() -> None:
     assert mapping.loc[1022, "classification"] == "stage"
     assert mapping.loc[1057, "classification"] == "unsupported"
     assert "deterministically encode" in mapping.loc[1057, "notes"]
+
+
+def test_street_standardization_uses_one_canonical_street_column() -> None:
+    source = pd.DataFrame({"ulica": ["os. Zielone", "J. Nowaka", "ul. Lipowa"]})
+
+    result = standardize_street_abbreviations(source, "ulica")
+    result = standardize_patron_streets(result, "ulica", ["Jana Nowaka", "Lipowa"])
+
+    assert result["ulica"].tolist() == ["osiedle Zielone", "Jana Nowaka", "ul. Lipowa"]
+    assert "ulica_mod" not in result.columns
 
 
 def test_legacy_case_mapping_contains_all_declared_cases() -> None:
@@ -236,7 +248,7 @@ def test_address_cleaner_covers_remaining_fixture_backed_legacy_normalization_ca
         1009: ("Gruntowa", "67K"),
         1011: ("Stanisława Konarskiego", "2"),
         1016: ("Lipowa", "12B"),
-        1017: ("Wolności", "1"),
+        1017: ("plac Wolności", "1"),
         1019: ("nr działki", "5056"),
         1020: ("dz. nr", "452"),
         1023: ("Dębicka", "5"),
@@ -278,13 +290,11 @@ def test_similarity_join_covers_fixture_backed_positive_and_negative_legacy_rows
     result = similarity_join(
         building_target_data=building_data,
         ceeb_source_data=ceeb_data,
-        street_similarity_var=ColumnNames.ULICA_MOD,
         number_var="numer_porzadkowy",
         street_var="ulica",
         address_key=ColumnNames.BDOT_KEY,
-        similarity_method="cosine",
-        max_similarity_distance=0.18,
-        similarity_threshold=1.0,
+        threshold1=0.1,
+        threshold2=0.2,
     )
 
     merged = result["merged_data"].sort_values("test_id_x").reset_index(drop=True)

@@ -257,6 +257,7 @@ def clean_street_name(
             df[street_column] = df[street_column].str.replace(pattern, "", regex=True).str.strip()
         df[street_column] = df[street_column].str.replace(r"\.{2,}", ".", regex=True)
         df[street_column] = df[street_column].str.replace(r"\s{2,}", " ", regex=True).str.strip()
+        df = standardize_street_abbreviations(df, street_column)
 
     if house_number_column is not None and house_number_column in df.columns:
         bdot_var_lower = [str(x).lower() for x in bdot_var]
@@ -286,6 +287,65 @@ def clean_street_name(
             )
 
     return df
+
+
+def standardize_street_abbreviations(data: pd.DataFrame, street_column: str) -> pd.DataFrame:
+    """Expand common Polish street-name abbreviations."""
+    result = data.copy()
+    if street_column not in result.columns:
+        return result
+    replacements = (
+        (r"^os\.?\s+", "osiedle "),
+        (r"^pl\.?\s+", "plac "),
+        (r"\bdr\b(?!\.)", "dr."),
+        (r"\bprof\b(?!\.)", "prof."),
+        (r"\bgen\b(?!\.)", "gen."),
+        (r"\bkpt\b(?!\.)", "kpt."),
+        (r"\bmjr\b(?!\.)", "mjr."),
+        (r"\bśw\.?\b", "św."),
+    )
+    result[street_column] = result[street_column].astype("string").str.strip()
+    for pattern, replacement in replacements:
+        result[street_column] = result[street_column].str.replace(pattern, replacement, regex=True)
+    result[street_column] = (
+        result[street_column].str.replace(r"\.{2,}", ".", regex=True).str.replace(r"\s{2,}", " ", regex=True)
+    )
+    return result
+
+
+def standardize_patron_streets(
+    data: pd.DataFrame, street_column: str, reference_streets: Iterable[str]
+) -> pd.DataFrame:
+    """Resolve abbreviated patron names against canonical BDOT street names."""
+    result = data.copy()
+    if street_column not in result.columns:
+        return result
+    references = [str(value).strip() for value in reference_streets if pd.notna(value) and str(value).strip()]
+    by_surname: dict[str, list[str]] = {}
+    for reference in references:
+        words = reference.split()
+        if len(words) >= 2:
+            by_surname.setdefault(re.sub(r"[^\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ]", "", words[-1]).lower(), []).append(reference)
+
+    def resolve(value: object) -> object:
+        if pd.isna(value):
+            return value
+        text = str(value).strip()
+        words = text.split()
+        if len(words) < 2:
+            return value
+        surname = re.sub(r"[^\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ]", "", words[-1]).lower()
+        candidates = by_surname.get(surname, [])
+        if len(candidates) != 1:
+            return value
+        candidate_words = candidates[0].split()
+        prefix = words[0].rstrip(".")
+        if len(prefix) == 1 and candidate_words[0].lower().startswith(prefix.lower()):
+            return candidates[0]
+        return value
+
+    result[street_column] = result[street_column].map(resolve)
+    return result
 
 
 def oficyna_remover(data: pd.DataFrame, house_number_column: str, deklaracja: str) -> pd.DataFrame:
@@ -1065,6 +1125,7 @@ class AddressCleaner:
         flags_list: dict[str, list[str]],
         duplication_id: str = "duplication_id",
         log_file: bool = False,
+        reference_streets: Iterable[str] = (),
     ):
         self.df = data.copy()
         self.street_name_var = bdot_params.bdot_street_col
@@ -1078,6 +1139,7 @@ class AddressCleaner:
         self.var_div2 = ceeb_params.ceeb_nmb_col
         self.var_div1 = ceeb_params.ceeb_eksp_col
         self.log_file = log_file
+        self.reference_streets = tuple(reference_streets)
 
     def clean(self) -> pd.DataFrame:
         """Execute the full address cleaning pipeline.
@@ -1164,11 +1226,14 @@ class AddressCleaner:
             self.var_div2,
             self.var_div1,
         )
+        df = standardize_patron_streets(df, self.street_name_var, self.reference_streets)
         return df
 
 
 __all__ = [
     "clean_street_name",
+    "standardize_street_abbreviations",
+    "standardize_patron_streets",
     "street_number_duplicator",
     "oficyna_remover",
     "dzialka_remover",

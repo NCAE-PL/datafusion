@@ -7,7 +7,7 @@
 class StreetPatterns:
     """Regex patterns for street name processing."""
 
-    ABBREVIATIONS = r"^ul\.|^pl\.|^os\.|^ulica"
+    ABBREVIATIONS = r"^ul\.|^ulica"
     LEADING_WHITESPACE = r"^\s"
     ENDS_WITH_NUMBER = r"^\w.*\d+$"
     TRAILING_NUMBER_BLOCK = r"\s+\d+.*$"

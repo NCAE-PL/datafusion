@@ -7,9 +7,10 @@ gini_method: "trapz"
 classification_method: "topsis"
 coord_system: "EPSG:2180"
 complex_distance: 10
-string_max_distance: 0.1
-string_param: 1
-string_method: "cosine"
+string_param1: 1
+string_param2: 2
+threshold1: 0.1
+threshold2: 0.2
 heat_threshold: 0.5
 heat_development: "h3" # "h3", "none", "distance"
 expanded_logs: TRUE
