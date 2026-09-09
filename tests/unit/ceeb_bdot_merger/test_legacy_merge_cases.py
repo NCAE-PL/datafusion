@@ -3,6 +3,7 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
+from datafusion.ceeb_bdot_merger.ceeb_cooking_function import CeebCleaner
 from datafusion.ceeb_bdot_merger.clean_address_functions import (
     AddressCleaner,
     clean_house_number,
@@ -177,6 +178,51 @@ def test_clean_street_name_handles_unprotected_and_protected_number_suffixes() -
 
     assert (unprotected["ulica"], unprotected["numer_porzadkowy"]) == ("Dębicka", "2")
     assert (protected["ulica"], protected["numer_porzadkowy"]) == ("Dywizjonu 303", "12")
+
+
+def test_ceeb_cleaner_keeps_missing_standardized_address_number() -> None:
+    cleaner = CeebCleaner(
+        original_address_number_column="Numer_budynku",
+        original_street_column="Ulica",
+        standardized_address_number_column="numer_porzadkowy",
+        standardized_street_column="ulica",
+        na_filter_columns=["Typ_deklaracji", "numer_porzadkowy", "Źródło_ciepła"],
+    )
+    source = pd.DataFrame(
+        {
+            "test_id": [1, 2],
+            "Numer_budynku": [pd.NA, "2"],
+            "Ulica": ["Lipowa", "Długa"],
+            "Typ_deklaracji": ["A", "A"],
+            "Źródło_ciepła": ["Kocioł", pd.NA],
+        }
+    )
+
+    result = cleaner.clean(source)
+
+    assert result["test_id"].tolist() == [1]
+    assert pd.isna(result.iloc[0]["numer_porzadkowy"])
+
+
+def test_clean_street_name_falls_back_to_flat_number_and_removes_remaining_na() -> None:
+    source = pd.DataFrame(
+        {
+            "test_id": [1, 2, 3],
+            "ulica": ["Lipowa", "Długa", "Krótka"],
+            "numer_porzadkowy": [pd.NA, "12", pd.NA],
+            "Numer_lokalu": ["7", "8", pd.NA],
+        }
+    )
+
+    result = clean_street_name(
+        source,
+        street_column="ulica",
+        house_number_column="numer_porzadkowy",
+        flat_number_column="Numer_lokalu",
+    )
+
+    assert result["test_id"].tolist() == [1, 2]
+    assert result["numer_porzadkowy"].tolist() == ["7", "12"]
 
 
 def test_address_cleaner_stage_cases_cover_number_suffix_and_slash_normalization(mock_config) -> None:

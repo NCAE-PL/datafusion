@@ -212,6 +212,7 @@ def clean_street_name(
     house_number_column: str | None = None,
     bdot_var: Iterable[str] | None = None,
     log_file: bool = False,
+    flat_number_column: str | None = None,
 ) -> pd.DataFrame:
     """Clean street name from slasher pattern.
 
@@ -227,6 +228,8 @@ def clean_street_name(
         Vector which contain street's with number in its name.
     log_file : bool, optional
         Should be printed in logs more information. Default is False.
+    flat_number_column : str, optional
+        Column used as a fallback when the house number is missing.
 
     Returns
     -------
@@ -285,6 +288,12 @@ def clean_street_name(
             _logger.info(
                 f"Moved trailing number blocks to {house_number_column} and trimmed street name for {mask.sum()} rows"
             )
+
+        if flat_number_column is not None and flat_number_column in df.columns:
+            missing_number = df[house_number_column].isna()
+            df.loc[missing_number, house_number_column] = df.loc[missing_number, flat_number_column]
+
+        df = df[df[house_number_column].notna()].copy()
 
     return df
 
@@ -1177,6 +1186,7 @@ class AddressCleaner:
             self.property_number_var,
             self.flags_list.get("street_with_number", []),
             log_file=self.log_file,
+            flat_number_column=self.flat_number_var,
         )
         # Handle case where street ends with number and there's separate house number
         # e.g., ulica="Debicka 3" and numer_porzadkowy="4" -> two records: "Debicka 3" and "Debicka 4"

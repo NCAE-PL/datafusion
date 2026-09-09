@@ -100,8 +100,11 @@ class CeebCleaner:
             errors="ignore",
         )
         initial_rows = len(df)
-        if self.na_filter_columns:
-            df.dropna(subset=self.na_filter_columns, inplace=True)
+        na_filter_columns = [
+            column for column in self.na_filter_columns if column != self.standardized_address_number_column
+        ]
+        if na_filter_columns:
+            df.dropna(subset=na_filter_columns, inplace=True)
         if self.log_file:
             final_rows = len(df)
             _logger.info(f"Number of deleted rows due to missing data is: {initial_rows - final_rows}")
