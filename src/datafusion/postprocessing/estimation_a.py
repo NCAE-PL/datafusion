@@ -682,7 +682,7 @@ class EstimationA:
             "centralne_"
             + termo_dataframe[self.building_type_column].astype(str)
             + "_"
-            + termo_dataframe[self.central_heating_column].astype(str)
+            + termo_dataframe[self.central_heating_column].astype(str).str.replace(" ", "_", regex=False)
         )
 
         for name_column in ["rodzaj_cwu", "rodzaj_centralne"]:
