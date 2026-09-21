@@ -420,6 +420,7 @@ class EstimationA:
             dummies = pd.get_dummies(
                 operat_dataframe[self.general_function_column].astype(str),
                 prefix=self.general_function_column,
+                drop_first=True,
                 dtype=float,
             )
             predictors = pd.concat([predictors, dummies], axis=1)
