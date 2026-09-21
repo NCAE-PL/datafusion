@@ -355,9 +355,8 @@ class EstimationB:
             context="EstimationB.calibrate_operat_and_build_super_global – operat",
         )
 
-        # stałe wagi niestosowności
-        operat_dataframe["non_random_weight"] = 3024.0 / 2340.0
-        operat_dataframe["non_random_prob"] = 2340.0 / 3024.0
+        operat_dataframe["non_random_weight"] = 1.0
+        operat_dataframe["non_random_prob"] = 1.0
 
         sample_dataframe = operat_dataframe.loc[~operat_dataframe[self.central_heating_column].isna()].copy()
 
