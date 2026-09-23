@@ -93,8 +93,9 @@ def test_direct_legacy_address_helpers_cover_comma_dzialka_and_cases() -> None:
         duplication_id="duplication_id",
     )
     dzialka_result = dzialka_remover(
-        source_rows.loc[source_rows["test_id"] == 1006, ["numer_porzadkowy"]],
+        source_rows.loc[source_rows["test_id"] == 1006, ["ulica", "numer_porzadkowy"]],
         "numer_porzadkowy",
+        "ulica",
     )
     and_result = duplicated_by_and(
         source_rows.loc[source_rows["test_id"] == 1010, ["numer_porzadkowy"]],
@@ -123,6 +124,19 @@ def test_direct_legacy_address_helpers_cover_comma_dzialka_and_cases() -> None:
     assert and_oraz_result["numer_porzadkowy"].tolist() == ["3A", "3B"]
     assert comma_letters_result["numer_porzadkowy"].tolist() == ["17A", "17B", "17C"]
     assert oficyna_result.iloc[0].to_dict() == {"numer_porzadkowy": "4", "Typ_deklaracji": "B"}
+
+
+def test_dzialka_remover_removes_records_matching_street_column() -> None:
+    source = pd.DataFrame(
+        {
+            "ulica": ["Zwykła", "ROD Słoneczne", "Działka Leśna"],
+            "numer_porzadkowy": ["1", "2", "3"],
+        }
+    )
+
+    result = dzialka_remover(source, "numer_porzadkowy", "ulica")
+
+    assert result["ulica"].tolist() == ["Zwykła"]
 
 
 def test_direct_clean_address_helpers_cover_filter_slash_house_number_and_weight_adjustments() -> None:
@@ -295,8 +309,6 @@ def test_address_cleaner_covers_remaining_fixture_backed_legacy_normalization_ca
         1011: ("Stanisława Konarskiego", "2"),
         1016: ("Lipowa", "12B"),
         1017: ("plac Wolności", "1"),
-        1019: ("nr działki", "5056"),
-        1020: ("dz. nr", "452"),
         1023: ("Dębicka", "5"),
         1025: ("11 listopada", "12"),
         1026: ("J. Nowaka", "14"),

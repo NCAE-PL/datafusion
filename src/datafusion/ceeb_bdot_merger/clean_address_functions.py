@@ -401,7 +401,9 @@ def oficyna_remover(data: pd.DataFrame, house_number_column: str, deklaracja: st
     return df
 
 
-def dzialka_remover(data: pd.DataFrame, house_number_column: str, log_file: bool = False) -> pd.DataFrame:
+def dzialka_remover(
+    data: pd.DataFrame, house_number_column: str, street_column: str, log_file: bool = False
+) -> pd.DataFrame:
     """Remove records related to ROD/działka.
 
     Parameters
@@ -410,6 +412,8 @@ def dzialka_remover(data: pd.DataFrame, house_number_column: str, log_file: bool
         DataFrame which contain address information, which need cleaning.
     house_number_column : str
         Column name that points to the number in address.
+    street_column : str
+        Column name that points to the street name.
     log_file : bool, optional
         Should be printed in logs more information. Default is False.
 
@@ -429,7 +433,10 @@ def dzialka_remover(data: pd.DataFrame, house_number_column: str, log_file: bool
 
     # Pattern to match działka/ROD related entries. Such records are removed
     # because they do not represent regular building addresses for the merge.
-    to_remove = df[house_number_column].str.contains(HouseNumberPatterns.ROD_DZIALKA, case=False, na=False)
+    street_pattern = r"(?<!\w)(?:dz(?:iałka|iałki|ialka|ialki)?|rod|altanka|altana|garaż|R\.O\.D)(?!\w)|-$"
+    to_remove = df[house_number_column].str.contains(HouseNumberPatterns.ROD_DZIALKA, case=False, na=False) | df[
+        street_column
+    ].str.contains(street_pattern, case=False, na=False)
 
     df = df[~to_remove].reset_index(drop=True)
 
@@ -1198,7 +1205,12 @@ class AddressCleaner:
         # e.g., ulica="Debicka 3" and numer_porzadkowy="4" -> two records: "Debicka 3" and "Debicka 4"
         df = street_number_duplicator(df, self.street_name_var, self.property_number_var, self.duplication_id)
         df = oficyna_remover(df, self.property_number_var, self.deklaracja)
-        df = dzialka_remover(df, self.property_number_var, log_file=self.log_file)
+        df = dzialka_remover(
+            df,
+            self.property_number_var,
+            self.street_name_var,
+            log_file=self.log_file,
+        )
         df = filter_records_with_number(df, self.property_number_var, log_file=self.log_file)
         df = duplicated_by_and(
             df,
