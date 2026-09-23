@@ -22,6 +22,7 @@ from datafusion.ceeb_bdot_merger.clean_address_functions import (
 )
 from datafusion.ceeb_bdot_merger.constants import ColumnNames
 from datafusion.ceeb_bdot_merger.joining_functions import prepare_data_to_join, similarity_join
+from datafusion.ceeb_bdot_merger.regex_patterns import HouseNumberPatterns, StreetPatterns
 from tests.unit.legacy_case_mapping import (
     get_building_rows,
     get_legacy_case_mapping,
@@ -46,6 +47,15 @@ def test_street_standardization_uses_one_canonical_street_column() -> None:
 
     assert result["ulica"].tolist() == ["osiedle Zielone", "Jana Nowaka", "ul. Lipowa"]
     assert "ulica_mod" not in result.columns
+
+
+def test_street_patterns_normalize_only_supported_prefixes_and_number_suffixes() -> None:
+    streets = pd.Series(["ul. Lipowa", "ulica Kwiatowa", "uliczna 1", "3-go Maja", "Park-go", "7 - tej"])
+
+    normalized = streets.str.replace(StreetPatterns.ABBREVIATIONS, "", regex=True)
+    normalized = normalized.str.replace(StreetPatterns.POLISH_NUMBER_SUFFIXES, "", regex=True)
+
+    assert normalized.tolist() == ["Lipowa", "Kwiatowa", "uliczna 1", "3 Maja", "Park-go", "7"]
 
 
 def test_legacy_case_mapping_contains_all_declared_cases() -> None:
@@ -137,6 +147,20 @@ def test_dzialka_remover_removes_records_matching_street_column() -> None:
     result = dzialka_remover(source, "numer_porzadkowy", "ulica")
 
     assert result["ulica"].tolist() == ["Zwykła"]
+
+
+def test_dzialka_pattern_does_not_remove_the_broad_dz_abbreviation() -> None:
+    source = pd.DataFrame(
+        {
+            "ulica": ["Zwykła", "Zwykła", "Zwykła"],
+            "numer_porzadkowy": ["działka 4", "ROD 2", "dz 3"],
+        }
+    )
+
+    result = dzialka_remover(source, "numer_porzadkowy", "ulica")
+
+    assert result["numer_porzadkowy"].tolist() == ["dz 3"]
+    assert not pd.Series(["dz 3"]).str.contains(HouseNumberPatterns.ROD_DZIALKA, case=False).iloc[0]
 
 
 def test_direct_clean_address_helpers_cover_filter_slash_house_number_and_weight_adjustments() -> None:

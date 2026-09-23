@@ -9,12 +9,12 @@ class StreetPatterns:
 
     # Keep street prefixes separate from address-number extraction. The more
     # specific abbreviation normalization is handled by the cleaner.
-    ABBREVIATIONS = r"^ul\.|^ulica"
+    ABBREVIATIONS = r"^(?:ul\.|ulica\b)\s*"
     LEADING_WHITESPACE = r"^\s"
     ENDS_WITH_NUMBER = r"^\w.*\d+$"
     # A trailing number block is moved to the house-number column when empty.
     TRAILING_NUMBER_BLOCK = r"\s+\d+.*$"
-    POLISH_NUMBER_SUFFIXES = r"-go|-tej|-tych|-tego|-tę|-tą|-ci|-cie|-im|-ich|-oma|-ą|-e|-i|-y|-a"
+    POLISH_NUMBER_SUFFIXES = r"(?<=\d)\s*-\s*(?:go|tej|tych|tego|tę|tą|ci|cie|im|ich|oma|ą|e|i|y|a)\b"
     BRACKET_CONTENT = r"\s*\([^)]*\)"
 
 
@@ -27,7 +27,7 @@ class HouseNumberPatterns:
     OFICINA_BLOCK = r"oficyna.*"
     PAREN_CONTENT = r"\(.*"
     # Patterns identifying plots, allotments and other non-building records.
-    ROD_DZIALKA = r"dzialka|dz|działka|rod|altanka|altana|garaż|R\.O\.D|-$"
+    ROD_DZIALKA = r"(?:\b(?:działk[ai]?|dzialk[ai]?|rod|altanka|altana|garaż|r\.o\.d)\b|\bdz\.(?!\w)|-$)"
     REDUNDANT_INFO = r"lokal.*|\s*-*\s*front.*|lok.*|bud.*|paw.*|pawilon.*"
     TRAILING_DASH = r"-$"
     NUMBER_DASH_DESCRIPTION = r"^(\d+)\s*-\s*(?!\d+$)(?!\d+[a-zA-Z]$)(?![a-zA-Z]$)[^-]+$"
