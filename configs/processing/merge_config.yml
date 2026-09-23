@@ -7,10 +7,12 @@ gini_method: "trapz"
 classification_method: "topsis"
 coord_system: "EPSG:2180"
 complex_distance: 10
-string_param1: 1
-string_param2: 2
-threshold1: 0.1
-threshold2: 0.2
+# String similarity parameters: unigram and bigram n-gram sizes plus their
+# normalized-distance thresholds. The matcher assigns weights 2/3 and 1/3.
+string_param1: 1 # unigram size
+string_param2: 2 # bigram size
+threshold1: 0.1 # normalized-distance threshold for the unigram
+threshold2: 0.2 # normalized-distance threshold for the bigram
 heat_threshold: 0.5
 heat_development: "h3" # "h3", "none", "distance"
 expanded_logs: TRUE

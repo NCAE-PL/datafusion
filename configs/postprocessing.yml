@@ -19,8 +19,8 @@ column_names:
 
 # Thresholds & settings
 thresholds:
-  threshold_a_ratio: 0.03 # próg wag dla trash zones w A
-  threshold_b_ratio: 0.01 # próg liczebności dla trash zones w B
+  threshold_a_ratio: 0.03 # frequency threshold for residential building when changing CWU to CO source type
+  threshold_b_ratio: 0.01 # frequency threshold for non-residential building when changing CWU to CO source type
   float_tol: 0 # tolerancja porównań zmiennoprzecinkowych
 
 # Text normalization (optional lower-case)
@@ -40,7 +40,7 @@ tourism_functions:
   - "pensjonat"
   - "sanatorium"
 
-# Mapping Building_type
+# Mapping Building_type; values not covered by the mapping become "inny".
 building_kind:
   by_general:
     wielorodzinny:
@@ -117,7 +117,7 @@ columns:
   rodzaj_budynku: "Rodzaj_budynku"
   centralne: *co_source
   h3: "h3_connectivity"
-  h3_estimation: "h3_7"
+  h3_estimation: "h3_7" # estimation hexagon; keep aligned with the selected H3 resolution
   cwu: *cwu_source
   status: "status"
   inwentaryzacja_flag: "inwentaryzacja"
@@ -144,7 +144,7 @@ sampling:
     "biuro": 0.3
     "handlowy": 0.15
     "inny": 0.1
-  # Auxiliary variables for balancing (numeric)
+  # Auxiliary variables for balancing (numeric) in 2D geographic space.
   aux_vars: ["longitude_centroid", "latitude_centroid"]
   # Balanced-sampling approximation settings
   cube_seed: 5693
@@ -180,12 +180,12 @@ params:
   calib_wiel: false
   calib_gas: true
   calib_wiek: false
-  heat_strat: "h3_connectivity"
-  h3: "h3_7"
+  heat_strat: "h3_connectivity" # stratification variable for heat calibration
+  h3: "h3_7" # H3 hexagon column used for calibration
   gus_factor: 0.8403
-  hex_size: 0.65
-  electric_h: 0.95
-  heat_pump: 3
+  hex_size: 0.65 # number of hexagons sampled during calibration to limit collinearity
+  electric_h: 0.95 # electric-heating efficiency used in the energy calculation
+  heat_pump: 3 # heat-pump efficiency used in the energy calculation
   pv_power: 0.20956
   seed_open: 789
   seed_term: 542
@@ -198,7 +198,7 @@ params:
   pps_method: "systematic"
   raking_bounds_operat_b: [-inf, inf]
   raking_bounds_termo_b: [-inf, inf]
-  electric_heater: 0.98
+  electric_heater: 0.98 # separate heater efficiency; verify against electric_h when changing defaults
 
 taxonomy:
   mieszkalne:
@@ -241,7 +241,7 @@ taxonomy:
       - "elewator"
 
 ##############################
-# Part 4: Protostrefy
+# Part 4: Agregaty
 ##############################
 
 protostrefy:
@@ -272,13 +272,13 @@ protostrefy:
     - ee_heat_demand_[kwh]
     - ee_demand_[kwh]
   ee_living:
-    ee_total: 635852000 # całkowite zużycie kWh
-    multi_area: 5317384 # powierzchnia wielorodzinna [m2]
-    single_area: 5499600 # powierzchnia jednorodzinna [m2]
-    ee_factor: 1.1 # korekta "więcej ee na m2" w wielorodzinnych
+    ee_total: 635852000 # total electricity use in residential buildings [kWh]
+    multi_area: 5317384 # multifamily building area based on operat_losowania [m2]
+    single_area: 5499600 # single-family building area based on operat_losowania [m2]
+    ee_factor: 1.1 # higher electricity-use intensity per m2 in multifamily buildings
   ee_intensity:
-    inny: 44.62207
-    biuro: 44.62207
-    handlowy: 44.62207
+    inny: 44.62207 # electricity use for "inny" buildings [kWh/m2]
+    biuro: 44.62207 # electricity use for "biuro" buildings [kWh/m2]
+    handlowy: 44.62207 # electricity use for "handlowy" buildings [kWh/m2]
     zabytek: 0.0
     kamienica: 0.0

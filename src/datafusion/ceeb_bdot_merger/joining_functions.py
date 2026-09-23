@@ -178,7 +178,9 @@ def similarity_join(
     ceeb_working_data = ceeb_source_data.copy()
     # Use index to uniquely identify rows from `ceeb_source_data` for correct post-join filtering.
     ceeb_working_data["__original_index__"] = ceeb_source_data.index
-    # Candidate choices are unique street values from building data
+    # Candidate choices are unique street values from building data. Matching
+    # uses a weighted unigram/bigram cosine distance: 2/3 for the first n-gram
+    # size and 1/3 for the second, with an independent threshold for each.
     building_streets = building_target_data[street_var].astype(str)
     normalized_building_streets = (
         building_streets.str.replace(" ", "", regex=False).str.lower().str.replace(r"^al\.", "aleja", regex=True)

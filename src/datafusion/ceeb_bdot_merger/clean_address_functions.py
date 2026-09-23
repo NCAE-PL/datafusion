@@ -246,6 +246,8 @@ def clean_street_name(
     df = data.copy()
     if bdot_var is None:
         bdot_var = []
+    # Normalize abbreviations and number suffixes before extracting a trailing
+    # address number; this keeps the extraction independent of input spelling.
     # Remove abbreviations like ul., pl., os., ulica from street names
     # Remove Polish number suffixes from street names
     # Remove content in brackets from street names
@@ -271,7 +273,8 @@ def clean_street_name(
         mask_not_protected = ~df[street_column].str.lower().isin(all_protected)
         mask = mask_street_ends_with_number & mask_not_protected
 
-        # Extract trailing number-like block and move it to house_number_column if empty
+        # Extract a trailing number-like block and move it to house_number_column
+        # only when that column is empty. A flat number is the final fallback.
         suffix = df[street_column].str.extract(f"({StreetPatterns.TRAILING_NUMBER_BLOCK})")[0]
         cond_move = mask & df[house_number_column].isna() & suffix.notna()
 
@@ -303,6 +306,8 @@ def standardize_street_abbreviations(data: pd.DataFrame, street_column: str) -> 
     result = data.copy()
     if street_column not in result.columns:
         return result
+    # These replacements implement the abbreviation normalization used before
+    # deterministic and similarity-based address matching.
     replacements = (
         (r"^os\.?\s+", "osiedle "),
         (r"^pl\.?\s+", "plac "),
@@ -422,7 +427,8 @@ def dzialka_remover(data: pd.DataFrame, house_number_column: str, log_file: bool
     if log_file:
         _logger.info("Starting dzialka_remover")
 
-    # Pattern to match działka/ROD related entries
+    # Pattern to match działka/ROD related entries. Such records are removed
+    # because they do not represent regular building addresses for the merge.
     to_remove = df[house_number_column].str.contains(HouseNumberPatterns.ROD_DZIALKA, case=False, na=False)
 
     df = df[~to_remove].reset_index(drop=True)

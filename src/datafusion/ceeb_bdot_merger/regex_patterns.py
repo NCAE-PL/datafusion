@@ -7,9 +7,12 @@
 class StreetPatterns:
     """Regex patterns for street name processing."""
 
+    # Keep street prefixes separate from address-number extraction. The more
+    # specific abbreviation normalization is handled by the cleaner.
     ABBREVIATIONS = r"^ul\.|^ulica"
     LEADING_WHITESPACE = r"^\s"
     ENDS_WITH_NUMBER = r"^\w.*\d+$"
+    # A trailing number block is moved to the house-number column when empty.
     TRAILING_NUMBER_BLOCK = r"\s+\d+.*$"
     POLISH_NUMBER_SUFFIXES = r"-go|-tej|-tych|-tego|-tę|-tą|-ci|-cie|-im|-ich|-oma|-ą|-e|-i|-y|-a"
     BRACKET_CONTENT = r"\s*\([^)]*\)"
@@ -20,8 +23,10 @@ class HouseNumberPatterns:
 
     NO_NUMBER = r"\d"
     TOO_MANY_LETTERS = r"[a-zA-Z]{3,}"
+    # Remove oficyna and everything following it from the house number.
     OFICINA_BLOCK = r"oficyna.*"
     PAREN_CONTENT = r"\(.*"
+    # Patterns identifying plots, allotments and other non-building records.
     ROD_DZIALKA = r"dzialka|dz|działka|rod|altanka|altana|garaż|R\.O\.D|-$"
     REDUNDANT_INFO = r"lokal.*|\s*-*\s*front.*|lok.*|bud.*|paw.*|pawilon.*"
     TRAILING_DASH = r"-$"

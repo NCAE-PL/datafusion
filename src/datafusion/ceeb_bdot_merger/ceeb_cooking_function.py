@@ -100,6 +100,8 @@ class CeebCleaner:
             errors="ignore",
         )
         initial_rows = len(df)
+        # Keep the standardized address number out of the initial NA filter.
+        # Missing numbers can still be recovered later from the street name.
         na_filter_columns = [
             column for column in self.na_filter_columns if column != self.standardized_address_number_column
         ]
