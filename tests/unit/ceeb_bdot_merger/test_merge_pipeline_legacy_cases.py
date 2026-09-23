@@ -3,7 +3,7 @@ from __future__ import annotations
 import pandas as pd
 
 from datafusion.ceeb_bdot_merger.constants import STATUS_NON_JOIN, STATUS_TO_JOIN
-from datafusion.ceeb_bdot_merger.joining_functions import imperio, prepare_data_to_join
+from datafusion.ceeb_bdot_merger.joining_functions import ImperioConfig, imperio, prepare_data_to_join
 from datafusion.ceeb_bdot_merger.merge_utils import merge_building
 from datafusion.configs.config import Config
 from tests.unit.legacy_case_mapping import get_building_rows, get_source_rows
@@ -38,21 +38,23 @@ def test_imperio_fixture_backed_legacy_case_1046(mock_config: Config) -> None:
 
     result = imperio(
         merged_input_data=merged_input_data,
-        building_columns=building_cols,
-        declaration_type_var="Typ_deklaracji",
-        residential_indicators=ceeb_cfg.ceeb_living,
-        non_residential_indicators=ceeb_cfg.ceeb_non_living,
-        address_key="bdot_key",
-        merged_id_var="merged_id",
-        building_building_type_var="nazwa_funkcji_ogolnej",
-        ceeb_building_type_var=cfg.var_ceeb,
-        ceeb_single_family_value=cfg.ceeb_single,
-        ceeb_collective_residence_value=cfg.ceeb_other,
-        ceeb_multi_family_value=cfg.ceeb_multi,
-        ceeb_multi_family_order=cfg.multi_order,
-        ceeb_single_family_order=cfg.single_order,
-        ceeb_collective_residence_order=cfg.other_order,
-        ceeb_non_residential_order=cfg.nonliving_order,
+        config=ImperioConfig(
+            building_columns=building_cols,
+            declaration_type_var="Typ_deklaracji",
+            residential_indicators=ceeb_cfg.ceeb_living,
+            non_residential_indicators=ceeb_cfg.ceeb_non_living,
+            address_key="bdot_key",
+            merged_id_var="merged_id",
+            building_building_type_var="nazwa_funkcji_ogolnej",
+            ceeb_building_type_var=cfg.var_ceeb,
+            ceeb_single_family_value=cfg.ceeb_single,
+            ceeb_collective_residence_value=cfg.ceeb_other,
+            ceeb_multi_family_value=cfg.ceeb_multi,
+            ceeb_multi_family_order=cfg.multi_order,
+            ceeb_single_family_order=cfg.single_order,
+            ceeb_collective_residence_order=cfg.other_order,
+            ceeb_non_residential_order=cfg.nonliving_order,
+        ),
     )
 
     merged = result["merged_data"].sort_values("merged_id").reset_index(drop=True)

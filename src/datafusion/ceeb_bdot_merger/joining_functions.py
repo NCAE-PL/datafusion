@@ -1,12 +1,24 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import dataclass
 
 import pandas as pd
 
 from .constants import ColumnNames
 from .helpers import _create_address_key, _validate_columns_exist
 from .string_distance import NGramConfig, NGramCosineMatcher
+
+
+def _normalize_text(values: pd.Series) -> pd.Series:
+    """Normalize text values used for address matching."""
+    return (
+        values.astype("string")
+        .str.replace(" ", "", regex=False)
+        .str.lower()
+        .str.replace(r"^al\.", "aleja", regex=True)
+        .str.strip()
+    )
 
 
 def prepare_data_to_join(input_data: pd.DataFrame, street_var: str, number_var: str) -> pd.DataFrame:
@@ -36,17 +48,11 @@ def prepare_data_to_join(input_data: pd.DataFrame, street_var: str, number_var: 
     prepared_data = input_data.copy()
     # Keep the source street spelling while using one normalized representation
     # to build the deterministic address key.
-    street_values = prepared_data.get(street_var, pd.Series(["" for _ in range(len(prepared_data))]))
-    normalized_streets = (
-        street_values.astype(str)
-        .str.replace(" ", "", regex=False)
-        .str.lower()
-        .str.replace(r"^al\.", "aleja", regex=True)
-        .str.strip()
-    )
+    street_values = prepared_data.get(street_var, pd.Series("", index=prepared_data.index, dtype="string"))
+    normalized_streets = _normalize_text(street_values)
     # numer lower
     if number_var in prepared_data.columns:
-        prepared_data[number_var] = prepared_data[number_var].astype(str).str.lower()
+        prepared_data[number_var] = prepared_data[number_var].astype("string").str.lower()
     else:
         prepared_data[number_var] = ""
     # use helper to create a predictable address key
@@ -182,9 +188,7 @@ def similarity_join(
     # uses a weighted unigram/bigram cosine distance: 2/3 for the first n-gram
     # size and 1/3 for the second, with an independent threshold for each.
     building_streets = building_target_data[street_var].astype(str)
-    normalized_building_streets = (
-        building_streets.str.replace(" ", "", regex=False).str.lower().str.replace(r"^al\.", "aleja", regex=True)
-    )
+    normalized_building_streets = _normalize_text(building_streets)
     street_lookup = dict(zip(normalized_building_streets, building_streets, strict=False))
     unique_streets = pd.unique(normalized_building_streets.dropna())
 
@@ -195,7 +199,7 @@ def similarity_join(
             NGramConfig(string_param2, 1 / 3, threshold2),
         ]
     ).fit(unique_streets)
-    normalized_queries = ceeb_working_data[street_var].astype(str).str.replace(" ", "", regex=False).str.lower()
+    normalized_queries = _normalize_text(ceeb_working_data[street_var])
     normalized_matches = {q: matcher.best_match(q)[0] for q in pd.unique(normalized_queries.dropna())}
     ceeb_working_data["__matched_street_key__"] = normalized_queries.map(normalized_matches)
     ceeb_working_data[ColumnNames.ULICA_SIM] = ceeb_working_data["__matched_street_key__"].map(street_lookup)
@@ -327,7 +331,57 @@ def magic_join(
     }
 
 
-# Correction routines (imperio and helpers) unchanged
+def _filter_inclusive(
+    input_data: pd.DataFrame,
+    building_type_order: Iterable[str],
+    building_type_var: str,
+    unique_key_var: str,
+    ceeb_building_type_var: str,
+    filter_value: str | Iterable[str],
+) -> list[pd.DataFrame]:
+    """Select records matching a CEEB type in the requested BDOT order."""
+    filter_values = [filter_value] if isinstance(filter_value, str) else list(filter_value)
+    remaining = input_data.loc[input_data[ceeb_building_type_var].isin(filter_values)].copy()
+    filtered_records = []
+    for building_type in building_type_order:
+        current_records = (
+            remaining.copy()
+            if building_type == "others"
+            else remaining.loc[remaining[building_type_var] == building_type].copy()
+        )
+        if current_records.empty:
+            continue
+        filtered_records.append(current_records)
+        remaining = remaining.loc[~remaining[unique_key_var].isin(current_records[unique_key_var])].copy()
+        if remaining.empty:
+            break
+    return filtered_records
+
+
+def _filter_exclusive(
+    input_data: pd.DataFrame,
+    building_type_order: Iterable[str],
+    building_type_var: str,
+    unique_key_var: str,
+) -> list[pd.DataFrame]:
+    """Select records outside progressively smaller BDOT type sets."""
+    remaining = input_data.copy()
+    building_types = list(building_type_order)
+    filtered_records = []
+    for index in range(len(building_types) + 1):
+        remaining_types = building_types[index:]
+        current_records = (
+            remaining.copy()
+            if len(remaining_types) == 1
+            else remaining.loc[~remaining[building_type_var].isin(remaining_types)].copy()
+        )
+        if current_records.empty:
+            continue
+        filtered_records.append(current_records)
+        remaining = remaining.loc[~remaining[unique_key_var].isin(current_records[unique_key_var])].copy()
+        if remaining.empty:
+            break
+    return filtered_records
 
 
 def _filter_by_building_type(
@@ -366,45 +420,19 @@ def _filter_by_building_type(
     pd.DataFrame
         Filtered dataframe.
     """
-    filtered_records = []
     if inclusive:
         if ceeb_building_type_var is None or filter_value is None:
             raise ValueError("`ceeb_building_type_var` and `filter_value` are required for inclusive mode.")
-        filtered_subset = input_data.loc[
-            input_data[ceeb_building_type_var].isin(
-                [filter_value] if isinstance(filter_value, str) else list(filter_value)
-            )
-        ].copy()
-        for building_type in building_type_order:
-            if building_type != "others":
-                current_records = filtered_subset.loc[filtered_subset[building_type_var] == building_type].copy()
-            else:
-                current_records = filtered_subset.copy()
-            if not current_records.empty:
-                filtered_records.append(current_records)
-                filtered_subset = filtered_subset.loc[
-                    ~filtered_subset[unique_key_var].isin(current_records[unique_key_var])
-                ].copy()
-            if filtered_subset.empty:
-                break
-    else:  # Exclusive mode
-        filtered_subset = input_data.copy()
-        building_order_list = [""] + list(building_type_order)
-        while len(building_order_list) > 0:
-            building_order_list = building_order_list[1:]
-            if len(building_order_list) != 1:
-                current_records = filtered_subset.loc[
-                    ~filtered_subset[building_type_var].isin(building_order_list)
-                ].copy()
-            else:
-                current_records = filtered_subset.copy()
-            if not current_records.empty:
-                filtered_records.append(current_records)
-                filtered_subset = filtered_subset.loc[
-                    ~filtered_subset[unique_key_var].isin(current_records[unique_key_var])
-                ].copy()
-            if filtered_subset.empty:
-                break
+        filtered_records = _filter_inclusive(
+            input_data,
+            building_type_order,
+            building_type_var,
+            unique_key_var,
+            ceeb_building_type_var,
+            filter_value,
+        )
+    else:
+        filtered_records = _filter_exclusive(input_data, building_type_order, building_type_var, unique_key_var)
 
     return (
         pd.concat(filtered_records, axis=0, ignore_index=True)
@@ -413,23 +441,30 @@ def _filter_by_building_type(
     )
 
 
+@dataclass(frozen=True)
+class ImperioConfig:
+    """Configuration required to correct address-based building matches."""
+
+    building_columns: Iterable[str] | None
+    declaration_type_var: str
+    residential_indicators: Iterable[str]
+    non_residential_indicators: Iterable[str]
+    address_key: str
+    merged_id_var: str
+    building_building_type_var: str
+    ceeb_building_type_var: str
+    ceeb_single_family_value: str
+    ceeb_collective_residence_value: str
+    ceeb_multi_family_value: str
+    ceeb_multi_family_order: Iterable[str]
+    ceeb_single_family_order: Iterable[str]
+    ceeb_collective_residence_order: Iterable[str]
+    ceeb_non_residential_order: Iterable[str]
+
+
 def imperio(
     merged_input_data: pd.DataFrame,
-    building_columns,
-    declaration_type_var: str,
-    residential_indicators,
-    non_residential_indicators,
-    address_key: str,
-    merged_id_var: str,
-    building_building_type_var: str,
-    ceeb_building_type_var: str,
-    ceeb_single_family_value: str,
-    ceeb_collective_residence_value: str,
-    ceeb_multi_family_value: str,
-    ceeb_multi_family_order,
-    ceeb_single_family_order,
-    ceeb_collective_residence_order,
-    ceeb_non_residential_order,
+    config: ImperioConfig,
 ) -> dict[str, pd.DataFrame]:
     """
     Correction of merged data based on building type.
@@ -445,45 +480,8 @@ def imperio(
     ----------
     merged_input_data : pd.DataFrame
         Input dataframe.
-    building_columns : list
-        Column names in building data.
-    declaration_type_var : str
-        Column name that points to declaration type.
-    residential_indicators : list
-        Feature value in declaration_type_var, which indicate declaration
-        for residential building.
-    non_residential_indicators : list
-        Feature value in declaration_type_var, which indicate declaration
-        for non-residential building.
-    address_key : str
-        bdot_key column.
-    merged_id_var : str
-        merged_id column.
-    building_building_type_var : str
-        Column name that points building type in building data.
-    ceeb_building_type_var : str
-        Column name that points to building type in CEEB.
-    ceeb_single_family_value : str
-        Feature value, which describe single family house in
-        CEEB data.
-    ceeb_collective_residence_value : str
-        Feature value, which describe collective residence building in
-        CEEB data.
-    ceeb_multi_family_value : str
-        Feature value, which describe multi family house in
-        CEEB data.
-    ceeb_multi_family_order : list
-        The order in which the correction is to take place for
-        multi family house.
-    ceeb_single_family_order : list
-        The order in which the correction is to take place for
-        single family house.
-    ceeb_collective_residence_order : list
-        Order in which the correction is to take place for
-        collective building.
-    ceeb_non_residential_order : list
-        The order in which the correction is to take place for
-        non-residential building.
+    config : ImperioConfig
+        Settings controlling the correction.
 
     Returns
     -------
@@ -492,10 +490,10 @@ def imperio(
     """
     # Split living vs non-living by declaration
     residential_data = merged_input_data.loc[
-        merged_input_data[declaration_type_var].isin(list(residential_indicators))
+        merged_input_data[config.declaration_type_var].isin(list(config.residential_indicators))
     ].copy()
     non_residential_data = merged_input_data.loc[
-        ~merged_input_data[declaration_type_var].isin(list(residential_indicators))
+        ~merged_input_data[config.declaration_type_var].isin(list(config.residential_indicators))
     ].copy()
 
     # Normalize CEEB building type: set to 'inny' when NA or in ceeb_collective_residence_value
@@ -504,51 +502,51 @@ def imperio(
         normalized_series = normalized_series.where(~normalized_series.isna(), other="inny")
         normalized_series = normalized_series.where(
             ~normalized_series.isin(
-                [ceeb_collective_residence_value]
-                if isinstance(ceeb_collective_residence_value, str)
-                else list(ceeb_collective_residence_value)
+                [config.ceeb_collective_residence_value]
+                if isinstance(config.ceeb_collective_residence_value, str)
+                else list(config.ceeb_collective_residence_value)
             ),
             other="inny",
         )
         return normalized_series
 
-    if ceeb_building_type_var in residential_data.columns:
-        residential_data[ceeb_building_type_var] = _normalize_ceeb_building_type(
-            residential_data[ceeb_building_type_var]
+    if config.ceeb_building_type_var in residential_data.columns:
+        residential_data[config.ceeb_building_type_var] = _normalize_ceeb_building_type(
+            residential_data[config.ceeb_building_type_var]
         )
     # Build parts
     single_family_houses = _filter_by_building_type(
         residential_data,
-        building_type_order=list(ceeb_single_family_order),
-        building_type_var=building_building_type_var,
-        ceeb_building_type_var=ceeb_building_type_var,
-        filter_value=ceeb_single_family_value,
-        unique_key_var=address_key,
+        building_type_order=list(config.ceeb_single_family_order),
+        building_type_var=config.building_building_type_var,
+        ceeb_building_type_var=config.ceeb_building_type_var,
+        filter_value=config.ceeb_single_family_value,
+        unique_key_var=config.address_key,
         inclusive=True,
     )
     multi_family_houses = _filter_by_building_type(
         residential_data,
-        building_type_order=list(ceeb_multi_family_order),
-        building_type_var=building_building_type_var,
-        ceeb_building_type_var=ceeb_building_type_var,
-        filter_value=ceeb_multi_family_value,
-        unique_key_var=address_key,
+        building_type_order=list(config.ceeb_multi_family_order),
+        building_type_var=config.building_building_type_var,
+        ceeb_building_type_var=config.ceeb_building_type_var,
+        filter_value=config.ceeb_multi_family_value,
+        unique_key_var=config.address_key,
         inclusive=True,
     )
     other_residential = _filter_by_building_type(
         residential_data,
-        building_type_order=list(ceeb_collective_residence_order),
-        building_type_var=building_building_type_var,
-        ceeb_building_type_var=ceeb_building_type_var,
+        building_type_order=list(config.ceeb_collective_residence_order),
+        building_type_var=config.building_building_type_var,
+        ceeb_building_type_var=config.ceeb_building_type_var,
         filter_value="inny",
-        unique_key_var=address_key,
+        unique_key_var=config.address_key,
         inclusive=True,
     )
     non_residential_buildings = _filter_by_building_type(
         input_data=non_residential_data,
-        building_type_order=list(ceeb_non_residential_order),
-        building_type_var=building_building_type_var,
-        unique_key_var=address_key,
+        building_type_order=list(config.ceeb_non_residential_order),
+        building_type_var=config.building_building_type_var,
+        unique_key_var=config.address_key,
         inclusive=False,
     )
     corrected_merged_data = pd.concat(
@@ -562,10 +560,14 @@ def imperio(
         ignore_index=True,
     )
     corrected_non_merged_data = merged_input_data.loc[
-        ~merged_input_data[merged_id_var].isin(corrected_merged_data.get(merged_id_var, pd.Series(dtype=str)))
+        ~merged_input_data[config.merged_id_var].isin(
+            corrected_merged_data.get(config.merged_id_var, pd.Series(dtype="string"))
+        )
     ].copy()
     corrected_non_merged_data = (
-        corrected_non_merged_data[list(building_columns)] if building_columns is not None else corrected_non_merged_data
+        corrected_non_merged_data[list(config.building_columns)]
+        if config.building_columns is not None
+        else corrected_non_merged_data
     )
     return {
         "merged_data": corrected_merged_data,
@@ -576,4 +578,5 @@ def imperio(
 __all__ = [
     "magic_join",
     "imperio",
+    "ImperioConfig",
 ]
