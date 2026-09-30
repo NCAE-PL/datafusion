@@ -8,10 +8,11 @@ class AddressConfig(BaseModel):
     layer_name: str
     tmp_table_name: str
     tmp_table_schema: str = "tmp"
-    geometry_column_name: str = "msgeometry"
+    geometry_column_name: str = "geometria"
     wfs_version: str = "2.0.0"
     timeout: int = 600
     srid: int = 2180
+    page_size: int = 10_000
 
     model_config = {"extra": "forbid"}
 

@@ -95,6 +95,24 @@ class MergeReader:
         ceeb_classes = self._load_ceeb_dataframe(TABLE_CEEB_CLASSES)
         buildings_report = self._load_buildings_report()
 
+        # quality data check for merge process.
+        # If prg is empty or downloaded from different area
+        # then building_report in ulica (and numer_porzadkowy) will also be empty and
+        # merge will be impossible to perform (errors)
+        if (
+            buildings_report.empty
+            or "ulica" not in buildings_report.columns
+            or not buildings_report["ulica"].notna().any()
+        ):
+            _logger.error(
+                "\n\nQuality data check failed. There is no data in ulica variable. "
+                "Merge procedure cant be performed. Procedure is aborted.\n"
+            )
+            raise RuntimeError(
+                "Quality data check failed. There is no data in ulica variable. "
+                "Merge procedure cant be performed. Procedure is aborted."
+            )
+
         # Pull config shortcuts
         ceeb_params = self.config.ceeb_params
         bdot_params = self.config.bdot_params
