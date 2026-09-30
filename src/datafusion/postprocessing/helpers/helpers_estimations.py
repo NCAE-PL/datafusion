@@ -326,7 +326,8 @@ def raking_calibration(
         targets : mapping feature_column → target total.
         max_iterations : maximum number of raking iterations.
         tolerance : convergence threshold on weight changes.
-        bounds : optional lower/upper bounds for weights.
+        bounds : optional lower/upper bounds for g = w / w0 (relative adjustment),
+            applied as w = w0 * clip(g, lower, upper).
 
     Returns:
         calibrated weights aligned with dataframe index.
@@ -339,7 +340,15 @@ def raking_calibration(
         context="raking_calibration",
     )
 
-    weights = dataframe[base_weight_column].astype(float).to_numpy(copy=True)
+    effective_bounds: tuple[float, float] | None = None
+    if bounds is not None:
+        lower_bound, upper_bound = float(bounds[0]), float(bounds[1])
+        if np.isfinite(lower_bound) or np.isfinite(upper_bound):
+            effective_bounds = (lower_bound, upper_bound)
+
+    base_weights = dataframe[base_weight_column].astype(float).to_numpy(copy=True)
+    base_weights = np.where(np.isfinite(base_weights), base_weights, 0.0)
+    weights = base_weights.copy()
     if feature_columns:
         feature_matrix = dataframe[feature_columns].astype(float).to_numpy(copy=False)
         target_vector = np.array([targets.get(column, 0.0) for column in feature_columns], dtype=float)
@@ -354,17 +363,27 @@ def raking_calibration(
                 target_value = float(target_vector[j])
                 if current_sum <= 0 or target_value <= 0:
                     continue
-                ratio = target_value / current_sum
-                mask = column_values > 0
-                weights[mask] *= ratio
+                adjustment_ratio = target_value / current_sum
+                mask = (column_values > 0) & (base_weights > 0) & np.isfinite(base_weights)
+                # check if g_ratio exceeds given bounds, if yes then replace with bound value for target record
+                # important: without bounds adjustment_ratio is scalar, with it will became g_ratio vector
+                if effective_bounds is not None:
+                    lower_bound, upper_bound = effective_bounds
+                    with np.errstate(divide="ignore", invalid="ignore"):
+                        # g_ratio of IPF in current iteration
+                        g_ratio = weights[mask] * adjustment_ratio / base_weights[mask]
+                    g_ratio = np.clip(g_ratio, lower_bound, upper_bound)
+                    # inside if g_ratio is used so calculation needs to be performed on base_weight;
+                    # outside (without boundaries) standard ipf step is performed,
+                    # so calculations are based on weight[mask] (current weight).
+                    weights[mask] = base_weights[mask] * g_ratio
+                else:
+                    weights[mask] *= adjustment_ratio
 
-                if bounds is not None:
-                    lower_bound, upper_bound = bounds
-                    if np.isfinite(lower_bound):
-                        weights[mask] = np.maximum(weights[mask], lower_bound)
-                    if np.isfinite(upper_bound):
-                        weights[mask] = np.minimum(weights[mask], upper_bound)
-
+            # if there will be problems with convergence than stop conditions should be:
+            # max_error = max(abs(current_total_j - target_j) / target_j) for j in calibration_variables
+            # if max_error < tolerance:
+            #   break
             if np.max(np.abs(weights - previous_weights)) < tolerance:
                 break
 

@@ -178,9 +178,9 @@ class ParamsConfig(BaseModel):
     calib_wiel: bool = False
     calib_gas: bool = True
     calib_wiek: bool = False
-    heat_strat: str = "h3_connectivity"
+    heat_strat: str = "heat_connected"
     h3: str = "h3_7"
-    gus_factor: float = 0.8403
+    gus_factor: float = 1
     hex_size: float = 0.65
     electric_h: float = 0.95
     heat_pump: float = 3.0

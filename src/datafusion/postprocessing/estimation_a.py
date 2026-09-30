@@ -128,7 +128,7 @@ class EstimationA:
         if not termo_dataframe.empty:
             require_columns(
                 termo_dataframe,
-                [self.usable_area_column, self.building_type_column],
+                [self.usable_area_column, self.building_type_column, self.weight_column],
                 context="compute_latent_area – termo",
             )
 

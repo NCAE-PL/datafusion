@@ -5,6 +5,7 @@ import click
 from sqlalchemy.engine import Engine
 
 from datafusion.configs.address_config import AddressConfig
+from datafusion.configs.borders_config import BordersConfig
 from datafusion.configs.config import Config
 from datafusion.constants import CONFIG_PATH
 from datafusion.database.db_settings import DBSettings
@@ -23,15 +24,18 @@ class AddressRunner(Runner):
     def __init__(
         self,
         config: AddressConfig,
+        borders_config: BordersConfig,
         engine: Engine,
         db_settings: DBSettings,
     ) -> None:
         super().__init__(config=config, engine=engine)
+        self.borders_config = borders_config
         self.db_settings = db_settings
 
     def run(self) -> None:
         AddressReader(
             config=self.config,
+            borders_config=self.borders_config,
             db_engine=self.engine,
             db_settings=self.db_settings,
         ).run()
@@ -44,6 +48,7 @@ def address_runner(config: Config):
     db_settings = DBSettings()
     AddressRunner(
         config=config.address,
+        borders_config=config.borders,
         engine=engine,
         db_settings=db_settings,
     ).run()

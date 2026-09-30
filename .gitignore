@@ -144,3 +144,4 @@ input/*
 !input/.gitkeep
 graphify-out/cache
 datafusion_input/data_zefir
+local

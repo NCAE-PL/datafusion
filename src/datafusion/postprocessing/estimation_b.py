@@ -103,7 +103,10 @@ class EstimationB:
                 context="EstimationB.compute_latent_area – termo",
             )
 
-        operat_dataframe[self.weight_column] = operat_dataframe.get(self.weight_column, 1.0).fillna(1.0)
+        if self.weight_column in operat_dataframe.columns:
+            operat_dataframe[self.weight_column] = operat_dataframe[self.weight_column].fillna(1.0)
+        else:
+            operat_dataframe[self.weight_column] = 1.0
 
         operat_dataframe = operat_dataframe[
             operat_dataframe[self.building_type_column].isin(self.building_types)
@@ -478,13 +481,13 @@ class EstimationB:
             "cwu_"
             + termo_dataframe[self.building_type_column].astype(str)
             + "_"
-            + termo_dataframe[self.hot_water_column].astype(str)
+            + termo_dataframe[self.hot_water_column].astype(str).str.replace(" ", "_", regex=False)
         )
         termo_dataframe["rodzaj_centralne"] = (
             "centralne_"
             + termo_dataframe[self.building_type_column].astype(str)
             + "_"
-            + termo_dataframe[self.central_heating_column].astype(str)
+            + termo_dataframe[self.central_heating_column].astype(str).str.replace(" ", "_", regex=False)
         )
 
         for name_column in ["rodzaj_cwu", "rodzaj_centralne"]:
