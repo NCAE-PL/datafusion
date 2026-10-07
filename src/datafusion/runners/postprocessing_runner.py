@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import json
 import logging
 import sys
 from pathlib import Path
 
 import click
+import pandas as pd
 from sqlalchemy.engine import Engine
 
 from datafusion.configs.config import Config
@@ -204,6 +206,7 @@ class Postprocessing(Runner):
         self.db_settings = db_settings
         self.gui_mode = gui_mode
         self.force_from_start = force_from_start
+        self._global_values: pd.DataFrame | None = None
 
     def _load_state(self) -> dict | None:
         """Load postprocessing state from database."""
@@ -211,13 +214,29 @@ class Postprocessing(Runner):
 
     def _save_state(self, step: int, status: str) -> None:
         """Save postprocessing state to database."""
+        checkpoint_data = None
+        if status == "paused" and self._global_values is not None:
+            serialized = self._global_values.to_json(orient="records", double_precision=15)
+            assert serialized is not None
+            checkpoint_data = {"global_values": json.loads(serialized)}
         save_process_state(
             process_name=self.PROCESS_NAME,
             terc=self.config.terc,
             step=step,
             status=status,
             engine=self.engine,
+            checkpoint_data=checkpoint_data,
         )
+
+    def _restore_global_values(self, state: dict) -> pd.DataFrame:
+        """Restore the calibration snapshot from the database checkpoint."""
+        records = state.get("global_values")
+        if records is None:
+            raise RuntimeError(
+                "Paused postprocessing has no global-values snapshot. "
+                "Restart postprocessing with force_from_start=True."
+            )
+        return pd.DataFrame.from_records(records, columns=["global_par", "global_value"])
 
     def run(self) -> bool:
         _logger.info("Postprocessing started")
@@ -236,7 +255,8 @@ class Postprocessing(Runner):
             run_creating_operat_losowania(self.engine, self.config)
 
             _logger.info("Step 2/6: find_global_values...")
-            global_values = run_find_global_values(self.engine, self.config, output_dir)
+            global_values = run_find_global_values(self.engine, self.config)
+            self._global_values = global_values
 
             _logger.info("Step 3/6: sampling_miasta...")
             run_sampling_miasta(output_dir, self.engine, self.config)
@@ -256,7 +276,9 @@ class Postprocessing(Runner):
         else:
             if not self.gui_mode and not _validate_resumed_inventory(input_dir, output_dir):
                 return False
-            global_values = run_find_global_values(self.engine, self.config, output_dir)
+            assert state is not None
+            global_values = self._restore_global_values(state)
+            self._global_values = global_values
 
         _logger.info("Step 4/6: assign_termo_class...")
         run_assign_termo_class(input_dir, self.engine, self.config)

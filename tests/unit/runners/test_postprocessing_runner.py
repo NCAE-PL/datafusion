@@ -43,7 +43,7 @@ def test_postprocessing_run_pauses_after_step_three_in_gui_mode(monkeypatch, tmp
     monkeypatch.setattr(
         postprocessing_runner_module,
         "run_find_global_values",
-        lambda *args: calls.append("step2") or {"global": 1},
+        lambda *args: calls.append("step2") or pd.DataFrame({"global_par": ["area"], "global_value": [1.0]}),
     )
     monkeypatch.setattr(postprocessing_runner_module, "run_sampling_miasta", lambda *args: calls.append("step3"))
     monkeypatch.setattr(postprocessing_runner_module, "run_assign_termo_class", lambda *args: calls.append("step4"))
@@ -73,11 +73,18 @@ def test_postprocessing_run_resumes_from_paused_state(monkeypatch, tmp_path) -> 
     calls: list[str] = []
     saved_states: list[tuple[int, str]] = []
 
-    monkeypatch.setattr(postprocessing_runner_module.Postprocessing, "_load_state", lambda self: {"status": "paused"})
+    def fail_recalculation(*args) -> None:
+        raise AssertionError("Resumed runs must use the checkpoint snapshot")
+
+    monkeypatch.setattr(
+        postprocessing_runner_module.Postprocessing,
+        "_load_state",
+        lambda self: {"status": "paused", "global_values": [{"global_par": "area", "global_value": 1.0}]},
+    )
     monkeypatch.setattr(
         postprocessing_runner_module,
         "run_find_global_values",
-        lambda *args: calls.append("step2") or {"global": 1},
+        fail_recalculation,
     )
     monkeypatch.setattr(postprocessing_runner_module, "run_assign_termo_class", lambda *args: calls.append("step4"))
     monkeypatch.setattr(postprocessing_runner_module, "run_estimation_a", lambda *args: calls.append("step5a"))
@@ -97,7 +104,7 @@ def test_postprocessing_run_resumes_from_paused_state(monkeypatch, tmp_path) -> 
     )
     assert runner.run() is True
 
-    assert calls == ["step2", "step4", "step5a", "step5b", "step6"]
+    assert calls == ["step4", "step5a", "step5b", "step6"]
     assert saved_states == [(6, "completed")]
 
 
@@ -115,7 +122,7 @@ def test_postprocessing_run_force_from_start_ignores_paused_state(monkeypatch, t
     monkeypatch.setattr(
         postprocessing_runner_module,
         "run_find_global_values",
-        lambda *args: calls.append("step2") or {"global": 1},
+        lambda *args: calls.append("step2") or pd.DataFrame({"global_par": ["area"], "global_value": [1.0]}),
     )
     monkeypatch.setattr(postprocessing_runner_module, "run_sampling_miasta", lambda *args: calls.append("step3"))
     monkeypatch.setattr(
@@ -164,7 +171,7 @@ def test_postprocessing_run_interactive_checkpoint_validates_and_resumes(monkeyp
     monkeypatch.setattr(
         postprocessing_runner_module,
         "run_find_global_values",
-        lambda *args: calls.append("step2") or {"global": 1},
+        lambda *args: calls.append("step2") or pd.DataFrame({"global_par": ["area"], "global_value": [1.0]}),
     )
     monkeypatch.setattr(postprocessing_runner_module, "run_sampling_miasta", lambda *args: calls.append("step3"))
     monkeypatch.setattr(postprocessing_runner_module, "run_assign_termo_class", lambda *args: calls.append("step4"))
@@ -203,7 +210,7 @@ def test_postprocessing_run_interactive_checkpoint_quit_returns_paused(monkeypat
     monkeypatch.setattr(
         postprocessing_runner_module,
         "run_find_global_values",
-        lambda *args: calls.append("step2") or {"global": 1},
+        lambda *args: calls.append("step2") or pd.DataFrame({"global_par": ["area"], "global_value": [1.0]}),
     )
     monkeypatch.setattr(postprocessing_runner_module, "run_sampling_miasta", lambda *args: calls.append("step3"))
     monkeypatch.setattr("sys.stdin.isatty", lambda: True)
@@ -220,7 +227,7 @@ def test_postprocessing_run_noninteractive_pauses_without_prompt(monkeypatch, tm
 
     monkeypatch.setattr(postprocessing_runner_module.Postprocessing, "_load_state", lambda self: None)
     monkeypatch.setattr(postprocessing_runner_module, "run_creating_operat_losowania", lambda *args: None)
-    monkeypatch.setattr(postprocessing_runner_module, "run_find_global_values", lambda *args: {})
+    monkeypatch.setattr(postprocessing_runner_module, "run_find_global_values", lambda *args: pd.DataFrame())
     monkeypatch.setattr(postprocessing_runner_module, "run_sampling_miasta", lambda *args: None)
     monkeypatch.setattr("sys.stdin.isatty", lambda: False)
 

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -9,13 +8,17 @@ import pandas as pd
 from sqlalchemy.engine import Engine
 
 from datafusion.configs.postprocessing_config import PostprocessingConfig
-from datafusion.constants import COLUMN_BUILDING_TYPE, TABLE_OPERAT_LOSOWANIA, TABLE_PROCESSED_BDOT
+from datafusion.constants import (
+    COLUMN_BUILDING_TYPE,
+    COLUMN_GAS_CONNECTED,
+    COLUMN_HEAT_CONNECTED,
+    TABLE_OPERAT_LOSOWANIA,
+    TABLE_PROCESSED_BDOT,
+)
 from datafusion.utils.crud import load_dataframe_from_db
 from datafusion.utils.validation import require_columns
 
 _logger = logging.getLogger(__name__)
-
-GLOBAL_VALUES_FILENAME = "global_values.csv"
 
 # ---------------------------
 # Inputs
@@ -177,7 +180,7 @@ def boolean_to_label(series: pd.Series, label_true: str, label_false: str) -> pd
     series_copy = series.copy()
     result = pd.Series(pd.NA, index=series_copy.index, dtype="object")
     result[series_copy] = label_true
-    result[not series_copy] = label_false
+    result[~series_copy] = label_false
     return result
 
 
@@ -250,17 +253,13 @@ def prepare_sampling_frame(sampling_frame: pd.DataFrame) -> pd.DataFrame:
     )
 
     frame = sampling_frame.copy()
-    to_other_mask = frame[COLUMN_BUILDING_TYPE].isin(["jednorodzinny", "wielorodzinny"]) & (frame["losowania"] == "B")
-    frame.loc[to_other_mask, COLUMN_BUILDING_TYPE] = "inny"
-
     allowed_general = {
         "Budynki mieszkalne jednorodzinne",
         "Budynki o trzech i więcej mieszkaniach",
         "Budynki o dwóch mieszkaniach i wielomieszkaniowe",
     }
-    frame = frame[
-        (frame[COLUMN_BUILDING_TYPE] == "inny") & (frame["nazwa_funkcji_ogolnej"].isin(allowed_general))
-    ].copy()
+    to_other_mask = frame["nazwa_funkcji_ogolnej"].isin(allowed_general) & (frame["losowania"] == "B")
+    frame = frame.loc[to_other_mask].copy()
 
     if frame.empty:
         _logger.warning(
@@ -269,6 +268,7 @@ def prepare_sampling_frame(sampling_frame: pd.DataFrame) -> pd.DataFrame:
         )
         return frame
 
+    frame[COLUMN_BUILDING_TYPE] = "inny"
     frame["latent_area"] = (
         frame["pow_uzytkowa_m2"] * frame["weight"] * frame["wspolczynnik_powierzchni_uzytkowej_do_powierzchni_zabudowy"]
     )
@@ -300,49 +300,39 @@ def aggregate_flag(dataframe: pd.DataFrame, flag_column: str) -> pd.DataFrame:
         f"{flag_column.split('_')[0]}_connect",
         f"{flag_column.split('_')[0]}_disconnect",
     )
-    aggregated["type"] = aggregated[COLUMN_BUILDING_TYPE].astype(str) + "_" + flag_label.astype("string")
+    aggregated["type"] = aggregated[COLUMN_BUILDING_TYPE].astype("string").str.cat(flag_label.astype("string"), sep="_")
     return aggregated[["type", "count", "area"]]
 
 
-def build_residential_area(
-    bdot_prepared: pd.DataFrame,
-    sampling_prepared: pd.DataFrame,
-    key_name: str = "powierzchnia_mieszkalna",
-) -> pd.DataFrame:
+def transform_to_long(dataframe) -> pd.DataFrame:
     """
-    Returns a single row with the total residential floor area (sum of latent_area):
-    - From BDOT: rows where Rodzaj_budynku in {wielorodzinny, jednorodzinny}.
-    - From OPERAT: the entire sampling_prepared dataset (already filtered to general residential).
+    Transform data frame to long format.
     """
-    if bdot_prepared.empty and sampling_prepared.empty:
-        _logger.warning("build_residential_area: both bdot_prepared and sampling_prepared are empty.")
+    key_column = dataframe.columns[0]
 
-    if not bdot_prepared.empty:
-        require_columns(
-            bdot_prepared,
-            [COLUMN_BUILDING_TYPE, "latent_area"],
-            context="build_residential_area – bdot_prepared",
-        )
-    if not sampling_prepared.empty:
-        require_columns(
-            sampling_prepared,
-            ["latent_area"],
-            context="build_residential_area – sampling_prepared",
-        )
-
-    residential_mask_bdot = (
-        bdot_prepared[COLUMN_BUILDING_TYPE].isin(["wielorodzinny", "jednorodzinny"])
-        if not bdot_prepared.empty
-        else pd.Series([], dtype=bool)
+    dataframe = dataframe.melt(
+        id_vars=key_column, value_vars=["count", "area"], var_name="temp_name", value_name="global_value"
     )
-    area_bdot = float(bdot_prepared.loc[residential_mask_bdot, "latent_area"].sum()) if not bdot_prepared.empty else 0.0
-    area_sampling = float(sampling_prepared["latent_area"].sum()) if not sampling_prepared.empty else 0.0
+    dataframe["global_par"] = dataframe["type"] + "_" + dataframe["temp_name"]
 
-    total_area = area_bdot + area_sampling
-    output = pd.DataFrame(
-        {"global_par": [key_name], "global_value": [total_area]},
-        dtype="object",
-    )
+    return dataframe[["global_par", "global_value"]]
+
+
+def calculate_global_values(feature_columns: list[str], source_dataframes: list[pd.DataFrame]) -> pd.DataFrame:
+    """
+    Calculate population values based on given tables and features. Tables should be disjoint in terms of data - each
+    subsequent table contains new information compared to the previous ones.
+    Returns a dataframe in long format with aggregated information from tables based on features.
+    """
+    results = []
+
+    for df in source_dataframes:
+        for feature in feature_columns:
+            aggregated = aggregate_flag(df, feature)
+            transformed = transform_to_long(aggregated)
+            results.append(transformed)
+
+    output = pd.concat(results, ignore_index=True).groupby("global_par", as_index=False)["global_value"].sum()
     return output
 
 
@@ -354,7 +344,6 @@ def build_residential_area(
 def run_find_global_values(
     engine: Engine,
     config: PostprocessingConfig,
-    output_dir: Path | None = None,
 ) -> pd.DataFrame:
     """
     Compute global residential-area values using BDOT and sampling frames.
@@ -362,18 +351,10 @@ def run_find_global_values(
     Args:
         engine: SQLAlchemy engine for database connection.
         config: PostprocessingConfig instance.
-        output_dir: Optional output directory for caching results to CSV.
 
     Returns:
         DataFrame with global values.
     """
-    cache_path = None
-    if output_dir:
-        cache_path = output_dir / GLOBAL_VALUES_FILENAME
-        if cache_path.exists():
-            _logger.info("Loading global_values from cached file: %s", cache_path)
-            return pd.read_csv(cache_path)
-
     params = config.params
     gus_factor = float(params.gus_factor)
 
@@ -382,15 +363,11 @@ def run_find_global_values(
     bdot_prepared = prepare_bdot_frame(bdot_frame, gus_factor=gus_factor)
     sampling_prepared = prepare_sampling_frame(sampling_frame)
 
-    output = build_residential_area(
-        bdot_prepared,
-        sampling_prepared,
-        key_name="powierzchnia_mieszkalna",
-    )
+    source_dataframe = [bdot_prepared, sampling_prepared]
 
-    if cache_path:
-        output.to_csv(cache_path, index=False)
-        _logger.info("Cached global_values to: %s", cache_path)
+    feature_columns = [COLUMN_HEAT_CONNECTED, COLUMN_GAS_CONNECTED]
+
+    output = calculate_global_values(feature_columns, source_dataframe)
 
     _logger.info("Computed find_global_values - returning DataFrame.")
     return output

@@ -77,13 +77,14 @@ def save_process_state(
     step: int,
     status: str,
     engine: Engine,
+    checkpoint_data: dict[str, Any] | None = None,
 ) -> None:
-    """Save process state to import_metadata table."""
+    """Save process state and optional checkpoint data, replacing the previous snapshot."""
     try:
         with SessionContext(engine) as session:
             meta = session.query(ImportMetadata).filter(ImportMetadata.table_name == f"{process_name}_{terc}").first()
 
-            data = {"step": step, "status": status}
+            data = {**(checkpoint_data or {}), "step": step, "status": status}
 
             if meta:
                 meta.meta = data
