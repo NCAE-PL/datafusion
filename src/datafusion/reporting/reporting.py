@@ -7,6 +7,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
 from datafusion.configs.global_config import GlobalConfig
+from datafusion.constants import COLUMN_GAS_CONNECTED, COLUMN_HEAT_CONNECTED
 from datafusion.reporting.constants import (
     BUD_UWZGLEDNIANY_POWYZEJ,
     CZY_OGRZEWANY,
@@ -39,6 +40,19 @@ from datafusion.reporting.constants import (
 from datafusion.reporting.utils import get_building_parameters_path
 
 _logger = logging.getLogger(__name__)
+
+
+def _warn_if_connectivity_is_all_false(data: pd.DataFrame, terc: str) -> None:
+    if data.empty:
+        return
+
+    for column in (COLUMN_HEAT_CONNECTED, COLUMN_GAS_CONNECTED):
+        if column in data.columns and all(data[column].eq(False)):
+            _logger.warning(
+                "All values in %s are false for TERC %s. Check the KIUT data.",
+                column,
+                terc,
+            )
 
 
 class ReportError(Exception):
@@ -132,6 +146,8 @@ class Reporting:
             _logger.warning(f"Optimized function failed, trying fallback: {str(e)[:100]}")
             data = self._fetch_from_db("get_gis_data_for_given_terc_safe")
             _logger.info(f"Fallback query completed for TERC {self.config.terc} ")
+
+        _warn_if_connectivity_is_all_false(data, self.config.terc)
 
         # Process the data
         data[FUNKCJA_SZCZEGOLOWA_1] = data[FUNKCJA_SZCZEGOLOWA].str[0]
