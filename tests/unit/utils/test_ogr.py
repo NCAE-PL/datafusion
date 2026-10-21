@@ -69,6 +69,7 @@ def test_ogr_caller(
     bdot_reader: BDOTReader,
     ogr: OgrCaller,
     mock_database_settings: DBSettings,
+    bdot_endpoint_available: None,
 ) -> None:
     test_engine = get_test_engine(mock_database_settings)
     with TemporaryDirectory() as tmp_dir:

@@ -8,7 +8,7 @@ from datafusion.readers.bdot_reader import BDOTReader
 from tests.utils import compare_xmls
 
 
-def test_bdot_fetch_layer(bdot_reader: BDOTReader) -> None:
+def test_bdot_fetch_layer(bdot_reader: BDOTReader, bdot_endpoint_available: None) -> None:
     with TemporaryDirectory() as tmp_dir:
         content = BytesIO(bdot_reader.read(bdot_reader.config.url))
 

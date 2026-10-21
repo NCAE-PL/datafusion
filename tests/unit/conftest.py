@@ -1,4 +1,5 @@
 import pytest
+import requests
 
 from datafusion.configs.bdot_config import BDOTConfig
 from datafusion.database.db_settings import DBSettings
@@ -16,3 +17,14 @@ def bdot_reader(
         engine=get_test_engine(mock_database_settings),
         db_settings=mock_database_settings,
     )
+
+
+@pytest.fixture
+def bdot_endpoint_available(bdot_reader: BDOTReader) -> None:
+    """Skip network-dependent BDOT tests when the external endpoint is unreachable."""
+    url = bdot_reader.config.url
+    assert url is not None
+    try:
+        requests.head(url, timeout=15, allow_redirects=True)
+    except requests.RequestException as exc:
+        pytest.skip(f"BDOT endpoint unreachable: {exc}")
