@@ -22,6 +22,7 @@ from datafusion.postprocessing.helpers.helpers_estimations import (
     survey_weighted_sum_table,
     translate_heat_source_column,
 )
+from datafusion.postprocessing.helpers.helpers_logging import format_table, format_weight_stats, log_block
 from datafusion.utils.crud import save_dataframe_to_db
 from datafusion.utils.validation import require_columns
 
@@ -444,22 +445,8 @@ class EstimationA:
             summary_text = str(self._logit_model_.summary())
         logging.info("Logit model – summary:\n%s", textwrap.indent(summary_text, "  "))
 
-        logging.info(
-            "Propensity: min=%.6f, q1=%.6f, med=%.6f, q3=%.6f, max=%.6f",
-            float(operat_dataframe["non_random_prob"].min()),
-            float(operat_dataframe["non_random_prob"].quantile(0.25)),
-            float(operat_dataframe["non_random_prob"].median()),
-            float(operat_dataframe["non_random_prob"].quantile(0.75)),
-            float(operat_dataframe["non_random_prob"].max()),
-        )
-        logging.info(
-            "Weights 1/p: min=%.6f, q1=%.6f, med=%.6f, q3=%.6f, max=%.6f",
-            float((1 / operat_dataframe["non_random_prob"]).min()),
-            float((1 / operat_dataframe["non_random_prob"]).quantile(0.25)),
-            float((1 / operat_dataframe["non_random_prob"]).median()),
-            float((1 / operat_dataframe["non_random_prob"]).quantile(0.75)),
-            float((1 / operat_dataframe["non_random_prob"]).max()),
-        )
+        log_block("Propensity (non_random_prob) – summary", format_weight_stats(operat_dataframe["non_random_prob"]))
+        log_block("Weights 1/p – summary", format_weight_stats(1 / operat_dataframe["non_random_prob"]))
 
     def build_initial_heat_structure(self) -> None:
         """
@@ -527,10 +514,8 @@ class EstimationA:
         ).reset_index(drop=True)
         self.initial_heat_structure_wide = heat_structure_wide
 
-        logging.info(
-            "Structure (pre-calibration) – TOP 10 rows:\n%s",
-            self.initial_heat_structure_long.head(10).to_string(index=False),
-        )
+        structure_view = self.initial_heat_structure_long.drop(columns=["share_pct"])
+        log_block("Structure (pre-calibration) – Estimation A", format_table(structure_view))
 
     # ───────── Calibration A (operat) ─────────
 
@@ -580,13 +565,9 @@ class EstimationA:
             bounds=bounds,
         )
 
-        logging.info(
-            "Calibration A – weights: min=%.6f, q1=%.6f, med=%.6f, q3=%.6f, max=%.6f",
-            float(sample_dataframe["calib_weight_A"].min()),
-            float(sample_dataframe["calib_weight_A"].quantile(0.25)),
-            float(sample_dataframe["calib_weight_A"].median()),
-            float(sample_dataframe["calib_weight_A"].quantile(0.75)),
-            float(sample_dataframe["calib_weight_A"].max()),
+        log_block(
+            "Calibration A (operat) – weights after raking",
+            format_weight_stats(sample_dataframe["calib_weight_A"]),
         )
 
         central_heating_area = survey_weighted_sum_table(
@@ -771,13 +752,9 @@ class EstimationA:
             bounds=bounds,
         )
 
-        logging.info(
-            "Calibration B – weights: min=%.6f, q1=%.6f, med=%.6f, q3=%.6f, max=%.6f",
-            float(termo_dataframe["calib_weight_B"].min()),
-            float(termo_dataframe["calib_weight_B"].quantile(0.25)),
-            float(termo_dataframe["calib_weight_B"].median()),
-            float(termo_dataframe["calib_weight_B"].quantile(0.75)),
-            float(termo_dataframe["calib_weight_B"].max()),
+        log_block(
+            "Calibration B (termo) – weights after raking",
+            format_weight_stats(termo_dataframe["calib_weight_B"]),
         )
 
         ratio_psu_column = self.h3_estimation_column if self.h3_estimation_column in termo_dataframe.columns else None

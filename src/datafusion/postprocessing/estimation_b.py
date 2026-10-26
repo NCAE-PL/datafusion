@@ -16,6 +16,7 @@ from datafusion.postprocessing.helpers.helpers_estimations import (
     survey_weighted_sum_table,
     translate_heat_source_column,
 )
+from datafusion.postprocessing.helpers.helpers_logging import format_table, format_weight_stats, log_block
 from datafusion.utils.crud import save_dataframe_to_db
 from datafusion.utils.validation import require_columns
 
@@ -368,6 +369,20 @@ class EstimationB:
                 "EstimationB.calibrate_operat_and_build_super_global: no rows with non-NA central heating info."
             )
 
+        precalib_structure = (
+            sample_dataframe.groupby(
+                [self.building_type_column, self.central_heating_column],
+                observed=True,
+                dropna=False,
+            )
+            .apply(lambda d: np.sum(d["latent_area"].astype(float) * d["non_random_weight"].astype(float)))
+            .rename("area")
+            .reset_index()
+            .sort_values([self.building_type_column, "area"], ascending=[True, False])
+            .reset_index(drop=True)
+        )
+        log_block("Structure (pre-calibration) – Estimation B", format_table(precalib_structure))
+
         feature_columns = list(self.calibration_operat.keys())
         for column in feature_columns:
             if column not in sample_dataframe.columns:
@@ -393,13 +408,9 @@ class EstimationB:
             bounds=bounds,
         )
 
-        logging.info(
-            "Calibration of B (operat) – weights: min=%.6f, q1=%.6f, med=%.6f, q3=%.6f, max=%.6f",
-            float(sample_dataframe["calib_weight_operat_B"].min()),
-            float(sample_dataframe["calib_weight_operat_B"].quantile(0.25)),
-            float(sample_dataframe["calib_weight_operat_B"].median()),
-            float(sample_dataframe["calib_weight_operat_B"].quantile(0.75)),
-            float(sample_dataframe["calib_weight_operat_B"].max()),
+        log_block(
+            "Calibration of B (operat) – weights after raking",
+            format_weight_stats(sample_dataframe["calib_weight_operat_B"]),
         )
 
         central_heating_area = survey_weighted_sum_table(
@@ -577,13 +588,9 @@ class EstimationB:
             bounds=bounds,
         )
 
-        logging.info(
-            "Calibration of thermo B – weights: min=%.6f, q1=%.6f, med=%.6f, q3=%.6f, max=%.6f",
-            float(termo_dataframe["calib_weight_B"].min()),
-            float(termo_dataframe["calib_weight_B"].quantile(0.25)),
-            float(termo_dataframe["calib_weight_B"].median()),
-            float(termo_dataframe["calib_weight_B"].quantile(0.75)),
-            float(termo_dataframe["calib_weight_B"].max()),
+        log_block(
+            "Calibration of thermo B – weights after raking",
+            format_weight_stats(termo_dataframe["calib_weight_B"]),
         )
 
         strata_values = termo_dataframe["strata_avg"].unique()
