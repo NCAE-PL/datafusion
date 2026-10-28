@@ -10,15 +10,8 @@ from sqlalchemy.engine import Engine
 
 from datafusion.configs.postprocessing_config import ColumnsConfig, PostprocessingConfig
 from datafusion.constants import TABLE_BUILDING_INVENTORY, TABLE_OPERAT_LOSOWANIA, TABLE_SAMPLED_BUILDINGS
-from datafusion.postprocessing.helpers.helpers_sampling_miasta import (
-    add_latent_area,
-    add_strata_label,
-    apply_filters,
-    fill_power_columns,
-    normalize_size_map,
-    pps_multiway,
-    strata_multiway_cubeish,
-)
+from datafusion.postprocessing.helpers.helpers_sampling_miasta import add_latent_area, apply_filters, fill_power_columns
+from datafusion.postprocessing.helpers.sampling_algorithms import get_sample
 from datafusion.utils.crud import load_dataframe_from_db, save_dataframe_to_db
 from datafusion.utils.validation import require_columns
 
@@ -121,6 +114,9 @@ def summarize_sample_by_kind(
     return grouped.sort_values(["w_share", "w_sum", "n"], ascending=False, ignore_index=True)
 
 
+# in lpm sampling there is no sense to check balance quality
+# not sure we should keep that for future, if (probably not) cube method will be implemented
+# for simplicity library should be removed
 def balance_quality(
     pop_df: pd.DataFrame,
     sample_df: pd.DataFrame,
@@ -197,7 +193,9 @@ def run_sampling_miasta(
     base_directory: Path,
     engine: Engine,
     config: PostprocessingConfig,
+    input_dir: Path,
 ) -> None:
+
     _logger.info("Starting sampling_miasta part.")
     try:
         columns = config.columns
@@ -213,121 +211,9 @@ def run_sampling_miasta(
             raise RuntimeError("run_sampling_miasta: no rows left after applying filters – aborting.")
 
         sampling_frame = fill_power_columns(sampling_frame, columns)
-
-        strata_column = sampling_config.strata_col
-        multiway_columns = sampling_config.multiway_cols
-
-        require_columns(
-            sampling_frame,
-            [strata_column, columns.rodzaj_budynku],
-            context="run_sampling_miasta – base columns",
-        )
-
-        levels_alpha = sorted(sampling_frame[strata_column].dropna().astype(str).unique().tolist())
-        _logger.info("Available building divisions (by filters): %s", levels_alpha)
-
-        building_type_column = columns.rodzaj_budynku
-
-        by_building_kind = (
-            sampling_frame[building_type_column]
-            .astype(str)
-            .str.strip()
-            .str.lower()
-            .replace({"": np.nan})
-            .value_counts(dropna=False)
-            .rename_axis(building_type_column)
-            .reset_index(name="N")
-        )
-
-        _logger.info(
-            "Liczebności wg %s (po filtrach):\n%s",
-            building_type_column,
-            by_building_kind.to_string(index=False),
-        )
-
-        sampling_frame = add_strata_label(sampling_frame, columns)
         sampling_frame = add_latent_area(sampling_frame, columns)
 
-        require_columns(
-            sampling_frame,
-            ["Rodzaj_budynku", "latent_area"],
-            context="run_sampling_miasta – latent summary",
-        )
-
-        latent_summary = (
-            sampling_frame.groupby("Rodzaj_budynku", dropna=False)
-            .agg(
-                N=("Rodzaj_budynku", "size"),
-                latent_sum=("latent_area", "sum"),
-                latent_pos=("latent_area", lambda s: (s > 0).sum()),
-            )
-            .reset_index()
-        )
-        _logger.info("Latent_area per stratum:\n%s", latent_summary.to_string(index=False))
-
-        _logger.info(
-            "CFG sampling.size_by_stratum (raw): %s",
-            sampling_config.size_by_stratum,
-        )
-        _logger.info("CFG sampling.size_vector (raw): %s", sampling_config.size_vector)
-
-        size_map = normalize_size_map(sampling_frame, strata_column, sampling_config.size_by_stratum)
-        _logger.info("size_by_stratum used (normalized): %s", size_map)
-
-        levels = sorted(sampling_frame[strata_column].dropna().astype(str).str.strip().str.lower().unique().tolist())
-        level_fraction_pairs = {level: size_map.get(level, None) for level in levels}
-        _logger.info("Levels → fractions: %s", level_fraction_pairs)
-
-        frame_for_sampling = pps_multiway(
-            data=sampling_frame,
-            strata_col=strata_column,
-            multiway_cols=multiway_columns,
-            size_variable="latent_area",
-            size_by_stratum=size_map,
-            size_vector=sampling_config.size_vector,
-        )
-
-        sampled_frame = strata_multiway_cubeish(
-            data=frame_for_sampling,
-            pik_col="prob",
-            strata_col=strata_column,
-            marginal_strata=multiway_columns,
-            aux_vars=sampling_config.aux_vars,
-            seed=int(sampling_config.cube_seed),
-            iters=int(sampling_config.balance_iters),
-        )
-
-        sample_flag_column = columns.sample_flag
-        if sample_flag_column not in sampled_frame.columns:
-            raise KeyError(f"Missing column '{sample_flag_column}' in sampling result.")
-        sampled_frame = sampled_frame.loc[sampled_frame[sample_flag_column] > (1 - 1e-6)].copy()
-        _logger.info("Liczba wierszy pozostawiona (sample_ind≈1): %d", len(sampled_frame))
-
-        by_building_kind_sample = summarize_sample_by_kind(
-            sampled_frame,
-            kind_col=sampling_config.strata_col or "Rodzaj_budynku",
-            weight_col="latent_area",
-        )
-        _logger.info(
-            "Zestawienie próby wg rodzaju budynku (top 10):\n%s",
-            by_building_kind_sample.head(10).to_string(index=False),
-        )
-
-        df_marg_ratio, df_aux_ratio = balance_quality(
-            pop_df=sampling_frame,
-            sample_df=sampled_frame,
-            marginal_strata=multiway_columns,
-            aux_vars=sampling_config.aux_vars,
-            weight_col="latent_area",
-        )
-        if not df_marg_ratio.empty:
-            _logger.info(
-                "Balans (marginale): średni ratio=%.4f, mediana=%.4f",
-                df_marg_ratio["ratio"].mean(skipna=True),
-                df_marg_ratio["ratio"].median(skipna=True),
-            )
-        if not df_aux_ratio.empty:
-            _logger.info("Balans (aux):\n%s", df_aux_ratio.to_string(index=False))
+        sampled_frame = get_sample(frame=sampling_frame, config=sampling_config, path=input_dir)
 
         inventory_frame = make_inventory_df(sampled_frame.copy(), config, columns)
         inventory_frame = assign_surveyors_by_street(inventory_frame, config, columns)

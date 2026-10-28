@@ -1,8 +1,9 @@
 """Postprocessing configuration models for DataFusion."""
 
 from pathlib import Path
+from typing import Self
 
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 
 class ThresholdsSubConfig(BaseModel):
@@ -85,10 +86,10 @@ class ColumnsConfig(BaseModel):
     geom_wkt: str = "geom_wkt"
     funk_ogolna: str = "nazwa_funkcji_ogolnej"
     rodzaj_budynku: str = "Rodzaj_budynku"
-    centralne: str = "centralne"
+    centralne: str = "centralne"  # should it be "co_source"?
     h3: str = "h3_connectivity"
     h3_estimation: str = "h3_7"
-    cwu: str = "cwu"
+    cwu: str = "cwu"  # should it be "cwu_source"?
     status: str = "status"
     inwentaryzacja_flag: str = "inwentaryzacja"
     lon: str = "longitude_centroid"
@@ -107,8 +108,7 @@ class FiltersConfig(BaseModel):
 class SamplingConfig(BaseModel):
     """Sampling configuration."""
 
-    strata_col: str = "Rodzaj_budynku"
-    multiway_cols: list[str] = ["centralne", "h3_connectivity", "cwu"]
+    strata_col: list[str] = ["Rodzaj_budynku", "co_source"]
     size_by_stratum: dict[str, float] = {
         "jednorodzinny": 0.02,
         "wielorodzinny": 0.03,
@@ -117,10 +117,52 @@ class SamplingConfig(BaseModel):
         "inny": 0.1,
     }
     size_vector: list[float] | None = None
-    aux_vars: list[str] = ["longitude_centroid", "latitude_centroid"]
-    cube_seed: int = 5693
-    float_tol: float = 0.0
-    balance_iters: int = 2000
+    geom_vars: list[str] = ["longitude_centroid", "latitude_centroid"]
+    latitude_column: str = "latitude_centroid"
+    longitude_column: str = "longitude_centroid"
+    lpm_seed: int = 5693
+    use_external_sample: bool = False
+    external_sample_file: str = "input/external_sample.csv"
+    external_pi_column: str = "prob"
+    row_ind: str = "sampling_id"
+    method: str = "lpm1"
+    pps_column: str = "pow_uzytkowa_m2"
+    full_population_threshold: int = 30
+
+    @model_validator(mode="after")
+    def validate_model(self) -> Self:
+        """Validate Params values according to rules in yml_validation.R.
+
+        Raises ValueError with collected messages when validations fail.
+        """
+        errors: list[str] = []
+
+        # full_population_threshold need to be positive number integer number
+        if not isinstance(self.full_population_threshold, int) or (self.full_population_threshold < 0):
+            errors.append("full_population_threshold need to be positive integer number.")
+
+        # strata_col need to be list with length at least 2
+        if not isinstance(self.strata_col, list) or (len(self.strata_col) < 2):
+            errors.append("strata_col need to be list with length at least 2.")
+
+        # strata_col need to have at least two unique strata variables
+        if len(set(self.strata_col)) < 2:
+            errors.append("strata_col need to has at least two unique strata variables")
+
+        # size_by_stratum need to be number between (0,1]
+        for stratum_value, rate in self.size_by_stratum.items():
+            if not 0 < rate <= 1:
+                errors.append(f"Fraction of population for {stratum_value} equal {rate} but allowed range is (0,1]")
+
+        allowed_methods = {"lpm1", "lpm2"}
+        # method need to be one of the allowed sampling methods
+        if self.method not in allowed_methods:
+            errors.append(f"Not allowed method: {self.method!r}. Allowed methods are: {allowed_methods}.")
+
+        if errors:
+            raise ValueError("; ".join(errors))
+
+        return self
 
 
 class InventoryAssignmentConfig(BaseModel):

@@ -82,6 +82,7 @@ include = ["datafusion*"]
 
 [tool.setuptools.package-data]
 datafusion = ["resources/*.xlsx", "resources/*.json", "gui/*.qss"]
+"datafusion.vendor.lpm_sampling" = ["LICENSE", "PROVENANCE.md", "CHANGELOG.md", "VENDOR.md"]
 
 
 [tool.ruff]

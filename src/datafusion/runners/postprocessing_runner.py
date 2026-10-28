@@ -259,7 +259,7 @@ class Postprocessing(Runner):
             self._global_values = global_values
 
             _logger.info("Step 3/6: sampling_miasta...")
-            run_sampling_miasta(output_dir, self.engine, self.config)
+            run_sampling_miasta(output_dir, self.engine, self.config, input_dir)
 
             self._save_state(3, "paused")
             if self.gui_mode:

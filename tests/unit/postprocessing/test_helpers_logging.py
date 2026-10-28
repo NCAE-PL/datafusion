@@ -1,6 +1,7 @@
 import logging
 
 import pandas as pd
+import pytest
 
 from datafusion.postprocessing.helpers.helpers_logging import (
     format_block,
@@ -30,7 +31,10 @@ def test_format_block_empty_body() -> None:
     assert len({len(line) for line in lines}) == 1
 
 
-def test_log_block_emits_single_record(caplog) -> None:
+def test_log_block_emits_single_record(caplog, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Some test modules configure the datafusion logger with propagation disabled.
+    monkeypatch.setattr(logging.getLogger("datafusion"), "propagate", True)
+
     with caplog.at_level(logging.INFO):
         log_block("T", ["a"])
 

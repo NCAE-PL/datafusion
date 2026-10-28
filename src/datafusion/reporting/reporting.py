@@ -92,7 +92,7 @@ class Reporting:
         """
         city_data = self._get_data_from_db()
 
-        with pd.ExcelFile(get_building_parameters_path()) as reader:
+        with pd.ExcelFile(get_building_parameters_path(), engine="openpyxl") as reader:
             params = self.get_parameters_from_template(reader)
             df_funkcja_szczegolowa = pd.read_excel(
                 reader,

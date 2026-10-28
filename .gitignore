@@ -145,3 +145,4 @@ input/*
 graphify-out/cache
 datafusion_input/data_zefir
 local
+.pi

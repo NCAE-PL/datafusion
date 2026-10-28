@@ -2,52 +2,22 @@ import logging
 
 import numpy as np
 import pandas as pd
+from numpy.typing import NDArray
 
 from datafusion.configs.postprocessing_config import ColumnsConfig, PostprocessingConfig
-from datafusion.postprocessing.helpers.r_sampling_algorithms import inclusion_probabilities
 from datafusion.utils.validation import require_columns
 
 logger = logging.getLogger(__name__)
 
+# I moved all (worthed) function from r_sampling here
+# r_sampling i have changed name to sampling_algorithms
+# and it has all new function
+# here are some functions, which can be removed
+# mostly related to wrong implemention of cube method
+
 # ---------------------------
 # Preprocessing helpers
 # ---------------------------
-
-
-def normalize_size_map(sampling_frame: pd.DataFrame, strata_column: str, size_by_stratum: dict) -> dict:
-    """
-    Ensure size_by_stratum covers all strata seen in data.
-    Missing -> 0.0 (warn), extra -> warn. Validates [0,1).
-    """
-    if sampling_frame.empty:
-        logger.warning("normalize_size_map: sampling_frame is empty – returning empty size map.")
-        return {}
-
-    require_columns(sampling_frame, [strata_column], context="normalize_size_map(strata_column)")
-
-    levels = sorted(sampling_frame[strata_column].dropna().astype(str).unique().tolist())
-
-    try:
-        normalized_map = {str(key): float(value) for key, value in (size_by_stratum or {}).items()}
-    except (ValueError, TypeError) as e:
-        raise ValueError(f"size_by_stratum contains non-numeric values: {e}") from e
-
-    missing = [level for level in levels if level not in normalized_map]
-    extra = [key for key in normalized_map.keys() if key not in levels]
-
-    if missing:
-        logger.warning("Missing fractions for strata %s → setting 0.0", missing)
-        for level in missing:
-            normalized_map[level] = 0.0
-    if extra:
-        logger.warning("Extra keys in size_by_stratum not present in data: %s", extra)
-
-    invalid = [key for key, value in normalized_map.items() if not (0.0 <= value < 1.0)]
-
-    if invalid:
-        raise ValueError(f"Fractions must be in [0,1): {invalid}")
-
-    return normalized_map
 
 
 def apply_filters(dataframe: pd.DataFrame, config: PostprocessingConfig, columns: ColumnsConfig) -> pd.DataFrame:
@@ -109,6 +79,13 @@ def fill_power_columns(dataframe: pd.DataFrame, columns: ColumnsConfig) -> pd.Da
     return output
 
 
+# latent area and strata label are defined and used again in
+# estimation_a (and b) script
+# add_strata_label is curently not used in sampling
+# because i created own stratification function
+# so add_strata_label can be removed if is not used somewhere else
+# add_latent_area i left, but it is highly probable
+# # that it can be removed
 def add_strata_label(dataframe: pd.DataFrame, columns: ColumnsConfig) -> pd.DataFrame:
     """Create composite 'strata' label."""
     if dataframe.empty:
@@ -117,25 +94,15 @@ def add_strata_label(dataframe: pd.DataFrame, columns: ColumnsConfig) -> pd.Data
 
     building_type_column = columns.rodzaj_budynku
     central_heating_column = columns.centralne
-    h3_column = columns.h3
-    hot_water_column = columns.cwu
 
     require_columns(
         dataframe,
-        [building_type_column, central_heating_column, h3_column, hot_water_column],
+        [building_type_column, central_heating_column],
         context="add_strata_label",
     )
 
     output = dataframe.copy()
-    output["strata"] = (
-        output[building_type_column].astype(str)
-        + " "
-        + output[central_heating_column].astype(str)
-        + " "
-        + output[h3_column].astype(str)
-        + " "
-        + output[hot_water_column].astype(str)
-    )
+    output["strata"] = output[building_type_column].astype(str) + " " + output[central_heating_column].astype(str)
     return output
 
 
@@ -164,10 +131,15 @@ def add_latent_area(dataframe: pd.DataFrame, columns: ColumnsConfig) -> pd.DataF
 
 
 # ---------------------------
-# PPS + balanced sampling
+# PPS
 # ---------------------------
 
 
+# pps is uncluded in lpm_sampling library
+# function below is not used anywhere
+# and no sure where was used
+# can remain
+# actually all not used function could go to special script "unused" or "future_features"
 def inclusion_probabilities_certainty(size_measure, sample_size, eps: float = 1e-12):
     """
     Compute inclusion probabilities for probability-proportional-to-size (PPS) sampling
@@ -206,6 +178,8 @@ def inclusion_probabilities_certainty(size_measure, sample_size, eps: float = 1e
     return inclusion_probs
 
 
+# use only with cube method
+# can be removed
 def pps_multiway(
     data: pd.DataFrame,
     strata_col: str,
@@ -283,155 +257,8 @@ def pps_multiway(
     return pd.concat(parts, ignore_index=True)
 
 
-def _build_balancing_matrices(
-    temp_df: pd.DataFrame,
-    pik_col: str,
-    marginal_strata: list[str],
-    aux_vars: list[str],
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Build feature_matrix, pik, target for balancing."""
-    needed_cols = [pik_col] + list(marginal_strata) + list(aux_vars)
-    needed_cols = [c for c in needed_cols if c]  # na wszelki wypadek
-    require_columns(temp_df, needed_cols, context="_build_balancing_matrices")
-
-    onehots = []
-    for col in marginal_strata:
-        onehot = pd.get_dummies(temp_df[col].astype(str), prefix=col, drop_first=False)
-        onehots.append(onehot)
-    categorical_features = pd.concat(onehots, axis=1) if onehots else pd.DataFrame(index=temp_df.index)
-    auxiliary_features = temp_df[aux_vars].copy() if aux_vars else pd.DataFrame(index=temp_df.index)
-    feature_matrix = pd.concat([categorical_features, auxiliary_features], axis=1).to_numpy(dtype=float)
-    pik = temp_df[pik_col].to_numpy(dtype=float)
-    target = feature_matrix.T @ pik
-    return feature_matrix, pik, target
-
-
-def _greedy_balance_swap(
-    feature_matrix: np.ndarray,
-    pik: np.ndarray,
-    target: np.ndarray,
-    init_select: np.ndarray,
-    iters: int,
-    rng: np.random.Generator,
-) -> np.ndarray:
-    """
-    Local 1↔1 swap to reduce ||feature_matrix^T s - target||.
-
-    Args:
-    temp_df : input data.
-    pik_col : column with inclusion probabilities.
-    marginal_strata : categorical variables expanded into one-hot blocks.
-    aux_vars : numeric auxiliary variables.
-
-    Returns:
-        matrix feature_matrix, vector pik, and balancing target totals.
-
-    """
-    selection = init_select.copy()
-    feature_matrix_transposed = feature_matrix.T
-    current = feature_matrix_transposed @ selection
-    error = np.linalg.norm(current - target)
-
-    chosen_indices = np.where(selection == 1)[0].tolist()
-    not_chosen_indices = np.where(selection == 0)[0].tolist()
-    if not chosen_indices or not not_chosen_indices:
-        return selection
-
-    for _ in range(max(0, int(iters))):
-        i = rng.choice(chosen_indices)
-        j = rng.choice(not_chosen_indices)
-        delta = feature_matrix_transposed[:, j] - feature_matrix_transposed[:, i]
-        new_current = current + delta
-        new_error = np.linalg.norm(new_current - target)
-        if new_error + 1e-12 < error:
-            selection[i] = 0
-            selection[j] = 1
-            current = new_current
-            error = new_error
-            chosen_indices.remove(i)
-            not_chosen_indices.remove(j)
-            chosen_indices.append(j)
-            not_chosen_indices.append(i)
-    return selection
-
-
-def strata_multiway_balanced_heur(
-    data: pd.DataFrame,
-    pik_col: str,
-    strata_col: str,
-    marginal_strata: list[str],
-    aux_vars: list[str],
-    seed: int,
-    iters: int,
-) -> pd.DataFrame:
-    """
-    Heuristic stratified balanced sampling with multiway strata and auxiliary
-    variables, using a greedy swap adjustment of an initial PPS draw.
-
-    Args:
-        data : Input data.
-        pik_col : Column with inclusion probabilities.
-        strata_col : Column defining primary strata.
-        marginal_strata : Categorical variables for marginal balancing.
-        aux_vars : Numeric auxiliary variables for balancing.
-        seed : Random seed for the RNG.
-        iters : Number of greedy swap iterations.
-
-    Returns:
-        DataFrame, Original data with an added 'sample_ind' indicator (0/1).
-    """
-    if data.empty:
-        logger.warning("strata_multiway_balanced_heur: input data is empty.")
-        return data.copy()
-
-    require_columns(
-        data,
-        [pik_col, strata_col] + list(marginal_strata) + list(aux_vars),
-        context="strata_multiway_balanced_heur",
-    )
-
-    rng = np.random.default_rng(seed)
-    out_parts: list[pd.DataFrame] = []
-
-    for _, temp in data.groupby(strata_col, dropna=False):
-        temp = temp.copy()
-        feature_matrix, pik, target = _build_balancing_matrices(
-            temp_df=temp,
-            pik_col=pik_col,
-            marginal_strata=marginal_strata,
-            aux_vars=aux_vars,
-        )
-
-        n_target = int(np.round(float(pik.sum())))
-        n_target = max(0, min(n_target, len(temp)))
-
-        if n_target > 0 and pik.sum() > 0:
-            indices = np.arange(len(temp))
-            probabilities = pik / pik.sum()
-            chosen = rng.choice(indices, size=n_target, replace=False, p=probabilities)
-            initial_selection = np.zeros(len(temp), dtype=int)
-            initial_selection[chosen] = 1
-            selection = _greedy_balance_swap(feature_matrix, pik, target, initial_selection, iters=iters, rng=rng)
-        else:
-            selection = np.zeros(len(temp), dtype=int)
-
-        difference = int(n_target - selection.sum())
-        if difference != 0:
-            if difference > 0:
-                pool = np.where(selection == 0)[0]
-                add = rng.choice(pool, size=min(difference, len(pool)), replace=False)
-                selection[add] = 1
-            else:
-                pool = np.where(selection == 1)[0]
-                remove = rng.choice(pool, size=min(-difference, len(pool)), replace=False)
-                selection[remove] = 0
-
-        temp["sample_ind"] = selection
-        out_parts.append(temp)
-
-    return pd.concat(out_parts, ignore_index=True)
-
-
+# used only in _local_pivotal, if _local_pivotal will be removed than
+# _nearest_neighbor_pairs and _standardize_cols can be also removed
 def _standardize_cols(feature_matrix: np.ndarray, eps: float = 1e-12) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Standarize column values."""
     mean_vector = feature_matrix.mean(axis=0, keepdims=True)
@@ -441,6 +268,8 @@ def _standardize_cols(feature_matrix: np.ndarray, eps: float = 1e-12) -> tuple[n
     return centered / norm_vector, mean_vector, norm_vector
 
 
+# probably still in angle distance
+# need additional function which translate lon and lat into meters
 def _nearest_neighbor_pairs(feature_matrix_standardized: np.ndarray, rng: np.random.Generator) -> list[tuple[int, int]]:
     """
     Form nearest-neighbor index pairs based on Euclidean distance, using a
@@ -470,6 +299,7 @@ def _nearest_neighbor_pairs(feature_matrix_standardized: np.ndarray, rng: np.ran
     return pairs
 
 
+# wrong implementation of lpm - should stay if in future we make own implementation of lpm
 def _local_pivotal(feature_matrix: np.ndarray, pik: np.ndarray, seed: int, max_passes: int = 1) -> np.ndarray:
     """
     Apply the local pivotal method to convert inclusion probabilities into a
@@ -510,89 +340,69 @@ def _local_pivotal(feature_matrix: np.ndarray, pik: np.ndarray, seed: int, max_p
     return p
 
 
-def strata_multiway_cubeish(
-    data: pd.DataFrame,
-    pik_col: str,
-    strata_col: str,
-    marginal_strata: list[str],
-    aux_vars: list[str],
-    seed: int,
-    iters: int,
-) -> pd.DataFrame:
+EPS = 1e-11
+
+
+# not used in current pipeline but should stay for 100%
+def inclusion_probabilities(size_measures: NDArray[np.floating], sample_size: int) -> NDArray[np.floating]:
     """
-    Stratified balanced sampling using a faster heuristic.
-    Uses PPS sampling followed by greedy balance refinement.
+    Compute first-order inclusion probabilities for PPS sampling.
+
+    This is a Python port of R's sampling::inclusion_probabilities function.
+    Uses Chao (1982) algorithm for probability proportional to size sampling.
 
     Args:
-        data : input data.
-        pik_col : column with inclusion probabilities.
-        strata_col : column defining primary strata.
-        marginal_strata : categorical variables for marginal balancing.
-        aux_vars : numeric auxiliary variables for balancing.
-        seed : seed for randomization.
-        iters : number of greedy balance-swap iterations.
+        size_measures: Vector of positive numbers (size measures).
+        sample_size: Sample size.
 
     Returns:
-        original data with an added 'sample_ind' indicator (0/1).
+        Vector of inclusion probabilities where sum equals sample_size.
     """
-    if data.empty:
-        logger.warning("strata_multiway_cubeish: input data is empty.")
-        return data.copy()
+    size_measures = np.asarray(size_measures, dtype=float)
+    if size_measures.size == 0:
+        return np.array([])
 
-    require_columns(
-        data,
-        [pik_col, strata_col] + list(marginal_strata) + list(aux_vars),
-        context="strata_multiway_cubeish",
-    )
+    n_zero = np.sum(size_measures == 0)
+    if n_zero > 0:
+        logger.warning("There are %d zero values in the initial vector a", n_zero)
 
-    rng = np.random.default_rng(seed)
-    out: list[pd.DataFrame] = []
+    n_negative = np.sum(size_measures < 0)
+    if n_negative > 0:
+        logger.warning("There are %d negative value(s) shifted to zero", n_negative)
+        size_measures = np.where(size_measures < 0, 0.0, size_measures)
 
-    for _stratum_value, temp in data.groupby(strata_col, dropna=False):
-        temp = temp.copy()
+    if np.all(size_measures == 0):
+        return np.zeros_like(size_measures)
 
-        onehots = []
-        for col in marginal_strata:
-            onehot = pd.get_dummies(temp[col].astype(str), prefix=col, drop_first=False)
-            onehots.append(onehot)
-        categorical_features = pd.concat(onehots, axis=1) if onehots else pd.DataFrame(index=temp.index)
-        auxiliary_features = temp[aux_vars].copy() if aux_vars else pd.DataFrame(index=temp.index)
+    pik_initial = sample_size * size_measures / np.sum(size_measures)
 
-        feature_matrix = pd.concat([categorical_features, auxiliary_features], axis=1).to_numpy(float)
+    if np.all(pik_initial == 0):
+        return pik_initial
 
-        pik = temp[pik_col].to_numpy(float)
-        if categorical_features.shape[1] > 0:
-            k = categorical_features.shape[1]
-            feature_matrix[:, :k] = feature_matrix[:, :k] * pik[:, None]
+    positive_mask = pik_initial > 0
+    pik = pik_initial[positive_mask].copy()
 
-        target = feature_matrix.T @ pik
+    certainty_mask = pik >= 1
+    n_certainty = np.sum(certainty_mask)
 
-        n_target = int(np.round(pik.sum()))
-        if n_target > 0 and pik.sum() > 0:
-            indices = np.arange(len(temp))
-            probabilities = pik / pik.sum()
-            chosen = rng.choice(indices, size=n_target, replace=False, p=probabilities)
-            selection = np.zeros(len(temp), dtype=int)
-            selection[chosen] = 1
-            selection = _greedy_balance_swap(feature_matrix, pik, target, selection, iters=iters, rng=rng)
-        else:
-            selection = np.zeros(len(temp), dtype=int)
+    if n_certainty > 0:
+        while True:
+            non_certainty_mask = ~certainty_mask
+            if np.sum(non_certainty_mask) == 0:
+                break
 
-        n_target = int(np.round(pik.sum()))
-        difference = n_target - int(selection.sum())
-        if difference != 0:
-            if difference > 0:
-                pool = np.where(selection == 0)[0]
-                if len(pool) > 0:
-                    add = rng.choice(pool, size=min(difference, len(pool)), replace=False)
-                    selection[add] = 1
-            else:
-                pool = np.where(selection == 1)[0]
-                if len(pool) > 0:
-                    remove = rng.choice(pool, size=min(-difference, len(pool)), replace=False)
-                    selection[remove] = 0
+            normalized = pik[non_certainty_mask]
+            normalized = normalized / np.sum(normalized)
+            pik[non_certainty_mask] = (sample_size - n_certainty) * normalized
+            pik[certainty_mask] = 1.0
 
-        temp["sample_ind"] = selection
-        out.append(temp)
+            certainty_mask = pik >= (1 - EPS)
+            new_n_certainty = np.sum(certainty_mask)
 
-    return pd.concat(out, ignore_index=True)
+            if new_n_certainty == n_certainty:
+                break
+            n_certainty = new_n_certainty
+
+        pik_initial[positive_mask] = pik
+
+    return pik_initial

@@ -134,9 +134,9 @@ filters:
 # Sampling configuration
 sampling:
   # main stratification column
-  strata_col: "Rodzaj_budynku"
-  # multiway strata combined key (categoricals)
-  multiway_cols: [*co_source, "h3_connectivity", *cwu_source]
+  # it is important, which variable is on the first position
+  # beacuse size of sample (sample_rates) will be based on values of that variable
+  strata_col: ["Rodzaj_budynku", *co_source]
   # PPS sizes: preferred form is an explicit mapping by stratum value
   size_by_stratum:
     "jednorodzinny": 0.02
@@ -144,12 +144,21 @@ sampling:
     "biuro": 0.3
     "handlowy": 0.15
     "inny": 0.1
-  # Auxiliary variables for balancing (numeric) in 2D geographic space.
-  aux_vars: ["longitude_centroid", "latitude_centroid"]
-  # Balanced-sampling approximation settings
-  cube_seed: 5693
+  geom_vars: ["longitude_centroid", "latitude_centroid"]
+  latitude_column: "latitude_centroid"
+  longitude_column: "longitude_centroid"
+  lpm_seed: 5693
   float_tol: 0.0 # set to 0.0 to mimic '==' in R; >0 to allow tolerance
-  balance_iters: 2000 # number of local 1↔1 swap attempts
+  use_external_sample: false
+  external_sample_file: "external_sample.csv" # should be only file name or all realtive path? If first need change in script
+  external_pi_column: "prob"
+  row_ind: "sampling_id" # external sampling indexed from 0
+  # which sampling algorithm to use (lpm1 or lpm2, lpm2 is faster than lpm1 but has worse spatial spread)
+  method: "lpm1"
+  pps_column: "pow_uzytkowa_m2"
+  # zero mean there is no threshold = taking sample from all stratum regardless its size
+  full_population_threshold: 30
+
 
 # Inventory assignment (who gets which street) – simple round-robin
 inventory_assignment:
