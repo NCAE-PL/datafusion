@@ -17,7 +17,7 @@ def make_config(**overrides: object) -> SamplingConfig:
         "latitude_column": "lat",
         "longitude_column": "lon",
         "pps_column": "size",
-        "full_population_threshold": 2,
+        "MSSiS": 2,
         "lpm_seed": 7,
     }
     values.update(overrides)
@@ -63,7 +63,7 @@ def test_validate_sampling_frame_accepts_valid_frame_and_rejects_bad_values() ->
 
 def test_calculate_stratum_sample_sizes_uses_ceiling_and_census_threshold() -> None:
     allocation = algorithms.calculate_stratum_sample_sizes(
-        frame(), ["Rodzaj_budynku", "co_source"], {"small": 0.5, "large": 0.4}, full_population_threshold=2
+        frame(), ["Rodzaj_budynku", "co_source"], {"small": 0.5, "large": 0.4}, mssis=2
     ).set_index("Rodzaj_budynku")
 
     assert allocation.loc["small", "population_size"] == 2

@@ -1,3 +1,10 @@
+"""
+Module responsible for creation of sampling frame based on merged building and ceeb data.
+Perform final cleaning procedure. Most of them aim to reduce data fragmentation, with a lower priority assigned to
+domestic hot water sources. One the most important procedure in that module is mapping building function to
+building_type.
+"""
+
 from __future__ import annotations
 
 import logging
@@ -57,8 +64,7 @@ def read_inputs(engine: Engine) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 def normalize_string(dataframe: pd.DataFrame, columns: Iterable[str], lowercase: bool = False) -> None:
-    """Normalize text columns by stripping whitespace and optionally converting
-    to lowercase."""
+    """Normalize text columns by stripping whitespace and optionally converting to lowercase."""
     for column in columns:
         if column in dataframe.columns:
             series = dataframe[column].astype(str).str.strip()
@@ -76,6 +82,7 @@ def normalize_string(dataframe: pd.DataFrame, columns: Iterable[str], lowercase:
 
 
 def apply_connectivity_flags(dataframe: pd.DataFrame) -> None:
+    """Perform correction of connectivity based on presence of district heat source (or gas source)"""
     if dataframe.empty:
         logger.warning("apply_connectivity_flags: dataframe is empty – nothing to do.")
         return
@@ -142,11 +149,13 @@ def make_a_subset_with_optional_solar_swap(
 def build_operat_a(operat_a_with_trash_input: pd.DataFrame, ratio_threshold_a: float) -> pd.DataFrame:
     """
     Remove trash zones in A according to share threshold (ratio_threshold_a).
+    It replace, if it is possibly, a domestic hot water source with a central heating source.
+    No records is deleted.
     Logs number of zones and hot water replacements.
 
     Args:
         operat_a_with_trash_input : input operat A with weights and grouping vars.
-        ratio_threshold_a : maximum share threshold for marking groups as trash.
+        ratio_threshold_a : maximum share threshold for marking groups to replacement.
 
     Returns:
         cleaned operat A with updated CWU assignments and 'losowania' flag.
@@ -170,20 +179,20 @@ def build_operat_a(operat_a_with_trash_input: pd.DataFrame, ratio_threshold_a: f
             dropna=False,
         )["weight"]
         .sum()
-        .reset_index(name="suma_wag")
+        .reset_index(name="weight_sum")
     )
 
     for col in GROUPING_COLUMNS_OPERAT_A:
         if col in operat_a.columns and trash_groups[col].dtype != operat_a[col].dtype:
             trash_groups[col] = trash_groups[col].astype(operat_a[col].dtype)
 
-    total_weight = trash_groups["suma_wag"].sum()
+    total_weight = trash_groups["weight_sum"].sum()
     if total_weight == 0 or pd.isna(total_weight):
         logger.warning("A: sum of weights in groups = 0/NaN – I am disregarding hot water exchanges.")
         selected_trash_groups = trash_groups.iloc[0:0].copy()
     else:
         selected_trash_groups = (
-            trash_groups.assign(prop=lambda dataframe: dataframe["suma_wag"] / total_weight)
+            trash_groups.assign(prop=lambda dataframe: dataframe["weight_sum"] / total_weight)
             .query("prop <= @ratio_threshold_a")
             .assign(new_cwu=lambda dataframe: dataframe[COLUMN_CO_SOURCE])
         )
@@ -228,6 +237,8 @@ def build_operat_b(
     """
     Build operat B from revised inventory, with special handling of declaration types,
     usable area adjustments, and removal of low-share (“trash”) hot water groups.
+    Removing trash zones work as same as in build_operat_a so it is based on replacemnet
+    hot water devices not removing records.
 
     Args:
         revised_inventory : input CEEB-like inventory.
@@ -365,7 +376,20 @@ def assign_building_kind(
     Like 'rodzaj_row':
         first, the general mapping → sets the type
         then, the specific mapping only where it’s still “inny”
-        then, the x_diff rule for B
+        then, the x_diff rule for B.
+    Additional rule (x_diff) is needed, because buidling with residential and non-residential function can be only
+    inference based on occurrence of records in both data sets.
+
+    Args:
+        operat : dataframe after replacement of low frequently cwu source and usable area correction, which
+            contain residential and non-residential buidling (merged build operat a and b).
+        operat_a : dataframe after build_operat_a.
+        operat_b : dataframe after build_operat_b.
+        by_general :
+        by_specific:
+
+    Returns:
+        Dataframe with assigned building_type.
     """
     if operat.empty:
         logger.warning("assign_building_kind: operat is empty – nothing to assign.")
@@ -428,7 +452,10 @@ def apply_kamienica_rules(
     kamienica_column: str,
     apply_over: set[str],
 ) -> None:
-    """Apply tenement house rules if enabled in config."""
+    """
+    Apply tenement house rules if enabled in config. This is remainder of presence building year in data, which is not
+    open source data.
+    """
     if not enabled:
         return
     if dataframe.empty:
@@ -459,7 +486,7 @@ def run_creating_operat_losowania(
     config: PostprocessingConfig,
 ) -> None:
     """
-    Build sampling operat (A + B + non-merged BDOT), apply rules, and save to Excel.
+    Build sampling operat (A + B + non-merged BDOT), apply rules, and save to database.
 
     Args:
         config : PostprocessingConfig instance.

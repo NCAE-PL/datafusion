@@ -1,3 +1,10 @@
+"""
+Estimation of non-residential zones in terms of area, fraction and heat demand. Estimation A and B are
+separated due to different calculation for non random weights, latent_area and inspection of results - non-residential
+were always problematic to estimate, because the presence high weights after calibration. Starting non random weights
+for non-residential are set to 1.
+"""
+
 from __future__ import annotations
 
 import logging
@@ -26,6 +33,60 @@ from datafusion.utils.validation import require_columns
 
 
 class EstimationB:
+    """
+    Represent a the whole pipeline of estimation for non-residential building.
+
+    Args:
+        engine:
+        config: PostprocessingConfig instance which control variety of parameters in calculation.
+        global_values: DataFrame with global values, which are calculated in module find_global_value.
+
+    Attributes:
+        config: PostprocessingConfig instance.
+        global_values: DataFrame with global values, which are calculated in module find_global_value.
+        columns_config: Configuration section 'config.column' defining source column names.
+        usable_area_column: Name of column containing the building's usable floor area used in latent_area
+            calculation.
+        footprint_area_column: Name of column containing the building's footprint area used in pv potential
+            calculation.
+        weight_column: Name of column containing information about the share of a pair of central heating and
+            domestic hot water units in heating of the entire building. Usedd in latent_area calculation.
+            These are not probability weights.
+        building_type_column: Name of column containing building's type. Building's type are defined in
+            configuration and need remain unchanged in given datafusion run.
+        central_heating_column: Name of column containing information about type of central heating unit in
+            building.
+        hot_water_column : Name of column containing information about type of domestic hot water unit
+            in a building.
+        h3_estimation_column: The name of the column that indicates the resolution of the hexagons. Current
+            implementation of calibration algorithm causes that that variable shouldn't be used.
+        heat_strat_column: Name of column containing the stratification variable for heat calibration. There
+            are two allowed values: 'heat_connected' and 'h3_connectivity'.
+        krakow_factor: Additional argument in latent_area calculation. Allows for a reduction in the
+            heated area of non-residential building. It was created based on the difference between the number of
+            floors in bdot and lidar in Krakow (0.9). Currently set to 1.
+        hex_size: Number of hexagons sampled during calibration to limit collinearity. Hexagons shouldn't be
+            used with current calibration algorithm.
+        pv_power: Power of pv in kwh/m2 used in calculation in max_nominal_power_pv.
+        non_residential_pv_factor (float): Power of pv in kwh/m2 used in calculation in base_nominal_power_pv (current).
+        seed_h3:: Seed used in hexagons sampling procedure.
+        raking_bounds_operat: Lower and upper bounds of multiplier in ipf procedure for sampling_frame.
+            Should be used only if a problem arises with weights that are too high - usually should not occur.
+        raking_bounds_termo: Lower and upper bounds of multiplier in ipf procedure for termo_data.
+            Should be used only if a problem arises with weights that are too high. There is a risk that it might
+            appear. Use this argument with caution, as it relies on a heuristic.
+        calibrate_area: Should hexagons used in calibration procedure. In current implementation of calibration
+            there shouldn't be used.
+        calibrate_heat: Should infromation about the area divided by building_type and heat_connected used in
+            calibration procedure.
+            there shouldn't be used.
+        calibrate_gas: Should infromation about the area divided by building_type and gas_connected used in
+            calibration procedure. Has less impact than calibrate_heat due to most area of the city has true value
+            for that variable.
+        building_types: Types of non-residential building. Unfortunately that values are not loaded from
+            configuration. Any changes in configuration must be reflected in that tuple.
+    """
+
     def __init__(self, engine: Engine, config: PostprocessingConfig, global_values: pd.DataFrame):
         self.engine = engine
         self.config = config
@@ -38,11 +99,9 @@ class EstimationB:
         self.building_type_column = columns_config.rodzaj_budynku
         self.central_heating_column = columns_config.centralne
         self.hot_water_column = columns_config.cwu
-        self.h3_sampling_column = columns_config.h3
-        self.h3_estimation_column = columns_config.h3_estimation or self.h3_sampling_column
+        self.h3_estimation_column = columns_config.h3_estimation
 
         params_config = config.params
-        self.gus_factor = params_config.gus_factor
         self.krakow_factor = params_config.krakow_factor
         self.hex_size = float(params_config.hex_size)
         self.heat_strat_column = params_config.heat_strat
@@ -50,8 +109,6 @@ class EstimationB:
         self.non_residential_pv_factor = params_config.niemieszkalne_pv
 
         self.seed_h3 = int(params_config.seed_h3)
-        self.seed_operat = int(params_config.seed_open or getattr(params_config, "seed_operat", None) or 789)
-        self.seed_termo = int(params_config.seed_term or getattr(params_config, "seed_termo", None) or 542)
 
         self.raking_bounds_operat = params_config.raking_bounds_operat_b
         self.raking_bounds_termo = params_config.raking_bounds_termo_b
@@ -68,7 +125,11 @@ class EstimationB:
     # ───────── Read inputs ─────────
 
     def load_inputs(self) -> None:
-        """Load inputs"""
+        """Load inputs
+
+        Raises:
+            ValueError: If dataframes are empty.
+        """
         data = read_estimations_inputs(self.engine)
 
         self.operat_raw = data["operat"].copy()
@@ -88,6 +149,9 @@ class EstimationB:
 
         Updates self.operat and self.termo with computed latent areas
         and constructed strata.
+
+        Raises:
+            ValueError: If an empty data frame remains after filtering
         """
         operat_dataframe = self.operat_raw.copy()
         termo_dataframe = self.termo_raw.copy()
@@ -147,7 +211,7 @@ class EstimationB:
     def build_global_calibration_vectors(self) -> None:
         """
         Build calibration targets and wide-format design variables for area, heat and
-        gas based on global values and operat/termo data.
+        gas based on global values and operat/termo data (with possibility to use hexagons).
         """
         global_values_dataframe = self.global_values.copy()
 
@@ -196,19 +260,13 @@ class EstimationB:
 
             if self.h3_estimation_column in self.operat.columns:
                 h3_column = self.h3_estimation_column
-            elif self.h3_sampling_column in self.operat.columns:
-                h3_column = self.h3_sampling_column
-                logging.warning(
-                    "B: columns.h3_estimation not found – using columns.h3 = '%s'.",
-                    h3_column,
-                )
             else:
                 h3_column = None
                 logging.warning("B: Missing H3 column – skipping H3-based pivot.")
 
             if h3_column is not None:
                 operat_dataframe = self.operat.copy()
-                operat_dataframe["temp_ll"] = (
+                operat_dataframe["temp_area"] = (
                     operat_dataframe[self.building_type_column].astype(str)
                     + "_"
                     + operat_dataframe[h3_column].astype(str)
@@ -216,7 +274,7 @@ class EstimationB:
                 operat_dataframe["latent_area2"] = operat_dataframe["latent_area"]
                 wide_operat = operat_dataframe.pivot_table(
                     index=operat_dataframe.index,
-                    columns="temp_ll",
+                    columns="temp_area",
                     values="latent_area2",
                     aggfunc="sum",
                     fill_value=0.0,
@@ -241,7 +299,7 @@ class EstimationB:
             operat_dataframe = self.operat.copy()
             if "heat_connected" not in operat_dataframe.columns:
                 operat_dataframe["heat_connected"] = False
-            operat_dataframe["temp_ll"] = (
+            operat_dataframe["temp_area"] = (
                 operat_dataframe[self.building_type_column].astype(str)
                 + "_"
                 + np.where(
@@ -254,7 +312,7 @@ class EstimationB:
             operat_dataframe["latent_area2"] = operat_dataframe["latent_area"]
             wide_operat = operat_dataframe.pivot_table(
                 index=operat_dataframe.index,
-                columns="temp_ll",
+                columns="temp_area",
                 values="latent_area2",
                 aggfunc="sum",
                 fill_value=0.0,
@@ -265,7 +323,7 @@ class EstimationB:
             if not termo_dataframe.empty:
                 if "heat_connected" not in termo_dataframe.columns:
                     termo_dataframe["heat_connected"] = False
-                termo_dataframe["temp_ll"] = (
+                termo_dataframe["temp_area"] = (
                     termo_dataframe[self.building_type_column].astype(str)
                     + "_"
                     + np.where(
@@ -278,7 +336,7 @@ class EstimationB:
                 termo_dataframe["latent_area2"] = termo_dataframe["latent_area"]
                 wide_termo = termo_dataframe.pivot_table(
                     index=termo_dataframe.index,
-                    columns="temp_ll",
+                    columns="temp_area",
                     values="latent_area2",
                     aggfunc="sum",
                     fill_value=0.0,
@@ -300,7 +358,7 @@ class EstimationB:
             operat_dataframe = self.operat.copy()
             if "gas_connected" not in operat_dataframe.columns:
                 operat_dataframe["gas_connected"] = False
-            operat_dataframe["temp_ll"] = (
+            operat_dataframe["temp_area"] = (
                 operat_dataframe[self.building_type_column].astype(str)
                 + "_"
                 + np.where(
@@ -313,7 +371,7 @@ class EstimationB:
             operat_dataframe["latent_area2"] = operat_dataframe["latent_area"]
             wide_operat = operat_dataframe.pivot_table(
                 index=operat_dataframe.index,
-                columns="temp_ll",
+                columns="temp_area",
                 values="latent_area2",
                 aggfunc="sum",
                 fill_value=0.0,
@@ -324,7 +382,7 @@ class EstimationB:
             if not termo_dataframe.empty:
                 if "gas_connected" not in termo_dataframe.columns:
                     termo_dataframe["gas_connected"] = False
-                termo_dataframe["temp_ll"] = (
+                termo_dataframe["temp_area"] = (
                     termo_dataframe[self.building_type_column].astype(str)
                     + "_"
                     + np.where(
@@ -337,7 +395,7 @@ class EstimationB:
                 termo_dataframe["latent_area2"] = termo_dataframe["latent_area"]
                 wide_termo = termo_dataframe.pivot_table(
                     index=termo_dataframe.index,
-                    columns="temp_ll",
+                    columns="temp_area",
                     values="latent_area2",
                     aggfunc="sum",
                     fill_value=0.0,
@@ -349,7 +407,7 @@ class EstimationB:
     def calibrate_operat_and_build_super_global(self) -> None:
         """
         Calibrate operat weights by raking and build super-global central-heating
-        area totals.
+        area totals. Second object is estimand of heated area divided by building_type and heat_source.
         """
         operat_dataframe = self.operat.copy()
 
@@ -438,8 +496,9 @@ class EstimationB:
 
     def final_estimation(self) -> tuple[pd.DataFrame, pd.DataFrame]:
         """
-        Perform final B-estimation: calibrate thermo sample, derive energy and PV
-        indicators, and aggregate domain-level results.
+        Perform final B domain-estimation based on calibration of thermo sample. Estimated are: usable_area,
+        yearly_heat_demand, heat source proportions, max_nominal_power, yearly_heat_water_demand,
+        yearly_cooling_demand. Usually base_nominal_power is set to 0.
         """
         termo_dataframe = self.termo.copy()
 
@@ -773,8 +832,8 @@ def run_estimation_b(
         config : PostprocessingConfig instance.
         global_values : DataFrame with global values.
 
-    Returns:
-        Final domain-level B estimation results.
+    Raises:
+        ValueError: If global_values dataframe is empty.
     """
     if global_values.empty:
         raise ValueError("EstimationB.load_inputs: global_values dataframe is empty.")

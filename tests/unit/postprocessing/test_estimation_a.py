@@ -70,11 +70,11 @@ class TestConstructor:
         assert estimation.central_heating_column == "co_source"
         assert estimation.hot_water_column == "cwu_source"
 
-    def test_mieszkalne_pv_falls_back_to_mieszkalne_r(self, tmp_path) -> None:
-        config = _config(tmp_path, params={"mieszkalne_pv": 0.0, "mieszkalne_r": 0.33})
+    def test_mieszkalne_pv_falls_back_to_defaults_zero(self, tmp_path) -> None:
+        config = _config(tmp_path, params={"mieszkalne_pv": False})
         estimation = make_estimation_a(config, build_operat_df(), build_termo_df(), build_global_values_a())
 
-        assert estimation.mieszkalne_pv == pytest.approx(0.33)
+        assert estimation.mieszkalne_pv == pytest.approx(0.0)
 
 
 class TestComputeLatentArea:
@@ -110,7 +110,8 @@ class TestComputeLatentArea:
 
 class TestBuildGlobalCalibrationVectors:
     def test_populates_targets_and_wide_columns(self, tmp_path) -> None:
-        estimation = _prepared_a(_config(tmp_path))
+        config = _config(tmp_path, params={"calib_area": True})
+        estimation = _prepared_a(config)
 
         estimation.build_global_calibration_vectors()
 
@@ -128,15 +129,6 @@ class TestBuildGlobalCalibrationVectors:
         second.build_global_calibration_vectors()
 
         assert first.calibration_operat == second.calibration_operat
-
-    def test_age_calibration_adds_termo_targets(self, tmp_path) -> None:
-        config = _config(tmp_path, params={"calib_wiek": True})
-        estimation = _prepared_a(config)
-
-        estimation.build_global_calibration_vectors()
-
-        assert estimation.calibration_termo["stary"] == pytest.approx(10.0)
-        assert estimation.calibration_termo["po 1950r."] == pytest.approx(20.0)
 
 
 class TestEstimatePropensity:
@@ -208,7 +200,6 @@ class TestFinalEstimation:
     def test_domain_output_and_jackknife_columns(self, tmp_path) -> None:
         estimation = _fully_prepared_a(_config(tmp_path))
         estimation.calibrate_operat_and_build_super_global()
-
         result = estimation.final_estimation()
 
         assert not result.empty

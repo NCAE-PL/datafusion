@@ -16,8 +16,6 @@ def config() -> PostprocessingConfig:
     result = PostprocessingConfig.model_validate(POSTPROCESSING_CONFIG)
     result.params.gus_factor = 2.0
     result.params.calib_area = False
-    result.params.calib_wiek = False
-    result.params.calib_wiel = False
     result.params.calib_heat = True
     result.params.calib_gas = True
     return result

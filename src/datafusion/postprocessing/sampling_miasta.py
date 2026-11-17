@@ -1,3 +1,10 @@
+"""
+Main module responsible for sampling from sampling_frame (operat_losowania) anmd assign surveyor to inventory.
+Sampling is based on stratum (co_source and building_type), pps, and local pivothal method.
+There is also possibility to skip sampling procedure and load external sample, which requires
+the fulfillment of certain assumptions about strata representation.
+"""
+
 from __future__ import annotations
 
 import logging
@@ -10,7 +17,12 @@ from sqlalchemy.engine import Engine
 
 from datafusion.configs.postprocessing_config import ColumnsConfig, PostprocessingConfig
 from datafusion.constants import TABLE_BUILDING_INVENTORY, TABLE_OPERAT_LOSOWANIA, TABLE_SAMPLED_BUILDINGS
-from datafusion.postprocessing.helpers.helpers_sampling_miasta import add_latent_area, apply_filters, fill_power_columns
+from datafusion.postprocessing.helpers.helpers_sampling_miasta import (
+    FilterContext,
+    add_latent_area,
+    apply_filters,
+    fill_power_columns,
+)
 from datafusion.postprocessing.helpers.sampling_algorithms import get_sample
 from datafusion.utils.crud import load_dataframe_from_db, save_dataframe_to_db
 from datafusion.utils.validation import require_columns
@@ -24,7 +36,18 @@ _logger = logging.getLogger(__name__)
 
 
 def make_inventory_df(sample_frame: pd.DataFrame, config: PostprocessingConfig, columns: ColumnsConfig) -> pd.DataFrame:
-    """One row per merged_id, choose max pow_uzytkowa_m2 within id."""
+    """
+    Create inventory dataframe. The main difference is the absence of duplicates compared to sampled data, because
+    one building need be evaluated only once in current procedure.
+
+    Args:
+        sample_frame: dataframe with sampled building.
+        config: PostprocessingConfig instance which control new column names for specific inventory dataframe.
+        columns: ColumnsConfig instance, which is responsible for variety general purpose column names.
+
+    Returns:
+        Dataframe with buildings that will be subject to an visual inventory.
+    """
     if sample_frame.empty:
         _logger.warning("make_inventory_df: sample_frame is empty.")
         keep_columns = [
@@ -71,7 +94,18 @@ def make_inventory_df(sample_frame: pd.DataFrame, config: PostprocessingConfig, 
 def assign_surveyors_by_street(
     inventory_frame: pd.DataFrame, config: PostprocessingConfig, columns: ColumnsConfig
 ) -> pd.DataFrame:
-    """Round-robin within each street."""
+    """
+    Round-robin within each street in inventory dataframe. It is easier to take inventory of building on the same
+    street than jumping all over the city. Round-robin ensures even distribution of tasks between surveyors.
+
+    Args:
+        sample_frame: template inventory dataframe.
+        config: PostprocessingConfig instance which control number of surveyors.
+        columns: ColumnsConfig instance, which is responsible for variety general purpose column names.
+
+    Returns:
+        Dataframe with buildings that will be subject to an visual inventory and assignment of tasks.
+    """
     if inventory_frame.empty:
         _logger.warning("assign_surveyors_by_street: inventory_frame is empty.")
         return inventory_frame.copy()
@@ -91,12 +125,23 @@ def assign_surveyors_by_street(
     return output
 
 
+# Not used in current pipeline
 def summarize_sample_by_kind(
     sample_frame: pd.DataFrame,
     kind_col: str = "Rodzaj_budynku",
     weight_col: str = "latent_area",
 ) -> pd.DataFrame:
-    """Summary by building kind in the sample."""
+    """Summary by building kind in the sample.
+
+    Args:
+        sample_frame: sample dataframe.
+        kind_col: column name which contain information about building_type.
+        weight_col: variable which will by summarized.
+
+    Returns:
+        Dataframe with summary statistics.
+
+    """
     if sample_frame.empty:
         return pd.DataFrame(columns=[kind_col, "n", "w_sum", "w_share"])
 
@@ -195,7 +240,19 @@ def run_sampling_miasta(
     config: PostprocessingConfig,
     input_dir: Path,
 ) -> None:
+    """
+    Runner of sampling from sampling frame. Data are saved to dataframe and as xlsx file for visual inventory
+    procedure.
 
+    Args:
+        base_directory: Path, Base directory with city-specific inputs/outputs.
+        config: PostprocessingConfig instance, which control column names and specific sampling parameters.
+        input_dir: used if use_external_sample is set to True in sampling pipeline.
+
+    Raise:
+        ValueError: If the input parameters are invalid.
+        RuntimeError: If the sampling pipeline cannot be executed.
+    """
     _logger.info("Starting sampling_miasta part.")
     try:
         columns = config.columns
@@ -204,7 +261,12 @@ def run_sampling_miasta(
         sampling_frame = load_dataframe_from_db(engine, TABLE_OPERAT_LOSOWANIA)
         _logger.info("Number of lines in the input file: %d", len(sampling_frame))
 
-        sampling_frame = apply_filters(sampling_frame, config, columns)
+        sampling_frame = apply_filters(
+            sampling_frame,
+            config,
+            columns,
+            context=FilterContext.SAMPLING,
+        )
         _logger.info("Number of rows after filters: %d", len(sampling_frame))
 
         if sampling_frame.empty:

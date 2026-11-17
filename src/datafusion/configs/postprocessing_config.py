@@ -127,7 +127,7 @@ class SamplingConfig(BaseModel):
     row_ind: str = "sampling_id"
     method: str = "lpm1"
     pps_column: str = "pow_uzytkowa_m2"
-    full_population_threshold: int = 30
+    MSSiS: int = 20
 
     @model_validator(mode="after")
     def validate_model(self) -> Self:
@@ -137,9 +137,9 @@ class SamplingConfig(BaseModel):
         """
         errors: list[str] = []
 
-        # full_population_threshold need to be positive number integer number
-        if not isinstance(self.full_population_threshold, int) or (self.full_population_threshold < 0):
-            errors.append("full_population_threshold need to be positive integer number.")
+        # MSSiS need to be positive number integer number
+        if not isinstance(self.MSSiS, int) or (self.MSSiS < 0):
+            errors.append("MSSiS need to be positive integer number.")
 
         # strata_col need to be list with length at least 2
         if not isinstance(self.strata_col, list) or (len(self.strata_col) < 2):
@@ -215,11 +215,9 @@ class ParamsConfig(BaseModel):
     """Parameters for estimation and global values calculation."""
 
     inventory_type: str = "Nowa_inwentaryzacja"
-    calib_area: bool = True
+    calib_area: bool = False
     calib_heat: bool = True
-    calib_wiel: bool = False
     calib_gas: bool = True
-    calib_wiek: bool = False
     heat_strat: str = "heat_connected"
     h3: str = "h3_7"
     gus_factor: float = 1.0
@@ -228,13 +226,8 @@ class ParamsConfig(BaseModel):
     heat_pump: float = 3.0
     krakow_factor: float = 1.0
     pv_power: float = 0.20956
-    seed_open: int = 789
-    seed_term: int = 542
-    seed_lass: int = 123
     seed_h3: int = 598
     seed_imputation: int = 359
-    mieszkalne_r: float = 0.0
-    niemieszkalne_r: float = 0.0
     mieszkalne_pv: float = 0.18
     niemieszkalne_pv: float = 0.0
     pps_method: str = "systematic"
@@ -256,8 +249,6 @@ class EELivingConfig(BaseModel):
     """Electricity living configuration for protostrefy."""
 
     ee_total: float = 635852000.0
-    multi_area: float = 5317384.0
-    single_area: float = 5499600.0
     ee_factor: float = 1.1
 
 

@@ -1,3 +1,5 @@
+"""Calculation of variety population values for calibration procedure in estimation A and B module."""
+
 from __future__ import annotations
 
 import logging
@@ -7,7 +9,7 @@ import numpy as np
 import pandas as pd
 from sqlalchemy.engine import Engine
 
-from datafusion.configs.postprocessing_config import PostprocessingConfig
+from datafusion.configs.postprocessing_config import ColumnsConfig, PostprocessingConfig
 from datafusion.constants import (
     COLUMN_BUILDING_TYPE,
     COLUMN_GAS_CONNECTED,
@@ -15,6 +17,7 @@ from datafusion.constants import (
     TABLE_OPERAT_LOSOWANIA,
     TABLE_PROCESSED_BDOT,
 )
+from datafusion.postprocessing.helpers.helpers_sampling_miasta import apply_filters
 from datafusion.utils.crud import load_dataframe_from_db
 from datafusion.utils.validation import require_columns
 
@@ -30,6 +33,10 @@ def read_global_inputs(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
     Read inputs from database.
+
+    Returns:
+        Tuple which contain two dataframes: bdot_frame and sampling_frame. Sampling frame contains additional
+        information about usage of residential building for non-residential functionality.
     """
 
     bdot_frame = load_dataframe_from_db(engine, TABLE_PROCESSED_BDOT)
@@ -65,8 +72,8 @@ def validate_taxonomy(config: dict | None) -> None:
     Args:
         config : configuration dictionary possibly containing a taxonomy.
 
-    Returns:
-        valueerror if conflicting mappings are detected.
+    Raises:
+        ValueError if conflicting mappings are detected.
     """
     if not isinstance(config, dict):
         return
@@ -103,6 +110,13 @@ def assign_building_kind_from_specific(dataframe: pd.DataFrame, config: dict | N
          przemysł: [ ... ]
          ...
     Priority: first residential, then by_specific, and by default "inny".
+
+    Args:
+        dataframe: dataframe which contains column named funkcja_szczegolowa_budynku.
+        config: dictionary containded information about mapping rules.
+
+    Returns:
+
     """
     if dataframe.empty:
         _logger.warning("assign_building_kind_from_specific: dataframe is empty – returning empty Series.")
@@ -189,7 +203,9 @@ def boolean_to_label(series: pd.Series, label_true: str, label_false: str) -> pd
 # ---------------------------
 
 
-def prepare_bdot_frame(bdot_frame: pd.DataFrame, gus_factor: float) -> pd.DataFrame:
+def prepare_bdot_frame(
+    bdot_frame: pd.DataFrame, gus_factor: float, config: PostprocessingConfig, columns: ColumnsConfig
+) -> pd.DataFrame:
     """
     - distinct by merged_id
     - assign Rodzaj_budynku from szczegółowa funkcja
@@ -214,7 +230,10 @@ def prepare_bdot_frame(bdot_frame: pd.DataFrame, gus_factor: float) -> pd.DataFr
 
     bdot_frame = distinct_by_key(bdot_frame, "merged_id")
     bdot_frame[COLUMN_BUILDING_TYPE] = assign_building_kind_from_specific(bdot_frame)
-    bdot_frame = bdot_frame[~bdot_frame[COLUMN_BUILDING_TYPE].isin(["nie_ujęte", "przemysł"])].copy()
+
+    # to keep same procedure fo samplig and calculate global values
+    # same function is applied
+    bdot_frame = apply_filters(bdot_frame, config, columns)
 
     if bdot_frame.empty:
         _logger.warning("prepare_bdot_frame: all rows filtered out after Rodzaj_budynku filter.")
@@ -229,7 +248,9 @@ def prepare_bdot_frame(bdot_frame: pd.DataFrame, gus_factor: float) -> pd.DataFr
     return bdot_frame
 
 
-def prepare_sampling_frame(sampling_frame: pd.DataFrame) -> pd.DataFrame:
+def prepare_sampling_frame(
+    sampling_frame: pd.DataFrame, config: PostprocessingConfig, columns: ColumnsConfig
+) -> pd.DataFrame:
     """
     - If (Rodzaj_budynku in J/W) & losowania == 'B' → set to 'inny'
     - Keep only 'inny' with general residential names (3 kategorie)
@@ -260,6 +281,8 @@ def prepare_sampling_frame(sampling_frame: pd.DataFrame) -> pd.DataFrame:
     }
     to_other_mask = frame["nazwa_funkcji_ogolnej"].isin(allowed_general) & (frame["losowania"] == "B")
     frame = frame.loc[to_other_mask].copy()
+    # same procedure as in case bdot frame
+    frame = apply_filters(frame, config, columns)
 
     if frame.empty:
         _logger.warning(
@@ -355,13 +378,14 @@ def run_find_global_values(
     Returns:
         DataFrame with global values.
     """
+    columns = config.columns
     params = config.params
     gus_factor = float(params.gus_factor)
 
     bdot_frame, sampling_frame = read_global_inputs(engine)
 
-    bdot_prepared = prepare_bdot_frame(bdot_frame, gus_factor=gus_factor)
-    sampling_prepared = prepare_sampling_frame(sampling_frame)
+    bdot_prepared = prepare_bdot_frame(bdot_frame, gus_factor=gus_factor, config=config, columns=columns)
+    sampling_prepared = prepare_sampling_frame(sampling_frame, config=config, columns=columns)
 
     source_dataframe = [bdot_prepared, sampling_prepared]
 

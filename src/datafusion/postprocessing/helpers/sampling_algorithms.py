@@ -119,12 +119,14 @@ def calculate_stratum_sample_sizes(
     frame: pd.DataFrame,
     strata_columns: list[str],
     size_by_stratum: dict[str, float],
-    full_population_threshold: int = 30,
+    mssis: int = 20,
 ) -> pd.DataFrame:
     """
     Calculate sample size for each stratum (every combibation of strata_columns).
     Size of sample is ceiling and depends only on value of first variable.
     Second variable contributes to stratification, but not to fraction.
+    mssis is responsible for minimum sample size. If population in stratum is less then that
+    threshold then will be take the whole strata.
     """
     first_strata_column = strata_columns[0]
 
@@ -167,11 +169,21 @@ def calculate_stratum_sample_sizes(
 
     grouped["sampling_rate"] = grouped["_rate_key"].map(normalized_rates).astype(float)
 
-    grouped["full_enumeration"] = grouped["population_size"] <= full_population_threshold
+    grouped["full_enumeration"] = grouped["population_size"] <= mssis
 
     calculated_sample_size = np.ceil(grouped["population_size"] * grouped["sampling_rate"]).astype(int)
 
+    # There are 3 situations:
+    #   1) Calculated sample size < mssis in strata ->
+    #       take all strata and based on full_enumeration and
+    #       skip sampling phase in sampling function
+    #   2) Calculated sample size < mssis and population size is > mssis ->
+    #       sample size is mssis and no sampling skip
+    # )  3) Calculated sample size > mssis ->
+    #       keep sample size and no sampling skip
     grouped["sample_size"] = np.where(grouped["full_enumeration"], grouped["population_size"], calculated_sample_size)
+    mask = ~grouped["full_enumeration"] & (grouped["sample_size"] < mssis)
+    grouped["sample_size"] = np.where(mask, mssis, grouped["sample_size"])
 
     logger.info("Stratum sizes have been calculated.")
     logger.info("Final sample size for each stratum: ")
@@ -207,7 +219,7 @@ def draw_stratified_lpm_sample(
         frame=frame,
         strata_columns=strata_columns,
         size_by_stratum=sampling_config.size_by_stratum,
-        full_population_threshold=sampling_config.full_population_threshold,
+        mssis=sampling_config.MSSiS,
     )
 
     rng = np.random.default_rng(sampling_config.lpm_seed)

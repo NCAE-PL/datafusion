@@ -1,3 +1,8 @@
+"""
+Final step of creation aggregates. The following operations are performed: electric energy usage calculation in
+aggregates, translation column names and finally combining data on residential and non-residential zones.
+"""
+
 from __future__ import annotations
 
 import logging
@@ -82,8 +87,8 @@ def divide_living_energy(
 
     Returns:
         Dictionary with keys:
-        - ee_multi: kWh/m² for multi-family buildings
-        - ee_single: kWh/m² for single-family buildings
+        - ee_multi: kWh/m² for multi-family buildings,
+        - ee_single: kWh/m² for single-family buildings.
 
     Raises:
         ValueError: If areas are invalid or sum to zero.
@@ -117,6 +122,13 @@ def divide_living_energy(
     # Per m² for single-family buildings
     electricity_single_family = electricity_single_family_total / single_family_area if single_family_area > 0 else 0.0
 
+    # value correction - very specific and rare edge case
+    # only occurs if more than 90% of living are are multifamily
+    # if present than calculation are made without multi_family_factor
+    if electricity_multi_family_total + electricity_single_family_total > total_electricity:
+        electricity_single_family = electricity_per_square_meter
+        electricity_multi_family = electricity_per_square_meter
+
     # Validate outputs are non-negative
     if electricity_multi_family < 0:
         logger.warning(
@@ -138,6 +150,17 @@ def divide_living_energy(
 
 
 def _is_fraction_column(column: str) -> bool:
+    """
+    Determine whether a column should be treated as a fraction column.
+    Columns belonging to predefined static or internal groups
+    as well as columns ending with ``_jk`` or ``_jk_se`` are also excluded.
+
+    Args:
+        column: Name of the column to check.
+
+    Returns:
+        True if the column is a fraction column, False otherwise.
+    """
     static_columns = set(
         PROTOSTREFY_STATIC_PREFIX_COLUMNS + PROTOSTREFY_HEAT_CONNECTION_COLUMNS + PROTOSTREFY_STATIC_SUFFIX_COLUMNS
     )
@@ -150,6 +173,15 @@ def _is_fraction_column(column: str) -> bool:
 
 
 def _build_protostrefy_columns(dataframe: pd.DataFrame) -> tuple[list[str], list[str]]:
+    """Mapping of protozones column names to its names.
+
+    Args:
+        dataframe: dataframe, which containing information about co and cwu fraction and required column groups.
+
+    Returns:
+        A tuple containing two lists: the old column names and the new column names.
+
+    """
     co_columns = sorted(
         column for column in dataframe.columns if _is_fraction_column(column) and not column.startswith("cwu_")
     )
@@ -183,9 +215,22 @@ def _build_protostrefy_columns(dataframe: pd.DataFrame) -> tuple[list[str], list
 
 
 def _validate_fraction_sums(dataframe: pd.DataFrame, prefix: str, *, tolerance: float = 1e-6) -> None:
+    """
+    Mapping of protozones column names to its names.
+
+    Args:
+        dataframe: dataframe, which containing information about co and cwu fraction and required column groups.
+
+    Returns:
+        A tuple containing two lists: the old column names and the new column names.
+
+    Raises:
+        KeyError: If column names of data frame are missing.
+        ValueError: If areas are invalid or sum to zero.
+    """
     columns = [column for column in dataframe.columns if column.startswith(prefix) and column.endswith("_[%]")]
     if not columns:
-        raise ValueError(f"No {prefix.rstrip('_')} fraction columns found in protostrefy output.")
+        raise KeyError(f"No {prefix.rstrip('_')} fraction columns found in protostrefy output.")
     sums = dataframe[columns].sum(axis=1)
     invalid = (sums - 1.0).abs() > tolerance
     if invalid.any():
@@ -219,14 +264,41 @@ def run_protostrefy(
 
     Raises:
         RuntimeError: If required configuration parameters are missing.
-        ValueError: If input data is empty or invalid.
-        KeyError: If required columns are missing from input data.
+        ValueError: If the configuration parameters or dataframe is empty or invalid.
+        KeyError: If the configuration parameters or required columns of dataframe are missing.
     """
 
     base_path = Path(base_directory).expanduser().resolve()
 
     params_config = config.params
     protozones_config = config.protostrefy
+
+    zones_a = load_dataframe_from_db(engine, "protostrefy_a")
+    zones_b = load_dataframe_from_db(engine, "protostrefy_b")
+
+    logger.debug("Loaded columns: %s", zones_a.columns.to_list())
+
+    require_columns(zones_a, REQUIRED_COLUMNS, context="zones_a")
+    require_columns(zones_b, REQUIRED_COLUMNS, context="zones_b")
+
+    # unfortunately it is need to use non-final names of protozones
+    agg_zones_a = zones_a.groupby("Rodzaj_budynku")["powierzchnia"].sum()
+    missing_ind = {"wielorodzinny", "jednorodzinny"} - set(agg_zones_a.index)
+
+    if missing_ind:
+        raise KeyError(f"Brak kategorii: {', '.join(missing_ind)}")
+
+    try:
+        logger.info(
+            "Total area A by building type:\n%s",
+            agg_zones_a.to_string(),
+        )
+        logger.info(
+            "Total area B by building type:\n%s",
+            zones_b.groupby("Rodzaj_budynku", dropna=False)["powierzchnia"].sum().to_string(),
+        )
+    except Exception as e:
+        logger.warning("Could not calculate area sums: %s", e)
 
     try:
         heat_pump_efficiency = float(params_config.heat_pump)
@@ -247,8 +319,6 @@ def run_protostrefy(
     living_electricity_config = protozones_config.ee_living
     try:
         total_living_electricity = float(living_electricity_config.ee_total)
-        multi_family_living_area = float(living_electricity_config.multi_area)
-        single_family_living_area = float(living_electricity_config.single_area)
         multi_family_factor = float(living_electricity_config.ee_factor or 1.0)
     except (KeyError, AttributeError) as exc:
         raise RuntimeError(
@@ -257,8 +327,8 @@ def run_protostrefy(
 
     living_electricity = divide_living_energy(
         total_electricity=total_living_electricity,
-        multi_family_area=multi_family_living_area,
-        single_family_area=single_family_living_area,
+        multi_family_area=agg_zones_a["wielorodzinny"],
+        single_family_area=agg_zones_a["jednorodzinny"],
         multi_family_factor=multi_family_factor,
     )
     ee_single_family = living_electricity["ee_single"]
@@ -270,26 +340,6 @@ def run_protostrefy(
     electricity_commercial = electricity_intensity_config.handlowy
     electricity_monument = electricity_intensity_config.zabytek
     electricity_tenement = electricity_intensity_config.kamienica
-
-    zones_a = load_dataframe_from_db(engine, "protostrefy_a")
-    zones_b = load_dataframe_from_db(engine, "protostrefy_b")
-
-    logger.debug("Loaded columns: %s", zones_a.columns.to_list())
-
-    require_columns(zones_a, REQUIRED_COLUMNS, context="zones_a")
-    require_columns(zones_b, REQUIRED_COLUMNS, context="zones_b")
-
-    try:
-        logger.info(
-            "Total area A by building type:\n%s",
-            zones_a.groupby("Rodzaj_budynku", dropna=False)["powierzchnia"].sum().to_string(),
-        )
-        logger.info(
-            "Total area B by building type:\n%s",
-            zones_b.groupby("Rodzaj_budynku", dropna=False)["powierzchnia"].sum().to_string(),
-        )
-    except Exception as e:
-        logger.warning("Could not calculate area sums: %s", e)
 
     # Convert numeric columns efficiently
     for col in NUMERIC_COLUMNS:

@@ -156,8 +156,7 @@ sampling:
   # which sampling algorithm to use (lpm1 or lpm2, lpm2 is faster than lpm1 but has worse spatial spread)
   method: "lpm1"
   pps_column: "pow_uzytkowa_m2"
-  # zero mean there is no threshold = taking sample from all stratum regardless its size
-  full_population_threshold: 30
+  MSSiS: 20 # minimum sample size in stratum
 
 
 # Inventory assignment (who gets which street) – simple round-robin
@@ -184,25 +183,19 @@ output:
 
 params:
   inventory_type: "Stara_inwentaryzacja"
-  calib_area: true
+  calib_area: false
   calib_heat: true
-  calib_wiel: false
   calib_gas: true
-  calib_wiek: false
-  heat_strat: "h3_connectivity" # stratification variable for heat calibration
-  h3: "h3_7" # H3 hexagon column used for calibration
+  heat_strat: "heat_connected" # stratification variable for heat calibration: h3_connectivity or heat_connected.
+  # h3: "h3_7" # H3 hexagon column used for calibration
   gus_factor: 1.0
   hex_size: 0.65 # number of hexagons sampled during calibration to limit collinearity
   electric_h: 0.95 # electric-heating efficiency used in the energy calculation
   heat_pump: 3 # heat-pump efficiency used in the energy calculation
   pv_power: 0.20956
-  seed_open: 789
-  seed_term: 542
-  seed_lass: 123
   seed_h3: 598
   seed_imputation: 359
-  mieszkalne_r: 0
-  niemieszkalne_r: 0
+  niemieszkalne_pv: 0
   mieszkalne_pv: 0.18
   pps_method: "systematic"
   raking_bounds_operat_b: [-inf, inf]
@@ -282,8 +275,6 @@ protostrefy:
     - ee_demand_[kwh]
   ee_living:
     ee_total: 635852000 # total electricity use in residential buildings [kWh]
-    multi_area: 5317384 # multifamily building area based on operat_losowania [m2]
-    single_area: 5499600 # single-family building area based on operat_losowania [m2]
     ee_factor: 1.1 # higher electricity-use intensity per m2 in multifamily buildings
   ee_intensity:
     inny: 44.62207 # electricity use for "inny" buildings [kWh/m2]

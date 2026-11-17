@@ -1,3 +1,5 @@
+"""Helper module for generating mock data used in tests and development."""
+
 from __future__ import annotations
 
 import argparse

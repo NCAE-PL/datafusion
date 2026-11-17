@@ -84,7 +84,8 @@ class TestComputeLatentArea:
 
 class TestBuildGlobalCalibrationVectors:
     def test_populates_targets(self, tmp_path) -> None:
-        estimation = _prepared_b(_config(tmp_path))
+        config = _config(tmp_path, params={"calib_area": True})
+        estimation = _prepared_b(config)
 
         estimation.build_global_calibration_vectors()
 

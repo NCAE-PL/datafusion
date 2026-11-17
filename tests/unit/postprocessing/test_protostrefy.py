@@ -271,7 +271,7 @@ class TestValidateFractionSums:
     def test_raises_on_no_fraction_columns(self) -> None:
         dataframe = pd.DataFrame({"some_other_col": [1.0]})
 
-        with pytest.raises(ValueError, match="No co fraction columns found"):
+        with pytest.raises(KeyError, match="No co fraction columns found"):
             _validate_fraction_sums(dataframe, "co_")
 
     def test_rejects_missing_probability_mass(self) -> None:

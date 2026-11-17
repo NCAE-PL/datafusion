@@ -1,4 +1,5 @@
 import logging
+from enum import Enum
 
 import numpy as np
 import pandas as pd
@@ -20,7 +21,17 @@ logger = logging.getLogger(__name__)
 # ---------------------------
 
 
-def apply_filters(dataframe: pd.DataFrame, config: PostprocessingConfig, columns: ColumnsConfig) -> pd.DataFrame:
+class FilterContext(Enum):
+    POPULATION = "population"
+    SAMPLING = "sampling"
+
+
+def apply_filters(
+    dataframe: pd.DataFrame,
+    config: PostprocessingConfig,
+    columns: ColumnsConfig,
+    context: FilterContext = FilterContext.POPULATION,
+) -> pd.DataFrame:
     """Apply initial row filters."""
     if dataframe.empty:
         logger.warning("apply_filters: input dataframe is empty – nothing to filter.")
@@ -40,9 +51,10 @@ def apply_filters(dataframe: pd.DataFrame, config: PostprocessingConfig, columns
     if inventory_flag_column in dataframe.columns and drop_inventory:
         mask &= ~dataframe[inventory_flag_column].isin(drop_inventory)
 
-    for column_name in filters_config.require_non_null:
-        if column_name in dataframe.columns:
-            mask &= dataframe[column_name].notna() & (dataframe[column_name].astype(str).str.strip().str.len() > 0)
+    if context == FilterContext.SAMPLING:
+        for column_name in filters_config.require_non_null:
+            if column_name in dataframe.columns:
+                mask &= dataframe[column_name].notna() & (dataframe[column_name].astype(str).str.strip().str.len() > 0)
 
     filtered = dataframe.loc[mask].copy()
     if filtered.empty:

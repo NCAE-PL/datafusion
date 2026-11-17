@@ -115,7 +115,9 @@ def test_run_sampling_miasta_saves_outputs_and_propagates_empty_filter_error(tmp
         "load_dataframe_from_db",
         lambda engine, table: loaded_tables.append(table) or input_frame,
     )
-    monkeypatch.setattr(sampling, "apply_filters", lambda frame, cfg, columns: frame)
+    monkeypatch.setattr(
+        sampling, "apply_filters", lambda frame, cfg, columns, context=sampling.FilterContext.SAMPLING: frame
+    )
     monkeypatch.setattr(sampling, "fill_power_columns", lambda frame, columns: frame)
     monkeypatch.setattr(sampling, "add_latent_area", lambda frame, columns: frame)
     monkeypatch.setattr(sampling, "get_sample", lambda **kwargs: sampled)
@@ -129,6 +131,8 @@ def test_run_sampling_miasta_saves_outputs_and_propagates_empty_filter_error(tmp
     assert loaded_tables == [TABLE_OPERAT_LOSOWANIA]
     assert excel_paths == ["inwentaryzacja.xlsx", "wylosowane.xlsx"]
 
-    monkeypatch.setattr(sampling, "apply_filters", lambda frame, cfg, columns: frame.iloc[0:0])
+    monkeypatch.setattr(
+        sampling, "apply_filters", lambda frame, cfg, columns, context=sampling.FilterContext.SAMPLING: frame.iloc[0:0]
+    )
     with pytest.raises(RuntimeError, match="no rows left"):
         sampling.run_sampling_miasta(tmp_path, engine, config, tmp_path)

@@ -1,3 +1,7 @@
+"""
+Evaluate heat demand class based on parameters obtained from visual inventory and join that data to sampling dataframe.
+"""
+
 from __future__ import annotations
 
 import logging
@@ -43,7 +47,15 @@ class _InventoryFileReport:
 
 @dataclass(frozen=True)
 class _InventoryInspection:
-    """Parsed field inventory files and their validation details."""
+    """
+    Parsed field inventory files and their validation details.
+
+    Attributes:
+        inventory: merged inventory files.
+        files: files from conducted visual inventory.
+        ignored_files: files which will be ignored during procedure - those which not end with '.xlsx'.
+        duplicate_rows: number of duplicated rows due to human errors in visual inventory.
+    """
 
     inventory: pd.DataFrame
     files: tuple[_InventoryFileReport, ...]
@@ -190,7 +202,10 @@ def read_inputs_assign(
     pd.DataFrame,
 ]:
     """
-    Reads input needed in assign_termo part.
+    Reads, validate and normalize inputs needed in assign_termo part.
+
+    Raise:
+        ValueError: if dataframes are empty at the start or will transform into such in pipeline.
     Returns:
       inventory_df, random_sample_df, demand_df, blank_inventory_df
     """
@@ -300,12 +315,15 @@ def load_evaluation_tables(
     inventory_type: str,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """
-    Load Excel sheets from (input)/'punktacja_termo.xlsx'
+    Load Excel sheets (4) from (input)/'punktacja_termo.xlsx':
 
     - thermal_evaluation: sheet = inventory_type (e.g. 'Stara_inwentaryzacja')
     - scoring           : sheet = 'punktacja'
     - roof_scoring_table: filtered + first column renamed to 'Dach'
     - age_scoring_table : filtered + first column renamed to 'Wiek_budynku_p_modern'
+
+    Raise:
+        ValueError: if dataframe is empty, doesn't containt required column or there is no excel in path.
     """
     evaluation_workbook_path = get_resource_path("punktacja_termo.xlsx")
     if not evaluation_workbook_path.exists():
@@ -392,15 +410,11 @@ def run_assign_termo_class(
     config: PostprocessingConfig,
 ) -> None:
     """
-    Runner of assign_termo_class.
+    Runner of assign_termo_class. Saves estimation to database and logs summaries.
 
     Args:
         base_directory : Path, Base directory with city-specific inputs/outputs.
         config : PostprocessingConfig instance.
-
-    Returns:
-        None, saves estimation and updated inventory to Excel files and logs summaries.
-
     """
     logger.info("Starting assign termo for city.")
     inventory_type = str(config.params.inventory_type)
