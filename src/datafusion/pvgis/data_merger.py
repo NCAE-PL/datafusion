@@ -12,11 +12,19 @@ _logger = logging.getLogger(__name__)
 
 
 class PVGISMerger:
+    """Retrieve nearby PVGIS and address-point records and export them to Excel."""
+
     def __init__(
         self,
         config: PVGISConfig,
         engine: Engine,
     ) -> None:
+        """Initialize the merger with PVGIS configuration and a database engine.
+
+        Args:
+            config: Query coordinates, radius, and output configuration.
+            engine: SQLAlchemy engine used for spatial queries.
+        """
         self.config = config
         self.engine = engine
         self.radius = config.radius
@@ -24,6 +32,11 @@ class PVGISMerger:
         self.data: dict[str, pd.DataFrame] = {}
 
     def get_data(self) -> None:
+        """Load nearby address-point and PVGIS rows into ``data``.
+
+        Side Effects:
+            Replaces result entries and logs each database-table retrieval.
+        """
         for table_name in self._table_names:
             _logger.info(f"Getting data for {table_name}")
             self.data[table_name] = self.get_data_data_for_coords(
@@ -31,6 +44,17 @@ class PVGISMerger:
             )
 
     def save_data(self, file_name: str = "pvgis_merge.xlsx") -> None:
+        """Save loaded datasets to separate Excel worksheets.
+
+        Args:
+            file_name: Workbook name created under the configured output directory.
+
+        Raises:
+            ValueError: If the configuration does not provide an output path.
+
+        Side Effects:
+            Creates directories as needed and writes an Excel workbook.
+        """
         if self.config.output_path is not None:
             output_file = Path(self.config.output_path) / file_name
             output_file.parent.mkdir(parents=True, exist_ok=True)
@@ -42,6 +66,21 @@ class PVGISMerger:
             raise ValueError("Output path not provided in config file for PVGISConfig")
 
     def get_data_data_for_coords(self, table_name: str, lon: float, lat: float, radius: float) -> pd.DataFrame:
+        """Query rows within a radius of geographic coordinates.
+
+        Args:
+            table_name: Database table queried by the generated SQL statement.
+            lon: Search-point longitude in EPSG:4326.
+            lat: Search-point latitude in EPSG:4326.
+            radius: Search radius passed to PostGIS ``ST_DWithin`` for geography values.
+
+        Returns:
+            Rows returned by the spatial query.
+
+        Note:
+            Arguments are interpolated directly into SQL. Verify that public callers can supply only trusted and
+            validated table names and numeric values. PostGIS interprets this geography radius in metres.
+        """
         query_string = f"SELECT t1.* \
             FROM {table_name} AS t1 \
                 WHERE \

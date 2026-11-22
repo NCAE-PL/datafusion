@@ -24,8 +24,21 @@ class AddressRepository:
     """
 
     def append_from_staging(self, db: Session, import_id: int, raw_table: Table, geometry_column_name: str) -> None:
-        """
-        Append address points from staging table to main address_point table.
+        """Insert transformed address points from a staging table.
+
+        Args:
+            db: Active SQLAlchemy session used to execute the insertion.
+            import_id: Import identifier assigned to inserted rows.
+            raw_table: Reflected staging table containing source address points.
+            geometry_column_name: Name of the source geometry column.
+
+        Raises:
+            ValueError: If the insertion affects no rows.
+            Exception: Propagates SQL expression and database-execution errors.
+
+        Side Effects:
+            Inserts records into the address-point table and logs the generated statement. The transaction is not
+            committed by this method.
         """
         # Collect all non-geometry columns for JSON storage
         jsonized_cols = [column(col.name) for col in raw_table.columns if col.name != geometry_column_name]

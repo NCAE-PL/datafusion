@@ -19,7 +19,23 @@ GRID_EXISTENCE_THRESHOLD = 0.005
 
 
 def get_grid_checker(layer_name: str, params: PolygonizationMethodsConfig_T) -> LayerChecker_T:
-    """Factory for Polygonizer"""
+    """Create a layer checker for the configured polygonization method.
+
+    Args:
+        layer_name: Name used to select an allowed utility-network layer for non-blank-pixel analysis.
+        params: Polygonization-method configuration determining the checker type and its thresholds.
+
+    Returns:
+        A checker configured either for non-background pixel detection or for map-color analysis.
+
+    Raises:
+        TypeError: If the configuration object's type does not match the selected method name.
+        KeyError: If ``layer_name`` is not a member of ``AllowedLayerNames`` or the method name is unsupported.
+
+    Note:
+        ``layer_name`` is used only by the non-blank-map method. Verify whether color-based analysis should also be
+        restricted to a specific layer.
+    """
     if params.name == PolygonizationMethodNames.NOT_BLANK_MAP.value:
         if not isinstance(params, NotBlankMapConfig):
             raise TypeError(f"Expected NotBlankMapConfig, got {type(params)}")

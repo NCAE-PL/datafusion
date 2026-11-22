@@ -130,13 +130,18 @@ def _build_runtime_config(config_dict: dict) -> Config:
 
 
 class PipelineWorker(QThread):
-    """Worker thread for running the pipeline to avoid blocking GUI."""
+    """Run the DataFusion pipeline in a Qt worker thread and emit GUI status signals to avoid blocking GUI."""
 
     log_signal = Signal(str)
     finished_signal = Signal(bool, str)
     paused_signal = Signal(str)
 
     def __init__(self, config_dict: dict):
+        """Initialize the pipeline worker.
+
+        Args:
+            config_dict: GUI configuration overrides copied for use by the worker thread.
+        """
         super().__init__()
         self.config_dict = dict(config_dict)
 
@@ -163,7 +168,12 @@ class PipelineWorker(QThread):
             root_logger.removeHandler(log_handler)
 
     def run(self) -> None:
-        """Run the pipeline in a separate thread."""
+        """Run or resume the pipeline and emit completion or pause signals.
+
+        Side Effects:
+            Builds runtime configuration, streams logs and console output to Qt signals, executes the pipeline, and
+            emits status signals.
+        """
         try:
             terc_for_log = (self.config_dict.get("global", {}) or {}).get("terc")
             _logger.info("Starting datafusion pipeline with TERC code: %s", terc_for_log)
@@ -205,9 +215,14 @@ class PipelineWorker(QThread):
 
 
 class DataFusionGUI(QMainWindow):
-    """Main GUI window for DataFusion Pipeline."""
+    """Provide the main Qt window for configuring and running the DataFusion pipeline."""
 
     def __init__(self, config_dict: dict):
+        """Initialize the main application window.
+
+        Args:
+            config_dict: GUI-relevant configuration used to populate fields and build runtime configuration.
+        """
         super().__init__()
         self.worker: PipelineWorker | None = None
         self.config_dict = dict(config_dict)
@@ -215,7 +230,11 @@ class DataFusionGUI(QMainWindow):
         self._check_paused_state()
 
     def init_ui(self) -> None:
-        """Initialize the user interface."""
+        """Create, configure, and connect all main-window widgets.
+
+        Side Effects:
+            Populates the window, connects Qt signals, sets keyboard navigation, and applies the stylesheet.
+        """
         self.setWindowTitle("DataFusion")
         self.setGeometry(100, 100, 650, 800)
         self.center_on_screen()
@@ -384,7 +403,12 @@ class DataFusionGUI(QMainWindow):
         self._apply_stylesheet()
 
     def run_pipeline(self) -> None:
-        """Run the pipeline with the entered TERC code."""
+        """Validate user input and start the pipeline worker.
+
+        Side Effects:
+            Updates GUI state and configuration overrides, creates a ``PipelineWorker``, connects its signals, and
+            starts its thread.
+        """
         terc_code = self.terc_input.text().strip()
 
         if not terc_code:
@@ -533,7 +557,19 @@ class DataFusionGUI(QMainWindow):
         self.move(x, y)
 
     def closeEvent(self, event) -> None:  # noqa: N802
-        """Handle window close event."""
+        """Stop the worker when possible and accept the window-close event.
+
+        Args:
+            event: Qt close event accepted after worker shutdown handling.
+
+        Side Effects:
+            Requests cooperative interruption, forcibly terminates an unresponsive worker after the configured waits,
+            and accepts the close event.
+
+        Note:
+            ``QThread.terminate`` can stop execution at an unsafe point. Verify whether forced termination is
+            acceptable while the pipeline may be writing files or database records.
+        """
         if self.worker and self.worker.isRunning():
             self.worker.requestInterruption()
             if not self.worker.wait(3000):
@@ -617,7 +653,12 @@ class DataFusionGUI(QMainWindow):
 
 
 def gui_runner_cli() -> None:
-    """CLI entry point for the GUI runner."""
+    """Start the Qt GUI application.
+
+    Side Effects:
+        Creates ``QApplication``, sets the Polish locale, loads GUI configuration, displays the main window, and runs
+        the Qt event loop.
+    """
     app = QApplication([])
     QLocale.setDefault(QLocale(QLocale.Polish, QLocale.Poland))
     try:

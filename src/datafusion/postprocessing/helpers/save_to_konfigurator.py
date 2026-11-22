@@ -18,12 +18,25 @@ def save_to_konfigurator(
     output_path: Path | None = None,
     sheet_name: str = "i_agregaty",
 ) -> None:
-    """
-    Save DataFrame to konfigurator Excel file in specified sheet.
+    """Save a DataFrame to a worksheet in a copy of the configurator workbook.
 
     Args:
-        df: DataFrame to save.
-        sheet_name: Name of the sheet to write to (default: "i_agregaty").
+        df: Tabular data written with column names in the first row.
+        output_path: Directory in which ``konfigurator.xlsx`` is saved.
+        sheet_name: Worksheet to replace or create.
+
+    Raises:
+        TypeError: If ``output_path`` is ``None`` or cannot be combined with a file name.
+        Exception: Propagates errors raised while loading, modifying, or saving the workbook after logging them.
+
+    Side Effects:
+        Loads the default configurator workbook, removes an existing worksheet with the requested name, creates a new
+        worksheet, writes all DataFrame values, saves the workbook, and logs the result. If the default workbook does
+        not exist, the function logs a warning and returns without writing a file.
+
+    Note:
+        Although ``output_path`` defaults to ``None``, the implementation uses the division operator on it. Verify
+        whether the default should resolve to the source workbook directory or another configured output directory.
     """
     konfigurator_path = DEFAULT_KONFIGURATOR_PATH
 

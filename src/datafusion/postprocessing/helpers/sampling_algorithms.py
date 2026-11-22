@@ -1,3 +1,7 @@
+"""
+A module that contains the core sampling functionality and the handling of an external sample.
+"""
+
 from __future__ import annotations
 
 import logging
@@ -39,8 +43,19 @@ def validate_sampling_frame(
     frame: pd.DataFrame,
     sampling_config: SamplingConfig,
 ) -> None:
-    """
-    Validate sampling frame in terms of data qualit (non empty, missing data, type, range).
+    """Validate the columns and values required for stratified LPM sampling.
+
+    Args:
+        frame: Sampling frame to validate.
+        sampling_config: Column names and sampling settings used by the validation.
+
+    Raises:
+        KeyError: If a required coordinate, size, or stratification column is missing.
+        SamplingDataError: If the frame is empty; coordinates, size measures, or strata contain missing or invalid
+            values; coordinates are outside geographic ranges; or size measures are not positive.
+
+    Side Effects:
+        Writes a successful-validation message to the module logger.
     """
     strata_col = sampling_config.strata_col
 
@@ -86,11 +101,22 @@ def validate_sampling_frame(
 
 
 def validate_strata_representation(frame: pd.DataFrame, sample: pd.DataFrame, strata_columns: list[str]) -> None:
-    """
-    External sample validation regarding to stratification unit representation.
-    External sample need at least one representation in each stratum dfor estimation procedure.
-    """
+    """Ensure that an external sample represents every population stratum.
 
+    External sample need at least one representation in each stratum for estimation procedure.
+
+    Args:
+        frame: Population sampling frame.
+        sample: External sample selected from ``frame``.
+        strata_columns: Columns whose value combinations define strata.
+
+    Raises:
+        KeyError: If a stratification column is missing from either DataFrame.
+        ExternalDataError: If at least one stratum present in ``frame`` is absent from ``sample``.
+
+    Side Effects:
+        Writes a successful-validation message to the module logger.
+    """
     population_strata = set(frame[strata_columns].itertuples(index=False, name=None))
 
     sample_strata = set(sample[strata_columns].itertuples(index=False, name=None))
@@ -121,12 +147,32 @@ def calculate_stratum_sample_sizes(
     size_by_stratum: dict[str, float],
     mssis: int = 20,
 ) -> pd.DataFrame:
-    """
-    Calculate sample size for each stratum (every combibation of strata_columns).
-    Size of sample is ceiling and depends only on value of first variable.
-    Second variable contributes to stratification, but not to fraction.
-    mssis is responsible for minimum sample size. If population in stratum is less then that
-    threshold then will be take the whole strata.
+    """Calculate sample size for each stratum (every combibation of strata_columns).
+
+    Args:
+        frame: Sampling frame containing the stratification columns.
+        strata_columns: Columns whose value combinations define strata. The first column selects the configured sampling
+            rate; remaining columns only subdivide the population.
+        size_by_stratum: Sampling rates keyed by string values from the first stratification column.
+        mssis: Minimum sample size. Strata with populations no greater than this value use full enumeration; larger
+            strata receive at least this many sampled units.
+
+    Returns:
+        One row per stratum with ``population_size``, ``sampling_rate``, ``full_enumeration``, and ``sample_size``.
+
+    Raises:
+        IndexError: If ``strata_columns`` is empty.
+        KeyError: If a stratification column is missing.
+        SamplingConfigError: If configured rate keys do not exactly match values observed in the first stratification
+            column.
+        ValueError: If a configured rate cannot be converted to ``float``.
+
+    Side Effects:
+        Logs the calculated allocation, including columns named ``Rodzaj_budynku`` and ``co_source``.
+
+    Note:
+        The final logging statement assumes that ``Rodzaj_budynku`` and ``co_source`` exist in the allocation. Verify
+        that these names are guaranteed by every supported configuration.
     """
     first_strata_column = strata_columns[0]
 
@@ -195,8 +241,25 @@ def draw_stratified_lpm_sample(
     frame: pd.DataFrame,
     sampling_config: SamplingConfig,
 ) -> pd.DataFrame:
-    """
-    Sampling independent in each stratum.
+    """Draw an independent local pivotal method sample within each stratum.
+
+    Args:
+        frame: Population sampling frame.
+        sampling_config: Sampling columns, allocation rates, method, minimum size, and random seed.
+
+    Returns:
+        Selected rows with inclusion probability ``prob``, inverse-probability ``sampling_weight``, and
+        ``sampling_method``. Small strata returned by full enumeration receive probabilities and weights equal to 1.
+
+    Raises:
+        KeyError: If the configured method is not ``lpm1`` or ``lpm2``, a required column is missing, or an allocation
+            cannot be found for a stratum.
+        SamplingDataError: If validation fails or no stratum contributes records.
+        SamplingConfigError: If stratum allocation rates do not match the sampling frame.
+        ValueError: If delegated LPM or probability calculations reject the input values.
+
+    Side Effects:
+        Logs validation and stratum-allocation information through delegated functions.
     """
 
     validate_sampling_frame(frame, sampling_config)
@@ -281,9 +344,27 @@ def draw_stratified_lpm_sample(
 
 
 def load_external_sample(frame: pd.DataFrame, sampling_config: SamplingConfig, path: str) -> pd.DataFrame:
-    """
-    Validate and load external sampling.
-    Data can has more column, but only two are used.
+    """Load and validate externally supplied sample positions and inclusion probabilities.
+
+    Args:
+        frame: Population frame from which rows are selected by position.
+        sampling_config: External file name, row-position column, probability column, and stratification columns.
+        path: Directory containing the configured external sample file.
+
+    Returns:
+        Rows selected from ``frame`` with ``prob``, inverse-probability ``sampling_weight``, and an
+        ``external_sample`` method label.
+
+    Raises:
+        FileNotFoundError: If the configured external sample file does not exist.
+        ExternalDataError: If required columns are missing; the file is empty; row positions are missing, duplicated,
+            non-integral, or outside the frame; probabilities are missing, non-numeric, or outside ``(0, 1]``; or a
+            population stratum has no sampled row.
+        Exception: Propagates CSV parsing errors raised by pandas.
+
+    Note:
+        Duplicate row positions are rejected even though a nearby code comment discusses sampling with replacement.
+        Verify whether external samples are intended to support repeated selections.
     """
 
     sample_path = Path(path) / sampling_config.external_sample_file
@@ -355,8 +436,19 @@ def load_external_sample(frame: pd.DataFrame, sampling_config: SamplingConfig, p
 
 
 def get_sample(frame: pd.DataFrame, config: SamplingConfig, path: str) -> pd.DataFrame:
-    """
-    One function for all sampling procedure.
+    """Select a sample using an external file or stratified LPM sampling.
+
+    Args:
+        frame: Population sampling frame.
+        config: Sampling configuration controlling the selected workflow.
+        path: Directory used to locate an external sample file.
+
+    Returns:
+        Sample produced by ``load_external_sample`` when external sampling is enabled; otherwise, the stratified LPM
+        sample produced by ``draw_stratified_lpm_sample``.
+
+    Raises:
+        Exception: Propagates validation, configuration, file-reading, and sampling errors from the selected workflow.
     """
     sampling_config = config
 

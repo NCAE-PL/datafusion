@@ -1,7 +1,7 @@
 """Evaluation and synthetic index calculation helpers.
 
-Contains functions for preparing H3-level evaluation metrics and computing the
-synthetic index using several methods (average, volatility, distance, TOPSIS).
+Contains functions for preparing H3-level evaluation metrics and
+computing the synthetic index using several methods (average, volatility, distance, TOPSIS).
 """
 
 from __future__ import annotations
@@ -59,7 +59,26 @@ def prep_to_evaluation(
     heat_dist: str,
     gini_indicator: bool,
 ) -> pd.DataFrame:
-    """Calculate variables needed for multi-criteria evaluation per H3 hexagon."""
+    """Prepare H3-level metrics for multi-criteria evaluation.
+
+    Args:
+        data: Building-level records used to calculate evaluation metrics.
+        heat_ind: Column containing the heat-connection indicator.
+        area: Column containing building area values.
+        h3_col: Column containing H3 indexes used for grouping.
+        heat_dist: Column containing distances to the heat network.
+        gini_indicator: Whether to include the Gini coefficient in the output.
+
+    Returns:
+        One row per non-null H3 index with connectivity, neighboring-cell, and alternative-connectivity metrics. The
+            esult also contains the Gini coefficient when ``gini_indicator`` is enabled.
+
+    Raises:
+        ValidationError: If ``data`` is empty or a required column is missing.
+
+    Side Effects:
+        Writes processing summaries through the module logger.
+    """
     # Validate inputs
     if data is None or data.empty:
         raise ValidationError("Input data for evaluation is empty")
@@ -142,9 +161,28 @@ def miernik_syntetyczny(
     var_stymulanta: list[str],
     var_destymulanta: list[str] | None = None,
     classification: bool = False,
-    method: str = "average",
+    method: str = "topsis",
 ) -> pd.DataFrame:
-    """Calculate multi-criteria decision index and optional classification."""
+    """Calculate a synthetic decision index and optionally classify its values.
+
+    Args:
+        data: Records containing the criteria used to calculate the index.
+        var_stymulanta: Columns whose increasing values contribute positively to the index.
+        var_destymulanta: Columns whose increasing values contribute negatively to the index.
+            Destimulants are transformed as ``1.0 - value``.
+        classification: Method of creation of synthetic decision index.
+        Supported values are ``average``, ``volatility``, ``distance``, and ``topsis``.
+
+    Returns:
+        A copy of ``data`` with an ``index`` column and, when requested, a categorical ``classification`` column.
+
+    Raises:
+        ValidationError: If ``data`` is empty, a criterion column is missing, or ``method`` is unsupported.
+        ValueError: If criterion values cannot be converted to floating-point numbers.
+
+    Side Effects:
+        Writes calculation and classification summaries through the module logger.
+    """
     logger.debug(f"Computing synthetic index using method: {method}")
 
     if data is None or data.empty:

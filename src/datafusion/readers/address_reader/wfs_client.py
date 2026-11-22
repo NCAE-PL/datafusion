@@ -20,11 +20,15 @@ _MIN_RESPONSE_SIZE_BYTES = 100
 
 
 class AddressWfsClient:
-    """
-    Client for interacting with Geoportal WFS service.
-    """
+    """Fetch paginated address-point features from a Geoportal WFS service."""
 
     def __init__(self, config: AddressConfig, db_engine: Engine) -> None:
+        """Initialize the WFS client.
+
+        Args:
+            config: WFS endpoint, version, timeout, layer, page-size, CRS, and TERC configuration.
+            db_engine: SQLAlchemy engine used to obtain the administrative-boundary bounding box.
+        """
         self.config = config
         self.db_engine = db_engine
 

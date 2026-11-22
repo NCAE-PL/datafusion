@@ -55,10 +55,15 @@ logger = logging.getLogger(__name__)
 
 
 class BdotModificationPipeline:
-    """Pipeline wrapper for BDOT modification functions.
+    """Pipeline for cleaning, evaluating, and merging BDOT building data.
 
-    The class mirrors the original `BdotModificationPipeline` but composes
-    the functions implemented in smaller modules.
+    The pipeline uses column names, spatial settings, classification options, and merge thresholds from the supplied
+    configuration. Processing includes H3 assignment, synthetic-index classification, and consolidation of building
+    records.
+
+    Attributes:
+        config: Complete merge configuration used by the pipeline.
+        bdot_params: BDOT-specific parameters obtained from ``config``.
     """
 
     def __init__(self, config: MergeConfig) -> None:  # type: ignore[name-defined]
@@ -66,6 +71,22 @@ class BdotModificationPipeline:
         self.bdot_params = config.bdot_params
 
     def run(self, data: pd.DataFrame) -> pd.DataFrame:
+        """Run the complete BDOT modification pipeline.
+
+        Args:
+            data: Input building records to clean, classify, and merge.
+
+        Returns:
+            Processed building records assembled from ready, merged residential, merged non-residential, and excluded
+            subsets. For outputs exceeding 10,000 rows, selected string columns are converted to categorical dtype.
+
+        Raises:
+            ValueError: If the input DataFrame is empty, the H3 resolution is invalid, or the configured
+                coordinate system is unsupported by the delegated validators.
+
+        Side Effects:
+            Writes informational messages through the module logger during H3 processing.
+        """
         _validate_dataframe_not_empty(data, "Input data for BDOT pipeline")
 
         cfg = self.config
@@ -188,7 +209,19 @@ class BdotModificationPipeline:
         self,
         data: pd.DataFrame,
     ) -> pd.DataFrame:
-        """Clean BDOT dataframe using column names from `self.bdot_params`."""
+        """Clean core BDOT columns using the configured column names.
+
+        Args:
+            data: Input building records.
+
+        Returns:
+            A copy of ``data`` in which street names beginning with ``al.`` are expanded to ``aleja``, missing
+            floor counts are replaced with 1, and usable area is calculated from footprint area and floor
+            count when the footprint column is present.
+
+        Raises:
+            ValueError: If existing footprint or floor values cannot be converted to floating-point numbers.
+        """
         bp = self.bdot_params
         street = bp.bdot_street_col
         floor = bp.bdot_floors
@@ -210,7 +243,21 @@ class BdotModificationPipeline:
         self,
         data: pd.DataFrame,
     ) -> pd.DataFrame:
-        """Compute H3 index for buildings using defaults from `self.config`/`self.bdot_params`."""
+        """Filter excluded building types and assign H3 indexes.
+
+        Args:
+            data: Building records containing the configured geometry and optional building-detail columns.
+
+        Returns:
+            A copy of the retained records with the configured H3 column populated from building geometries.
+
+        Raises:
+            ValueError: If the input DataFrame is empty, the H3 resolution is invalid, or the coordinate system
+                is unsupported by the delegated validators.
+
+        Side Effects:
+            Writes filtering and H3-computation summaries through the module logger.
+        """
         _validate_dataframe_not_empty(data, "Input data for H3 indexing")
 
         bp = self.bdot_params
@@ -244,7 +291,16 @@ class BdotModificationPipeline:
         data_res: pd.DataFrame,
         bdot_data: pd.DataFrame,
     ) -> pd.DataFrame:
-        """Prepare final H3-joined dataframe using defaults from `self.config`/`self.bdot_params`."""
+        """Join H3 evaluation results to building records and derive connectivity.
+
+        Args:
+            data_h3: Building records with H3 indexes. data_res: H3-level evaluation results containing classification
+                and index values. bdot_data: Source BDOT records used to recompute H3 mappings for unmatched
+                classifications.
+
+        Returns:
+            A copy of ``data_h3`` joined with evaluation results and containing a boolean``h3_connectivity`` column.
+        """
         cfg = self.config
         bp = self.bdot_params
         join_h3 = cfg.h3_name

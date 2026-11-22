@@ -4,6 +4,12 @@ from datafusion.database.models.base_class import Base
 
 
 class Terc(Base):
+    """Represent an administrative unit from the Polish TERC register.
+
+    The model stores the seven-character unit code, its voivodeship, county, municipality and type components, and
+    the unit names.
+    """
+
     kod = Column(String(7), primary_key=True)
     woj = Column(String(2))
     pow = Column(String(2))

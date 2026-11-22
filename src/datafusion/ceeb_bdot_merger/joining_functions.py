@@ -1,3 +1,10 @@
+"""Module responsible for merging CEEB and building data.
+
+Previous cleaning operations of CEEB data increase the chances of matching records. There are two types of joining:
+deterministic and based on similarity. Once the data has been merged, an adjustment is made based on the type of
+building.
+"""
+
 from __future__ import annotations
 
 from collections.abc import Iterable

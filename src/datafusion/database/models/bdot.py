@@ -10,6 +10,12 @@ from datafusion.database.models.base_class import Base
 
 
 class BDOT10k(Base):
+    """Represent a BDOT10k building record stored in the database.
+
+    The model stores building identifiers and classifications, floor count, heritage status, import provenance,
+    additional JSON attributes, and multipolygon geometry in the configured spatial reference system.
+    """
+
     __tablename__ = "bdot10k"
 
     id = Column(Integer, primary_key=True)

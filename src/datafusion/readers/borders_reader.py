@@ -20,9 +20,7 @@ _logger = logging.getLogger(__name__)
 
 
 class BordersReader(Reader):
-    """
-    Class for reading data from Państwowy Rejestr Granic to database.
-    """
+    """Import municipality boundaries from the Polish National Register of Boundaries."""
 
     def __init__(
         self,
@@ -30,29 +28,33 @@ class BordersReader(Reader):
         db_settings: DBSettings,
         engine: Engine,
     ):
-        """
-        Constructor for BordersReader class.
+        """Initialize the boundary reader.
+
         Args:
-            config (BordersConfig): Borders configuration object.
-            db_settings (DBSettings): Database settings object.
-            session (Session): Database session object.
-            engine (Engine): Database engine object.
+            config: WFS, staging-table, temporary-directory, and TERC configuration.
+            db_settings: Database settings passed to the OGR importer.
+            engine: SQLAlchemy engine used for metadata and boundary persistence.
         """
         self.config = config
         self.db_settings = db_settings
         self.engine = engine
 
     def run(self) -> None:
-        """
-        Function to run reading data from database.
+        """Import configured administrative boundaries into the database.
+
+        Side Effects:
+            Downloads boundary data, writes staging and destination tables, commits the transaction, and logs progress.
+
+        Raises:
+            Exception: Propagates WFS, filesystem, OGR, and database errors after transaction rollback.
         """
         _logger.info("Reading borders")
         self._import_gmina_borders()
         _logger.info("Finished reading borders")
 
     def _import_gmina_borders(self, remove_staging_table: bool = False) -> None:
-        """
-        This function is responsible for importing borders from Państwowy Rejestr Granic on the gmina level.
+        """This function is responsible for importing borders from Państwowy Rejestr Granic on the gmina level.
+
         Args:
             remove_staging_table (bool, optional): Flag to remove staging table from database. Defaults to False.
         """

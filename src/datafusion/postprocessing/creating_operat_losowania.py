@@ -1,5 +1,5 @@
-"""
-Module responsible for creation of sampling frame based on merged building and ceeb data.
+"""Module responsible for creation of sampling frame based on merged building and ceeb data.
+
 Perform final cleaning procedure. Most of them aim to reduce data fragmentation, with a lower priority assigned to
 domestic hot water sources. One the most important procedure in that module is mapping building function to
 building_type.
@@ -45,8 +45,10 @@ logger = logging.getLogger(__name__)
 
 
 def read_inputs(engine: Engine) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """
-    Read inputs for creating_operat_losowania from database.
+    """Read inputs for creating_operat_losowania from database.
+
+    Raises:
+        ValueError if dataframe containing merged ceeb and bodt data (after heat analyzer module) is empty.
     """
 
     revised_inventory = load_dataframe_from_db(engine, TABLE_HEAT_SOURCE_RESULT)
@@ -116,9 +118,42 @@ def make_a_subset_with_optional_solar_swap(
     solar_cwu_value: str,
     solar_replacement_value: str,
 ) -> pd.DataFrame:
-    """
-    First, filter for A & != Public buildings.
-    Only then replace “Solar collectors” → “Electric heating” WITHIN THIS SUBSET.
+    """Create a subset of inventory records for declaration type 'A',
+    excluding public buildings, with an optional replacement of solar collectors by electric heating.
+
+    Filtering is performed before any source replacement. Only records
+    satisfying both conditions are retained:
+        - 'typ_deklaracji' == 'A'
+        - The functional category is not 'Budynki publiczne'.
+
+    If solar_enabled is True, solar collector values are replaced with
+    solar_replacement_value within the filtered subset:
+        - Values matching solar_centralne_value in the central heating
+          source column are replaced.
+        - Values matching solar_cwu_value in the domestic hot water
+          source column are replaced.
+
+    The original DataFrame is not modified.
+
+    Args:
+        revised_inventory: DataFrame containing revised building inventory
+            records, including declaration types, functional categories,
+            and central heating and domestic hot water energy sources.
+        solar_enabled: Whether to replace solar collector sources with
+            the specified replacement value.
+        solar_centralne_value: Value identifying solar collectors in the
+            central heating source column.
+        solar_cwu_value: Value identifying solar collectors in the
+            domestic hot water source column.
+        solar_replacement_value: Replacement value assigned to matching
+            solar collector entries when solar_enabled is True.
+
+    Returns:
+        pd.DataFrame: A copy of the filtered inventory subset, optionally
+            containing replaced energy source values.
+
+        Returns an empty DataFrame if the input is empty or no records
+        satisfy the filtering conditions.
     """
     if revised_inventory.empty:
         logger.warning("make_a_subset_with_optional_solar_swap: input is empty.")
@@ -147,19 +182,17 @@ def make_a_subset_with_optional_solar_swap(
 
 
 def build_operat_a(operat_a_with_trash_input: pd.DataFrame, ratio_threshold_a: float) -> pd.DataFrame:
-    """
-    Remove trash zones in A according to share threshold (ratio_threshold_a).
+    """Remove trash zones in A according to share threshold (ratio_threshold_a).
+
     It replace, if it is possibly, a domestic hot water source with a central heating source.
-    No records is deleted.
-    Logs number of zones and hot water replacements.
+    No records is deleted. I will print in logs number of zones and hot water which was replaced.
 
     Args:
         operat_a_with_trash_input : input operat A with weights and grouping vars.
         ratio_threshold_a : maximum share threshold for marking groups to replacement.
 
     Returns:
-        cleaned operat A with updated CWU assignments and 'losowania' flag.
-
+        operat A with updated CWU assignments and 'losowania' flag.
     """
     if operat_a_with_trash_input.empty:
         logger.warning("build_operat_a: input is empty – returning empty operat_a.")
@@ -235,8 +268,9 @@ def build_operat_b(
     float_tolerance: float,
 ) -> pd.DataFrame:
     """
-    Build operat B from revised inventory, with special handling of declaration types,
-    usable area adjustments, and removal of low-share (“trash”) hot water groups.
+    Build operat B from revised inventory, with special handling of declaration types, usable area adjustments
+    and removal of low-share (“trash”) hot water groups.
+
     Removing trash zones work as same as in build_operat_a so it is based on replacemnet
     hot water devices not removing records.
 
@@ -247,7 +281,7 @@ def build_operat_b(
         float_tolerance : tolerance for comparing areas.
 
     Returns:
-        constructed operat B with 'losowania' flag.
+        operat B with 'losowania' flag, replaced domestic hot warer source and area adjustment.
     """
     if revised_inventory.empty:
         logger.warning("build_operat_B: revised_inventory is empty – returning empty B.")
@@ -452,9 +486,8 @@ def apply_kamienica_rules(
     kamienica_column: str,
     apply_over: set[str],
 ) -> None:
-    """
-    Apply tenement house rules if enabled in config. This is remainder of presence building year in data, which is not
-    open source data.
+    """Apply tenement house rules if enabled in config. This is remainder of presence building year in data, which is
+    not open source data.
     """
     if not enabled:
         return
@@ -485,8 +518,7 @@ def run_creating_operat_losowania(
     engine: Engine,
     config: PostprocessingConfig,
 ) -> None:
-    """
-    Build sampling operat (A + B + non-merged BDOT), apply rules, and save to database.
+    """Build sampling operat (A + B + non-merged BDOT), apply rules, and save to database.
 
     Args:
         config : PostprocessingConfig instance.

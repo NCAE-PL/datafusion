@@ -1,3 +1,8 @@
+"""
+A module containing helper functions for sample creation, as well as currently unused implementations of
+sampling-related algorithms
+"""
+
 import logging
 from enum import Enum
 
@@ -22,6 +27,8 @@ logger = logging.getLogger(__name__)
 
 
 class FilterContext(Enum):
+    """Identify whether filters are applied to population or sampling data."""
+
     POPULATION = "population"
     SAMPLING = "sampling"
 
@@ -32,7 +39,20 @@ def apply_filters(
     columns: ColumnsConfig,
     context: FilterContext = FilterContext.POPULATION,
 ) -> pd.DataFrame:
-    """Apply initial row filters."""
+    """Apply configured status, inventory, and required-value filters.
+
+    Args:
+        dataframe: Records to filter.
+        config: Postprocessing configuration containing filter rules.
+        columns: Configured status and inventory-flag column names.
+        context: Filtering stage. Required non-null fields are enforced only for ``FilterContext.SAMPLING``.
+
+    Returns:
+        A filtered copy. Missing optional filter columns are ignored, and an empty input produces an empty copy.
+
+    Side Effects:
+        Logs warnings when the input is empty or all rows are removed.
+    """
     if dataframe.empty:
         logger.warning("apply_filters: input dataframe is empty – nothing to filter.")
         return dataframe.copy()
@@ -63,7 +83,21 @@ def apply_filters(
 
 
 def fill_power_columns(dataframe: pd.DataFrame, columns: ColumnsConfig) -> pd.DataFrame:
-    """Fix pow_uzytkowa_m2 using pow_obrysu_m2 for NA/0."""
+    """Fill missing or zero usable area values from footprint area.
+
+    Args:
+        dataframe: Building records to update.
+        columns: Configuration identifying usable-area and footprint-area columns.
+
+    Returns:
+        A copy in which missing or zero usable area is replaced with footprint area.
+
+    Raises:
+        KeyError: If either configured area column is missing.
+
+    Side Effects:
+        Logs a warning for an empty input.
+    """
     if dataframe.empty:
         logger.warning("fill_power_columns: input dataframe is empty.")
         return dataframe.copy()
@@ -99,7 +133,22 @@ def fill_power_columns(dataframe: pd.DataFrame, columns: ColumnsConfig) -> pd.Da
 # add_latent_area i left, but it is highly probable
 # # that it can be removed
 def add_strata_label(dataframe: pd.DataFrame, columns: ColumnsConfig) -> pd.DataFrame:
-    """Create composite 'strata' label."""
+    """Create a composite building-type and central-heating stratum label.
+
+    Args:
+        dataframe: Building records to label.
+        columns: Configuration identifying building-type and central-heating columns.
+
+    Returns:
+        A copy with a ``strata`` column formed by joining string representations of the two configured values with a
+        space.
+
+    Raises:
+        KeyError: If either source column is missing.
+
+    Side Effects:
+        Logs a warning for an empty input.
+    """
     if dataframe.empty:
         logger.warning("add_strata_label: input dataframe is empty.")
         return dataframe.copy()
@@ -119,7 +168,24 @@ def add_strata_label(dataframe: pd.DataFrame, columns: ColumnsConfig) -> pd.Data
 
 
 def add_latent_area(dataframe: pd.DataFrame, columns: ColumnsConfig) -> pd.DataFrame:
-    """latent_area = pow_uzytkowa_m2 * weight (or pow_uzytkowa_m2 if weight NA)."""
+    """
+    Calculate latent area from usable area and an optional weight as
+    pow_uzytkowa_m2 * weight (or pow_uzytkowa_m2 if weight NA).
+
+    Args:
+        dataframe: Building records to enrich.
+        columns: Configuration identifying usable-area and weight columns.
+
+    Returns:
+        A copy with ``latent_area`` equal to usable area when weight is missing, and usable area multiplied by weight
+        otherwise.
+
+    Raises:
+        KeyError: If a required source column is missing.
+
+    Side Effects:
+        Logs a warning for an empty input.
+    """
     if dataframe.empty:
         logger.warning("add_latent_area: input dataframe is empty.")
         return dataframe.copy()
@@ -158,12 +224,16 @@ def inclusion_probabilities_certainty(size_measure, sample_size, eps: float = 1e
     with automatic detection of certainty units.
 
     Args:
-    size_measure : size measures for each unit in the population
-    sample_size : target sample size
-    eps : numerical tolernace
+        size_measure: Population size measures converted to a floating NumPy array.
+        sample_size: Target sample size, rounded to the nearest integer.
+        eps: Tolerance used to classify preliminary probabilities as certainty selections.
 
     Returns:
-    array of inclusion probabilities
+        Inclusion probabilities. Non-positive sample size or total size produces an all-zero array.
+
+    Note:
+        Negative size measures are not rejected. Verify whether callers guarantee non-negative values before using this
+        helper.
 
     """
     size_measure = np.asarray(size_measure, float)
@@ -214,7 +284,19 @@ def pps_multiway(
         size_vector : optional fractions aligned with sorted strata.
 
     Returns:
-        original rows with an added 'prob' column of PPS inclusion probabilities.
+        Population rows with a ``multiway`` subgroup label and ``prob`` inclusion probability. Empty input is returned
+        as a copy.
+
+    Raises:
+        KeyError: If a required column is missing or a stratum has no entry in ``size_by_stratum``.
+        ValueError: If neither valid ``size_by_stratum`` nor a correctly sized ``size_vector`` is supplied.
+
+    Side Effects:
+        Logs warnings for empty input or when no strata are processed.
+
+    Note:
+        ``size_by_stratum.get`` assigns an unconfigured stratum a fraction of zero instead of raising an error. Verify
+        whether silently excluding such strata is intended.
     """
     if data.empty:
         logger.warning("pps_multiway: input data is empty – returning empty dataframe.")
@@ -369,6 +451,13 @@ def inclusion_probabilities(size_measures: NDArray[np.floating], sample_size: in
 
     Returns:
         Vector of inclusion probabilities where sum equals sample_size.
+
+    Side Effects:
+        Logs warnings when zero or negative size measures are present; negative values are replaced with zero.
+
+    Note:
+        The function does not validate ``sample_size`` against the number of units or reject a negative value. Verify
+        whether callers guarantee a feasible non-negative sample size.
     """
     size_measures = np.asarray(size_measures, dtype=float)
     if size_measures.size == 0:

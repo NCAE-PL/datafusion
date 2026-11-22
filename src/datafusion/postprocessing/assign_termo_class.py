@@ -1,5 +1,8 @@
 """
-Evaluate heat demand class based on parameters obtained from visual inventory and join that data to sampling dataframe.
+Evaluate heat demand class based on parameters obtained from visual inventory and join that data to sampling
+dataframe. Evaluation based on excel worksheets which contains information about score individual building parameters
+and the logic of the process. Value of heat demands, cooling and hot water is hardcoded in module
+helpers_assign_termo_class.
 """
 
 from __future__ import annotations
@@ -47,8 +50,7 @@ class _InventoryFileReport:
 
 @dataclass(frozen=True)
 class _InventoryInspection:
-    """
-    Parsed field inventory files and their validation details.
+    """Parsed field inventory files and their validation details.
 
     Attributes:
         inventory: merged inventory files.
@@ -201,8 +203,7 @@ def read_inputs_assign(
     pd.DataFrame,
     pd.DataFrame,
 ]:
-    """
-    Reads, validate and normalize inputs needed in assign_termo part.
+    """Reads, validate and normalize inputs needed in assign_termo part.
 
     Raise:
         ValueError: if dataframes are empty at the start or will transform into such in pipeline.
@@ -314,8 +315,7 @@ def read_inputs_assign(
 def load_evaluation_tables(
     inventory_type: str,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """
-    Load Excel sheets (4) from (input)/'punktacja_termo.xlsx':
+    """Load Excel sheets (4) from (input)/'punktacja_termo.xlsx':
 
     - thermal_evaluation: sheet = inventory_type (e.g. 'Stara_inwentaryzacja')
     - scoring           : sheet = 'punktacja'
@@ -409,8 +409,7 @@ def run_assign_termo_class(
     engine: Engine,
     config: PostprocessingConfig,
 ) -> None:
-    """
-    Runner of assign_termo_class. Saves estimation to database and logs summaries.
+    """Runner of assign_termo_class. Saves estimation to database and logs summaries.
 
     Args:
         base_directory : Path, Base directory with city-specific inputs/outputs.

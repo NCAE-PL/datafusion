@@ -38,12 +38,21 @@ EXCEL_MAX_ROWS = 1_048_576
 
 
 class MergeReader:
+    """Orchestrate CEEB and BDOT preparation, matching, heat-source analysis, and persistence."""
+
     def __init__(
         self,
         config: MergeConfig,
         engine: Engine,
         db_settings: DBSettings,
     ) -> None:
+        """Initialize the merge workflow.
+
+        Args:
+            config: Merge, CEEB, BDOT, address-matching, heat-source, TERC, and output configuration.
+            engine: SQLAlchemy engine used to read inputs and persist results.
+            db_settings: Database settings retained by the reader.
+        """
         self.config = config
         self.engine = engine
         self.db_settings = db_settings
@@ -88,6 +97,21 @@ class MergeReader:
         _logger.info("Result saved to %s", saved)
 
     def run(self) -> None:
+        """Run the complete CEEB-to-BDOT merge workflow.
+
+        Raises:
+            RuntimeError: If an input CEEB table is missing or empty for the configured TERC code, or the building
+                report has no usable street data.
+            Exception: Propagates reporting, transformation, matching, analysis, and database errors.
+
+        Side Effects:
+            Reads source tables, calculates processed BDOT and heat-source results, writes output tables, and logs
+            progress.
+
+        Note:
+            Input queries interpolate table names and the configured TERC value directly into SQL in a private helper.
+            Verify that both values are constrained to trusted configuration values.
+        """
         _logger.info("Running MergeReader...")
 
         # Load inputs from DB

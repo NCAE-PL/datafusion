@@ -9,6 +9,12 @@ from datafusion.database.session import db_settings
 
 
 class AddressPoint(Base):
+    """Represent a geocoded address point stored in the database.
+
+    The model stores normalized address components, point geometry in the configured spatial reference system,
+    geographic coordinates, import provenance, and additional JSON attributes.
+    """
+
     __tablename__: str = "address_point"
 
     id = Column(Integer, primary_key=True)

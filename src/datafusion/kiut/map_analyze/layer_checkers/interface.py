@@ -9,12 +9,18 @@ ExistingLayers = list[LayerNames]
 
 
 class LayerChecker(ABC):
-    """
-    This is an abstract base class that defines the interface for all layer checkers.
-    """
+    """Define the interface implemented by image layer detectors."""
 
     @abstractmethod
     def get_existing_layers(self, array: np.ndarray) -> ExistingLayers:
+        """Return layers detected in an image array.
+
+        Args:
+            array: Image data to analyze.
+
+        Returns:
+            Detected layer identifiers.
+        """
         pass
 
 

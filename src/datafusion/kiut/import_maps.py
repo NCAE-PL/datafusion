@@ -39,15 +39,27 @@ def import_maps(
     terc: str,
     wms_params: WMSConfig,
 ) -> None:
-    """
-    Function for importing maps from WMS service
+    """Import map images from a WMS service for an administrative area.
 
     Args:
-        db_engine: (Engine) SQLAlchemy engine instance
-        layer_name (str): Layer name
-        import_id (int): import id
-        terc (str):
-        wms_params (WMSConfig): WMSCofnig instance
+        db_engine: SQLAlchemy engine used to query the grid and persist map records.
+        layer_name: Name of the KIUT layer requested from the WMS service.
+        import_id: Identifier of the import operation associated with inserted map records.
+        terc: TERC code selecting the administrative boundary used to generate the request grid.
+        wms_params: WMS endpoint, protocol, image, spatial-reference, and grid-size configuration.
+
+    Raises:
+        ConnectionError: If connecting to the WMS service fails.
+        ProtocolError: If the WMS request fails because of an HTTP protocol error.
+        Exception: Propagates database, layer lookup, GeoPandas, and WMS response-processing errors.
+
+    Side Effects:
+        Queries the database, requests PNG images from the WMS service, inserts one map record per grid cell, and
+        commits the database transaction. Connection failures and insertion progress are written to the logger.
+
+    Note:
+        WMS response-level errors are stored in the intermediate DataFrame but are not persisted. Rows with such
+        errors are inserted with ``image=None``. Verify whether failed requests should instead be skipped or recorded.
     """
     layer = get_kiut_layer_by_name(db_engine, layer_name)
     with SessionContext(db_engine) as db:

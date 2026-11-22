@@ -31,8 +31,7 @@ _logger = logging.getLogger(__name__)
 def read_global_inputs(
     engine: Engine,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """
-    Read inputs from database.
+    """Read inputs from database.
 
     Returns:
         Tuple which contain two dataframes: bdot_frame and sampling_frame. Sampling frame contains additional
@@ -206,13 +205,39 @@ def boolean_to_label(series: pd.Series, label_true: str, label_false: str) -> pd
 def prepare_bdot_frame(
     bdot_frame: pd.DataFrame, gus_factor: float, config: PostprocessingConfig, columns: ColumnsConfig
 ) -> pd.DataFrame:
+    """Prepare the BDOT building frame for further postprocessing.
+
+    Removes duplicate records based on 'merged_id', assigns building types
+    based on the detailed building function, applies additional filters
+    defined in the postprocessing configuration, and calculates the latent
+    area.
+
+    The 'latent_area' column is calculated as the product of:
+        - 'pow_uzytkowa_m2' (usable floor area),
+        - 'wspolczynnik_powierzchni_uzytkowej_do_powierzchni_zabudowy'
+          (usable floor area to building footprint area coefficient),
+        - 'gus_factor' for residential buildings ('wielorodzinny' and
+          'jednorodzinny'), or 1.0 for other building types.
+
+    Args:
+        bdot_frame: DataFrame containing BDOT building data, including
+            building identifiers, detailed building functions, usable
+            floor areas, and area conversion coefficients.
+        gus_factor: Correction factor applied to the latent area of
+            residential buildings.
+        config: Postprocessing configuration defining additional filters.
+        columns: Configuration specifying column names and filter-related
+            settings used during postprocessing.
+
+    Returns:
+        pd.DataFrame: A prepared copy of the BDOT building frame containing
+            unique records by 'merged_id', assigned building types, and
+            calculated 'latent_area'.
+
+        Returns an empty DataFrame if the input is empty or no records
+        remain after filtering.
     """
-    - distinct by merged_id
-    - assign Rodzaj_budynku from szczegółowa funkcja
-    - drop ['nie_ujęte', 'przemysł']
-    - compute latent_area:
-        pow_uzytkowa_m2 * wsp... * (gus_factor for mieszkalne)
-    """
+
     if bdot_frame.empty:
         _logger.warning("prepare_bdot_frame: input BDOT is empty – returning empty.")
         return bdot_frame.copy()
@@ -251,10 +276,39 @@ def prepare_bdot_frame(
 def prepare_sampling_frame(
     sampling_frame: pd.DataFrame, config: PostprocessingConfig, columns: ColumnsConfig
 ) -> pd.DataFrame:
-    """
-    - If (Rodzaj_budynku in J/W) & losowania == 'B' → set to 'inny'
-    - Keep only 'inny' with general residential names (3 kategorie)
-    - latent_area = pow_uzytkowa_m2 * weight * wsp...
+    """Prepare the sampling frame for further postprocessing.
+
+    Filters records based on general building function and sampling type, pplies additional filters defined in
+    the postprocessing configuration, assigns the building type 'inny', and calculates the latent area.
+
+    Only records satisfying both conditions are retained:
+        - 'losowania' == 'B'
+        - 'nazwa_funkcji_ogolnej' belongs to the allowed residential
+          building categories:
+            - 'Budynki mieszkalne jednorodzinne'
+            - 'Budynki o trzech i więcej mieszkaniach'
+            - 'Budynki o dwóch mieszkaniach i wielomieszkaniowe'
+
+    The 'latent_area' column is calculated as the product of:
+        'pow_uzytkowa_m2', 'weight', and
+        'wspolczynnik_powierzchni_uzytkowej_do_powierzchni_zabudowy'.
+
+    Args:
+        sampling_frame: DataFrame containing the sampling data, including
+            building type, sampling category, general building function,
+            usable floor area, and weighting coefficients.
+        config: Postprocessing configuration defining additional filters.
+        columns: Configuration specifying column names and filter-related
+            settings used during postprocessing.
+
+    Returns:
+        pd.DataFrame: A copy of the filtered sampling frame with:
+            - 'Rodzaj_budynku' set to 'inny'.
+            - 'latent_area' calculated using the usable floor area,
+              weight, and area conversion coefficient.
+
+        Returns an empty DataFrame if the input is empty or no records
+        remain after filtering.
     """
     if sampling_frame.empty:
         _logger.warning("prepare_sampling_frame: input sampling_frame is empty.")
@@ -299,10 +353,30 @@ def prepare_sampling_frame(
 
 
 def aggregate_flag(dataframe: pd.DataFrame, flag_column: str) -> pd.DataFrame:
+    """Aggregate building data by building type and the specified boolean flag.
+
+    Groups the dataframe by building type (Rodzaj_budynku) and the given flag
+    column, calculating the number of records and the total latent area for
+    each group. Maps boolean flag values to corresponding connect/disconnect
+    labels and combines them with the building type to create the 'type' column.
+
+    Args:
+        dataframe: DataFrame containing building data, including building type,
+            the specified flag column, and 'latent_area'.
+        flag_column: Name of the boolean column used to distinguish between
+            connected and disconnected buildings.
+
+    Returns:
+        pd.DataFrame: Aggregated DataFrame with the following columns:
+            - 'type': Combined building type and connection status
+                (e.g. 'residential_connect').
+            - 'count': Number of records in each group.
+            - 'area': Sum of 'latent_area' for each group.
+
+        Returns an empty DataFrame with columns ['type', 'count', 'area']
+        if the input dataframe is empty.
     """
-    Group by (Rodzaj_budynku, flag), compute count & area (sum of latent_area),
-    map flag to *_connect/*_disconnect, and build 'type'. Returns ['type','count','area'].
-    """
+
     if dataframe.empty:
         _logger.warning("aggregate_flag: dataframe is empty – returning empty summary.")
         return pd.DataFrame(columns=["type", "count", "area"])
@@ -328,9 +402,7 @@ def aggregate_flag(dataframe: pd.DataFrame, flag_column: str) -> pd.DataFrame:
 
 
 def transform_to_long(dataframe) -> pd.DataFrame:
-    """
-    Transform data frame to long format.
-    """
+    """Transform data frame to long format."""
     key_column = dataframe.columns[0]
 
     dataframe = dataframe.melt(
@@ -342,10 +414,19 @@ def transform_to_long(dataframe) -> pd.DataFrame:
 
 
 def calculate_global_values(feature_columns: list[str], source_dataframes: list[pd.DataFrame]) -> pd.DataFrame:
-    """
-    Calculate population values based on given tables and features. Tables should be disjoint in terms of data - each
-    subsequent table contains new information compared to the previous ones.
-    Returns a dataframe in long format with aggregated information from tables based on features.
+    """Calculate population values based on given tables and features.
+
+    Tables should be disjoint in terms of data - each subsequent table contains new information compared to the
+    previous ones.
+
+    Args:
+        feature_columns: which varaible should be aggregated for creating population totals as targets for calibration
+            procedure.
+        source_dataframes: dataframe which will be used to calculate totals. Dataframes need to be disjoint in terms
+            of population coverage.
+
+    Returns:
+        Dataframe in long format with aggregated information from tables based on features.
     """
     results = []
 
@@ -368,8 +449,7 @@ def run_find_global_values(
     engine: Engine,
     config: PostprocessingConfig,
 ) -> pd.DataFrame:
-    """
-    Compute global residential-area values using BDOT and sampling frames.
+    """Compute global residential-area values using BDOT and sampling frames.
 
     Args:
         engine: SQLAlchemy engine for database connection.

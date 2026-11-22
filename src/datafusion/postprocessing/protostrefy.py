@@ -76,8 +76,7 @@ def divide_living_energy(
     single_family_area: float,
     multi_family_factor: float,
 ) -> dict[str, float]:
-    """
-    Divide total electricity consumption between multi-family and single-family buildings.
+    """Divide total electricity consumption between multi-family and single-family buildings.
 
     Args:
         total_electricity: Total electricity consumption in kWh.
@@ -150,8 +149,8 @@ def divide_living_energy(
 
 
 def _is_fraction_column(column: str) -> bool:
-    """
-    Determine whether a column should be treated as a fraction column.
+    """Determine whether a column should be treated as a fraction column.
+
     Columns belonging to predefined static or internal groups
     as well as columns ending with ``_jk`` or ``_jk_se`` are also excluded.
 
@@ -215,8 +214,7 @@ def _build_protostrefy_columns(dataframe: pd.DataFrame) -> tuple[list[str], list
 
 
 def _validate_fraction_sums(dataframe: pd.DataFrame, prefix: str, *, tolerance: float = 1e-6) -> None:
-    """
-    Mapping of protozones column names to its names.
+    """Mapping of protozones column names to its names.
 
     Args:
         dataframe: dataframe, which containing information about co and cwu fraction and required column groups.
@@ -251,8 +249,7 @@ def run_protostrefy(
     engine: Engine,
     config: PostprocessingConfig,
 ) -> pd.DataFrame:
-    """
-    Process protostrefy zones and generate electricity demand calculations.
+    """Process protostrefy zones and generate electricity demand calculations.
 
     Args:
         base_directory: Base directory for output files (strefy/protostrefy.xlsx).

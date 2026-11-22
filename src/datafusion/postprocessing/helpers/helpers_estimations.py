@@ -1,3 +1,8 @@
+"""
+A module containing essential (like ipf algorithm) and auxiliary functions used in estimation module. PPS systematic
+is included in this module because it is used for sampling hexagons for calibration purposes.
+"""
+
 import logging
 from collections.abc import Callable, Iterable
 from pathlib import Path
@@ -20,7 +25,20 @@ logger = logging.getLogger(__name__)
 def read_estimations_inputs(
     engine: Engine,
 ) -> dict[str, pd.DataFrame]:
-    """Reads inputs for estimations parts."""
+    """Load population and optional estimation datasets from the database.
+
+    Args:
+        engine: SQLAlchemy engine used to read the sampling-frame and estimation tables.
+
+    Returns:
+        A dictionary with ``operat`` and ``estimation`` DataFrames. A missing or empty optional estimation table is
+        represented by an empty DataFrame.
+
+    Side Effects:
+        Queries two database tables, normalizes selected Boolean columns in place, and logs when optional estimation
+        data
+        is unavailable.
+    """
 
     operat_dataframe = load_dataframe_from_db(engine, TABLE_OPERAT_LOSOWANIA)
     estimation_dataframe = load_dataframe_from_db(engine, "data_to_estimation")
@@ -86,6 +104,24 @@ try:
     import pandas as pd
 
     def h3_get_parent(h3_index: str, resolution: int) -> str:
+        """Return the parent H3 cell at a requested resolution.
+
+        Args:
+            h3_index: H3 cell identifier. Missing values are returned unchanged.
+            resolution: Parent resolution passed to the installed H3 API.
+
+        Returns:
+            Parent cell identifier, or the input unchanged when it is missing. If importing H3 fails, the fallback
+            implementation returns every input unchanged.
+
+        Raises:
+            AttributeError: If H3 imports successfully but exposes neither ``h3_to_parent`` nor ``cell_to_parent``.
+
+        Note:
+            Import-time exceptions activate a silent identity fallback. Verify whether unavailable H3 support should
+            instead
+            be surfaced to callers.
+        """
         if h3_index is None or (isinstance(h3_index, float) and np.isnan(h3_index)) or pd.isna(h3_index):
             return h3_index
 
@@ -112,18 +148,20 @@ def survey_weighted_sum_table(
     group_by: Iterable[str],
     weight_column: str,
 ) -> pd.DataFrame:
-    """
-    Compute weighted sums of a value column across grouped categories, with
-    validation of required columns and handling of empty input.
+    """Aggregate weighted values by categorical groups.
 
     Args:
-        dataframe : input data.
-        value_column : column whose values are to be weighted and summed.
-        group_by : grouping variables.
-        weight_column : column containing weights.
+        dataframe: Survey records.
+        value_column: Values multiplied by survey weights.
+        group_by: Columns defining output groups.
+        weight_column: Survey-weight column.
 
     Returns:
-        grouped weighted sums with column 'Freq'.
+        Grouped weighted sums in a ``Freq`` column. Empty input returns an empty DataFrame with grouping columns and
+        ``Freq``.
+
+    Raises:
+        KeyError: If a required grouping, value, or weight column is missing.
     """
     group_by = list(group_by)
     if dataframe.empty:
@@ -167,7 +205,10 @@ def survey_ratio(
         weight_column : column containing weights.
 
     Returns:
-        weighted ratio (0.0 if denominator is zero).
+        Weighted numerator divided by weighted denominator, or ``0.0`` when the denominator is zero.
+
+    Raises:
+        KeyError: If a referenced value or weight column is missing.
     """
     numerator = np.sum(
         dataframe.loc[numerator_mask, numerator_value_column] * dataframe.loc[numerator_mask, weight_column]
@@ -198,7 +239,11 @@ def survey_ratio_point(
         weight_column : column containing weights.
 
     Returns:
-        weighted ratio (0.0 if denominator is zero).
+        Weighted ratio, or ``0.0`` when the denominator is zero.
+
+    Raises:
+        KeyError: If a required value or weight column is missing.
+        ValueError: If required values cannot be converted to floating-point numbers.
     """
 
     require_columns(
@@ -219,6 +264,7 @@ def survey_ratio_point(
     return float(numerator / denominator) if denominator != 0 else 0.0
 
 
+# requires verification; high probability that it is incorrect
 def survey_ratio_jackknife(
     dataframe: pd.DataFrame,
     numerator_mask: pd.Series,
@@ -243,7 +289,17 @@ def survey_ratio_jackknife(
         recalibrate_function : optional function → replica weights.
 
     Returns:
-        point estimate of the ratio and its jackknife standard error.
+        Point estimate and jackknife standard error. Fewer than two replicates produce a zero standard error.
+
+    Raises:
+        KeyError: If a required value or weight column is missing, or recalibrated weights do not align with retained
+            indexes.
+        ValueError: If required values cannot be converted to floating-point numbers.
+
+    Note:
+        Rows with missing cluster identifiers are excluded from the replicate-group list. Verify whether they should
+        form
+        their own clusters or be treated as delete-one units.
     """
     require_columns(
         dataframe,
@@ -315,22 +371,27 @@ def raking_calibration(
     tolerance: float = 1e-8,
     bounds: tuple[float, float] | None = None,
 ) -> pd.Series:
-    """
-    Calibrate survey weights by raking (iterative proportional fitting) to match
-    given feature totals.
+    """Calibrate survey weights to feature totals by iterative proportional fitting.
 
     Args:
-        dataframe : input data.
-        base_weight_column : column with initial weights.
-        feature_columns : columns used as calibration margins.
-        targets : mapping feature_column → target total.
-        max_iterations : maximum number of raking iterations.
-        tolerance : convergence threshold on weight changes.
-        bounds : optional lower/upper bounds for g = w / w0 (relative adjustment),
-            applied as w = w0 * clip(g, lower, upper).
+        dataframe: Survey records.
+        base_weight_column: Initial survey weights.
+        feature_columns: Numeric calibration-margin columns.
+        targets: Target totals keyed by feature column. Missing targets default to zero and are skipped.
+        max_iterations: Maximum number of complete raking passes.
+        tolerance: Convergence threshold for the largest absolute weight change between passes.
+        bounds: Optional lower and upper limits for relative adjustment factors.
 
     Returns:
-        calibrated weights aligned with dataframe index.
+        Calibrated weights aligned with the input index and named ``calibrated_weight``.
+
+    Raises:
+        KeyError: If a required weight or feature column is missing.
+        ValueError: If configured columns or bounds cannot be converted to floating-point values.
+
+    Note:
+        Margins with non-positive current or target totals are silently skipped. Convergence is based on absolute weight
+        changes rather than relative margin error. Verify that both choices match the required estimation methodology.
     """
     feature_columns = list(feature_columns)
 
@@ -396,8 +457,19 @@ def raking_calibration(
 
 
 def pps_systematic(sample_sizes: np.ndarray, n: int, rng: np.random.Generator) -> np.ndarray:
-    """
-    Systematic Probability Proportional Size.
+    """Select units using systematic probability-proportional-to-size sampling.
+
+    Args:
+        sample_sizes: Population size measures; negative values are replaced with zero.
+        n: Requested number of systematic ticks, capped at the number of units.
+        rng: Random generator used to choose the initial tick.
+
+    Returns:
+        Boolean selection mask. Non-positive total size or sample size returns an all-false mask.
+
+    Note:
+        Multiple ticks may select the same unit, so the number of ``True`` values can be smaller than ``n``. Verify
+        whether the caller requires exactly ``n`` distinct units.
     """
     measures = np.maximum(sample_sizes.astype(float), 0.0)
     total = measures.sum()
@@ -421,9 +493,14 @@ def pps_systematic(sample_sizes: np.ndarray, n: int, rng: np.random.Generator) -
 
 
 def translate_heat_source_column(col_name: str) -> str:
-    """
-    Translate English heat source names to Polish column names.
-    Also handles 'cwu_' prefix.
+    """Translate a heat-source label to the project's Polish column naming convention.
+
+    Args:
+        col_name: English heat-source label, optionally prefixed with ``cwu_``.
+
+    Returns:
+        Translated name with spaces replaced by underscores. Unknown labels are preserved apart from normalization, and
+        the ``cwu_`` prefix is restored when present.
     """
     prefix = ""
     name = col_name
@@ -452,6 +529,14 @@ def translate_heat_source_column(col_name: str) -> str:
 
 
 def heat_source_fraction_columns(values: pd.Series, *, prefix: str = "") -> list[str]:
-    """Return stable fraction column names for observed heat-source values."""
+    """Build stable output column names for observed heat-source values.
+
+    Args:
+        values: Observed heat-source labels. Missing values are ignored.
+        prefix: Optional prefix applied before translation.
+
+    Returns:
+        Sorted unique translated column names.
+    """
     columns = [translate_heat_source_column(f"{prefix}{value}") for value in values.dropna().astype(str).unique()]
     return sorted(set(columns))

@@ -2,9 +2,7 @@ from enum import Enum, StrEnum
 
 
 class AllowedLayerNames(StrEnum):
-    """
-    Enumeration of allowed layer names.
-    """
+    """List utility-network layer names accepted by KIUT processing."""
 
     przewod_wodociagowy = "przewod_wodociagowy"
     przewod_kanalizacyjny = "przewod_kanalizacyjny"
@@ -17,9 +15,7 @@ class AllowedLayerNames(StrEnum):
 
 
 class LayerNames(Enum):
-    """
-    Enumeration of layer names.
-    """
+    """Map utility-network layer names to their database identifiers."""
 
     przewod_wodociagowy = 1
     przewod_kanalizacyjny = 2

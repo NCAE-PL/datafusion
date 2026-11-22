@@ -16,6 +16,17 @@ logger = logging.getLogger(__name__)
 
 
 def _add_kiut_layers(db: Session) -> None:
+    """Initialize reference data required by the KIUT utility database.
+
+    Args:
+        db: Open database session used to insert missing KIUT layer rows.
+
+    Side Effects:
+        Inserts missing KIUT layer rows through the given session and commits them.
+
+    Raises:
+        Exception: Propagates database errors raised by delegated operations.
+    """
     layers_in_db = get_kiut_layer_name_to_id_dict(db)
     for id_, layer in enumerate(AllowedLayerNames, 1):
         layername = layer.value

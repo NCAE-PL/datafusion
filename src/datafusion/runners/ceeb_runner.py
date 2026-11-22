@@ -19,16 +19,30 @@ _logger = logging.getLogger(__name__)
 
 
 class CEEBRunner(Runner):
+    """Run the CEEB import workflow."""
+
     def __init__(
         self,
         config: CEEBConfig,
         engine: Engine,
         db_settings: DBSettings,
     ):
+        """Initialize the CEEB runner.
+
+        Args:
+            config: CEEB reader configuration.
+            engine: SQLAlchemy engine used by the reader.
+            db_settings: Database settings passed to the reader.
+        """
         super().__init__(config, engine)
         self.db_settings = db_settings
 
     def run(self) -> None:
+        """Execute the configured CEEB reader.
+
+        Side Effects:
+            Imports and persists CEEB data through ``CEEBReader``.
+        """
         CEEBReader(
             config=self.config,
             engine=self.engine,
@@ -37,6 +51,14 @@ class CEEBRunner(Runner):
 
 
 def ceeb_runner(config: Config) -> None:
+    """Create database dependencies and run the CEEB import.
+
+    Args:
+        config: Complete application configuration containing the CEEB section.
+
+    Side Effects:
+        Creates database settings and an engine, runs the CEEB import, and logs startup.
+    """
     _logger.info("Starting CEEB runner")
     engine = get_engine()
 
@@ -58,6 +80,11 @@ def ceeb_runner(config: Config) -> None:
     type=click.Path(exists=True, dir_okay=False),
 )
 def ceeb_runner_cli(config: Path) -> None:
+    """Load application configuration and run the CEEB command.
+
+    Args:
+        config: Path to an existing configuration file supplied by Click.
+    """
     if not isinstance(config, Path):
         config = Path(config)
     cfg = Config.from_file(config)

@@ -23,9 +23,7 @@ _logger = logging.getLogger(__name__)
 
 
 class BDOTReader(Reader):
-    """
-    Class for handling importing data from BDOT to the database.
-    """
+    """Import BDOT10k building data from a ZIP archive into the database."""
 
     def __init__(
         self,
@@ -33,20 +31,30 @@ class BDOTReader(Reader):
         engine: Engine,
         db_settings: DBSettings,
     ) -> None:
-        """
-        Constructor of BDOTReader.
+        """Initialize the BDOT reader.
+
         Args:
-            config (BDOTConfig): BDOTConfig object
-            engine (engine): Engine object:
-            db_settings (DBSettings): DBSettings object:
+            config: BDOT source, staging-table, layer, geometry, and column-mapping configuration.
+            engine: SQLAlchemy engine used for metadata and data persistence.
+            db_settings: Database settings passed to the OGR importer.
         """
         self.config = config
         self.db_settings = db_settings
         self.engine = engine
 
     def run(self) -> None:
-        """
-        Function for importing data from BDOT to the database.
+        """Download, stage, transform, and persist BDOT building data.
+
+        Side Effects:
+            Creates import metadata, downloads and extracts the configured archive, writes a staging table, appends
+            transformed records to the BDOT table, commits the transaction, and logs progress.
+
+        Raises:
+            Exception: Propagates network, ZIP, OGR, SQLAlchemy, and database errors.
+
+        Note:
+            Unlike the boundary reader, this method does not explicitly roll back the session when transformation or
+            commit fails. Verify whether cleanup is guaranteed by the session context manager.
         """
         _logger.info("Running BDOT reader")
         _logger.info("Getting meta data")
@@ -125,6 +133,24 @@ class BDOTReader(Reader):
 
     @staticmethod
     def read(url: str) -> bytes:
+        """Download binary content from a URL.
+
+        Args:
+            url: Resource URL passed to ``requests.get``.
+
+        Returns:
+            Response body bytes.
+
+        Raises:
+            requests.RequestException: If the HTTP request itself fails.
+
+        Side Effects:
+            Performs an HTTP GET request and logs the URL.
+
+        Note:
+            The method does not set a timeout or call ``raise_for_status``. HTTP error responses are therefore returned
+            as bytes and may fail later during ZIP processing.
+        """
         _logger.info("Reading from %s", url)
         response = requests.get(url)
         return response.content

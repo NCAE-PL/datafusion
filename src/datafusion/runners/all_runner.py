@@ -46,10 +46,29 @@ def _run_data_fetch(config: Config, terc: str, engine: Engine) -> None:
 
 
 def run_all(config: Config, force_from_start: bool = False, gui_mode: bool = False) -> bool:
-    """Run all datafusion processes in sequence.
+    """Run or resume the complete data-fusion pipeline.
+
+    Args:
+        config: Complete application configuration for all pipeline stages.
+        force_from_start: Whether to ignore saved process state and restart from the first data-fetch stage.
+        gui_mode: Whether postprocessing should use GUI-aware pause behavior.
 
     Returns:
-        True if pipeline completed fully, False if postprocessing is paused.
+        ``True`` when the pipeline completes and ``False`` when postprocessing pauses for user action.
+
+    Raises:
+        Exception: Propagates errors raised by pipeline stages after logging the failure.
+
+    Side Effects:
+        Reads and writes process state, executes import, merge, and postprocessing stages, accesses the database,
+        and
+        logs pipeline progress.
+
+    Note:
+        The helper records data-fetch stage 5 as completed after four runner calls, while CEEB is subsequently
+        logged
+        as step 5 of 7. Verify that saved stage numbering and displayed progress intentionally use different
+        meanings.
     """
     _logger.info("Starting complete datafusion pipeline")
 
@@ -116,7 +135,15 @@ def run_all(config: Config, force_from_start: bool = False, gui_mode: bool = Fal
     help="Start from beginning instead of resuming from paused state",
 )
 def run_all_cli(config: Path, force_from_start: bool) -> None:
-    """Run all datafusion processes in sequence: bdot, borders, kiut, ceeb, prg, report, merge."""
+    """Load configuration and run the complete pipeline from the command line.
+
+    Args:
+        config: Path to an existing configuration file supplied by Click.
+        force_from_start: Whether to restart instead of resuming saved pipeline state.
+
+    Side Effects:
+        Reads configuration and executes the full pipeline.
+    """
     if not isinstance(config, Path):
         config = Path(config)
     cfg = Config.from_file(config)

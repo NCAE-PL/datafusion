@@ -9,6 +9,12 @@ from datafusion.database.models.base_class import Base
 
 
 class Tile(Base):
+    """Represent a georeferenced image tile belonging to a utility-network map.
+
+    The model stores the parent map and layer identifiers, polygon geometry in the configured spatial reference
+    system, binary image data, and nested JSON debugging information.
+    """
+
     id = Column(Integer, primary_key=True)
     map_id = Column(Integer, ForeignKey("map.id", ondelete="CASCADE"), index=True)
     geom = Column(Geometry("Polygon", spatial_index=False, srid=db_settings.DB_SRID))

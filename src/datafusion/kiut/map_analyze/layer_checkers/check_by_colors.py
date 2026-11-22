@@ -15,17 +15,13 @@ logger = logging.getLogger(__name__)
 
 
 class CheckByLayerColorError(Exception):
-    """
-    Exception for CheckByLayerColors
-    """
+    """Exception for CheckByLayerColors. Indicate inconsistent pixel accounting during color-based layer detection."""
 
     pass
 
 
 class CheckByLayerColor(LayerChecker):
-    """
-    Class for implementing algotithm of checking the layer color from the image data.
-    """
+    """Detect utility-network layers by matching normalized RGBA pixel colors."""
 
     def __init__(
         self,
@@ -34,13 +30,19 @@ class CheckByLayerColor(LayerChecker):
         max_error: np.uint8 | None = None,
         background_rgba: RGBA_T = BACKGROUND_RGBA,
     ):
-        """
+        """Initialize the color-based layer checker.
 
         Args:
-            layer_colors (dict[LayerNames, RGBA_T]): Dictionary of layer names to RGBA color definition
-            grid_existence_threshold (float): Threshold to determine if a layer exists
-            max_error (np.uint8): Maximum error value to check
-            background_rgba (RGBA_T): Background RGBA image
+            layer_colors (dict[LayerNames, RGBA_T]): Layer-to-RGBA mapping. The default project mapping is used when
+                this value is missing or empty.
+            grid_existence_threshold (float): Minimum image proportion occupied by a layer color for the layer to be
+                reported.
+            max_error (np.uint8): Optional color tolerance passed to RGBA normalization.
+            background_rgba (RGBA_T): RGBA value treated as the image background.
+
+        Note:
+            The threshold is not validated. Values below 0 report every configured layer, including layers with no
+            matching pixels, while values above 1 prevent all layers from being reported.
         """
         if not layer_colors:
             layer_colors = LAYERS_COLORS
@@ -50,14 +52,17 @@ class CheckByLayerColor(LayerChecker):
         self.background_rgba = background_rgba
 
     def get_existing_layers(self, array: np.ndarray) -> ExistingLayers:
-        """
-        This function gets the existing layers from a numpy array
+        """Normalize image colors and return layers meeting the pixel threshold.
+
         Args:
-            array (np.ndarray): Numpy array with input RGBA data
+            array (np.ndarray): RGBA image array to analyze.
 
         Returns:
-            existing_layers (ExistingLayers): Existing layers
+            Configured layers whose normalized pixel proportion reaches the existence threshold.
 
+        Raises:
+            CheckByLayerColorError: If normalized pixels cannot be fully assigned to background or configured layers.
+            ValueError: If delegated normalization or array-shape operations reject the input.
         """
         normarr = normalize_rgba_array(
             arr=array,
@@ -69,8 +74,8 @@ class CheckByLayerColor(LayerChecker):
         return [layer for layer, exist in grid_existence.items() if exist]
 
     def _get_layer_existence_indicator(self, arr: np.ndarray) -> dict[str, bool]:
-        """
-        THis function is used to determine if a layer exists
+        """This function is used to determine if a layer exists
+
         Args:
             arr(np.ndarray): Numpy array with input RGBA data
 
@@ -91,8 +96,8 @@ class CheckByLayerColor(LayerChecker):
         return grid_existence
 
     def _count_pixels_in_layers(self, arr: np.ndarray) -> dict[str, int]:
-        """
-        This funciton counts pixels in giver layer
+        """This funciton counts pixels in giver layer
+
         Args:
             arr: Numpy array with input RGBA data
 
@@ -108,8 +113,8 @@ class CheckByLayerColor(LayerChecker):
         return grid_size
 
     def _get_number_of_blank_pixels(self, arr):
-        """
-        This function counts the number of blank pixels
+        """This function counts the number of blank pixels
+
         Args:
             arr (np.ndarray): Numpy array with input RGBA data
         """

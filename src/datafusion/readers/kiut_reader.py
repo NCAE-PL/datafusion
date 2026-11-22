@@ -18,8 +18,7 @@ DEFAULT_LAYERS = ("przewod_cieplowniczy", "przewod_gazowy")
 
 
 class KIUTReader(Reader):
-    """
-    A class used to read data from KIUT database.
+    """Import KIUT map images and detected utility-network tiles for configured layers.
 
     This class handles importing KIUT data to database, which includes
     importing information from geopartal and performs image processing of
@@ -32,20 +31,26 @@ class KIUTReader(Reader):
         config: KIUTConfig,
         engine: Engine,
     ) -> None:
-        """
-        Constructor for KIUTReader class.
+        """Initialize the KIUT reader.
 
         Args:
-            config: KIUTConfig instance
-            session: Sqlalchemy session instance
-            engine: SQLAlchemy engine instance
+            config: KIUT layer, TERC, WMS, image-slicing, and polygonization configuration.
+            session: Sqlalchemy session instance.
+            engine: SQLAlchemy engine used for metadata, maps, mappings, and tiles.
         """
         self.config = config
         self.engine = engine
 
     def run(self) -> None:
-        """
-        Executed the KIUT reader import process
+        """Import maps and analyzed tiles for every configured layer.
+
+        Side Effects:
+            Creates import metadata and mappings, performs WMS imports and image analysis, writes database records,
+            and logs processing progress.
+
+        Note:
+            ``ValueError`` exceptions are logged and suppressed for the complete layer loop. Verify whether a failure
+            in one layer should allow subsequent configured layers to continue processing.
         """
         try:
             for layer in self.config.layers:
@@ -62,13 +67,10 @@ class KIUTReader(Reader):
             logger.error(f"Wrong terc parameter: {e}")
 
     def _run(self, layer_name: str) -> None:
-        """
-        This function runs the KIUT reader process.
+        """This function runs the KIUT reader process.
+
         Args:
             layer_name (str): layer name to import
-
-        Returns:
-
         """
         logger.info(
             "(%s) Import: maps table (layer '%s')",

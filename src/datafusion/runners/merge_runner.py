@@ -19,16 +19,30 @@ _logger = logging.getLogger(__name__)
 
 
 class MergeRunner(Runner):
+    """Run the CEEB and BDOT merge workflow."""
+
     def __init__(
         self,
         config: MergeConfig,
         engine: Engine,
         db_settings: DBSettings,
     ) -> None:
+        """Initialize the merge runner.
+
+        Args:
+            config: Merge-reader configuration.
+            engine: SQLAlchemy engine used by the reader.
+            db_settings: Database settings passed to the reader.
+        """
         super().__init__(config, engine)
         self.db_settings = db_settings
 
     def run(self) -> None:
+        """Execute the configured merge reader.
+
+        Side Effects:
+            Runs CEEB and BDOT merging through ``MergeReader`` and logs startup.
+        """
         _logger.info("Starting merge reader")
         MergeReader(
             config=self.config,
@@ -38,7 +52,14 @@ class MergeRunner(Runner):
 
 
 def merge_runner(config: Config) -> None:
-    """Run the merge process with given configuration."""
+    """Create database dependencies and run the merge process.
+
+    Args:
+        config: Complete application configuration containing the merge section.
+
+    Side Effects:
+        Creates database settings and an engine, runs the merge reader, and logs startup.
+    """
     _logger.info("Starting merge runner")
     engine = get_engine()
     db_settings = DBSettings()
@@ -59,7 +80,11 @@ def merge_runner(config: Config) -> None:
     type=click.Path(exists=True, dir_okay=False),
 )
 def merge_runner_cli(config: Path) -> None:
-    """CLI interface for the merge runner."""
+    """Load application configuration and run the merge command.
+
+    Args:
+        config: Path to an existing configuration file supplied by Click.
+    """
     if not isinstance(config, Path):
         config = Path(config)
     cfg = Config.from_file(config)

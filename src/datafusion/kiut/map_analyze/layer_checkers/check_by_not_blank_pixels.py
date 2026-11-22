@@ -13,23 +13,34 @@ logger = logging.getLogger(__name__)
 
 
 class CheckByNotBlankPixels(LayerChecker):
-    """
-    This funciton implements the algorithm of layers checking called check by not blank pixels.
-    """
+    """Detect a configured layer from the proportion of non-background pixels."""
 
     def __init__(self, layer: AllowedLayerNames, grid_existence_threshold: float):
+        """Initialize the non-background-pixel checker.
+
+        Args:
+            layer: Layer returned when the non-background pixel proportion reaches the configured threshold.
+            grid_existence_threshold: Minimum proportion of non-background pixels required to report the layer.
+
+        Note:
+            The threshold is not validated. Values below 0 always report the layer, while values above 1 never report
+            it for non-empty arrays.
+        """
         self.grid_existence_threshold = grid_existence_threshold
         self.layer = layer
 
     def get_existing_layers(self, array: np.ndarray) -> ExistingLayers:
-        """
-        Gets existing layers according to the given array.
+        """Return the configured layer when enough pixels are not background.
+
         Args:
-            array (np.ndarray): Array to be checked.
+            array: Image array evaluated by the shared background detector.
 
         Returns:
-            Retuns a list of existing layers.
+            A one-element list containing the configured layer when the non-background pixel ratio meets the threshold;
+            otherwise, an empty list.
 
+        Raises:
+            ZeroDivisionError: If the background mask contains no elements.
         """
         grid_exist = ~self._get_blank_pixels(array)
         is_grid = np.sum(grid_exist) / grid_exist.size >= self.grid_existence_threshold
@@ -37,8 +48,8 @@ class CheckByNotBlankPixels(LayerChecker):
 
     @staticmethod
     def _get_blank_pixels(arr: np.ndarray) -> np.ndarray:
-        """
-        Gets blank pixels according to the given array.
+        """Gets blank pixels according to the given array.
+
         Args:
             arr: (np.ndarray): Array to be checked.
 

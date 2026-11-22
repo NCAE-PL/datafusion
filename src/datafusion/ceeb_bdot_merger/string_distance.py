@@ -10,7 +10,13 @@ from math import sqrt
 
 @dataclass(frozen=True)
 class NGramConfig:
-    """Configuration for one n-gram representation."""
+    """Configure one n-gram component of weighted cosine-distance matching.
+
+    Attributes:
+        n: N-gram length used to build frequency vectors.
+        weight: Contribution of this component to the combined distance score.
+        threshold: Maximum component distance that can admit a candidate.
+    """
 
     n: int
     weight: float
@@ -18,9 +24,22 @@ class NGramConfig:
 
 
 class NGramCosineMatcher:
-    """Find the closest candidate using weighted n-gram cosine distance."""
+    """Match strings using a weighted combination of n-gram cosine distances.
+
+    Attributes:
+        configs: N-gram configurations used by the matcher.
+        candidates: Deduplicated candidate strings supplied to ``fit``.
+    """
 
     def __init__(self, configs: Iterable[NGramConfig]) -> None:
+        """Initialize the matcher.
+
+        Args:
+            configs: N-gram configurations used to calculate and combine distances.
+
+        Raises:
+            ValueError: If no configurations are supplied.
+        """
         self.configs = tuple(configs)
         if not self.configs:
             raise ValueError("At least one n-gram configuration is required")
@@ -46,6 +65,14 @@ class NGramCosineMatcher:
         return 1.0 - dot / (left_norm * right_norm)
 
     def fit(self, candidates: Iterable[str]) -> NGramCosineMatcher:
+        """Store candidates and precompute their n-gram vectors.
+
+        Args:
+            candidates: Candidate values to deduplicate and index. ``None`` values are ignored.
+
+        Returns:
+            This matcher instance.
+        """
         self.candidates = list(dict.fromkeys(str(candidate) for candidate in candidates if candidate is not None))
         self._vectors = [
             [self._vector(candidate, config.n) for candidate in self.candidates] for config in self.configs
@@ -53,6 +80,18 @@ class NGramCosineMatcher:
         return self
 
     def best_match(self, query: str) -> tuple[str | None, float]:
+        """Find the candidate with the lowest eligible weighted distance.
+
+        Args:
+            query: Value to compare with fitted candidates.
+
+        Returns:
+            The best candidate and its weighted distance. Returns ``(None, 1.0)`` when no candidates are available,
+            and ``(None, inf)`` when candidates exist but none passes an n-gram threshold.
+
+        Raises:
+            ZeroDivisionError: If the sum of configured weights is zero and a candidate passes a threshold.
+        """
         if query is None or not self.candidates:
             return None, 1.0
         query_vectors = [self._vector(query, config.n) for config in self.configs]

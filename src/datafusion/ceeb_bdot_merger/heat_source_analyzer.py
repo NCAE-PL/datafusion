@@ -1,7 +1,6 @@
-"""Heat source analyzer for building equipment data.
-
-This module implements the HeatSourceAnalyzer class that processes merged CEEB and BDOT
-data to determine weighted heat source pairs for each building.
+"""
+Heat source analyzer for building equipment data. This module implements the HeatSourceAnalyzer class that processes
+merged CEEB and BDOT data to determine weighted heat source pairs for each building.
 """
 
 import logging
@@ -76,7 +75,20 @@ BUILDING_LEVEL_COLUMNS = {
 
 
 class HeatSourceAnalyzer:
-    """Analyzer for determining building heat source pairs and their weights."""
+    """
+    Analyze building heat sources and calculate weighted CO and CWU source pairs.
+
+    The analyzer processes merged CEEB and BDOT records. It normalizes source names, assigns solid-fuel boiler
+    classes, estimates apartment and source counts, selects sources according to configured hierarchies, and retains
+    building-level metadata in the result.
+
+    Attributes:
+        config: Heat-source analysis configuration.
+        source_translation: Mapping from source descriptions to internal source names.
+        central_hierarchy: Source preference order for central heating.
+        cwu_hierarchy: Source preference order for domestic hot water.
+        final_mapping: Mapping from internal source names to canonical output names.
+    """
 
     def __init__(self, config: HeatSourceAnalysisParams):
         """Initialize HeatSourceAnalyzer with configuration.
@@ -130,6 +142,14 @@ class HeatSourceAnalyzer:
             - Building metadata: All building-level columns from input (spatial data,
               classifications, connectivity info, etc.) excluding CEEB device-specific
               columns (heat source details, declarations, boiler classes)
+
+        Raises:
+            ValidationError: If a required input column is missing.
+            ValueError: If configured numeric values or input values used in numeric calculations cannot be
+            converted.
+
+        Side Effects:
+            Writes progress information through the module logger.
         """
         _logger.info("Starting heat source analysis...")
 

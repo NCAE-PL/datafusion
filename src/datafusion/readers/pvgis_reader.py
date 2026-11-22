@@ -42,8 +42,22 @@ class PVGISReader(Reader):
         self.engine = engine
 
     def run(self) -> None:
-        """
-        Executes PVGIS reading process
+        """Download, transform, enrich, and save PVGIS hourly data.
+
+        Raises:
+            requests.RequestException: If the HTTP request fails at the transport level.
+            KeyError: If the response does not contain ``outputs.hourly`` or required transformed columns.
+            json.JSONDecodeError: If the response body is not valid JSON.
+            Exception: Propagates metadata and database-writing errors.
+
+        Side Effects:
+            Creates import metadata, performs an HTTP GET request, replaces the ``pvgis`` database table, and logs
+            processing progress.
+
+        Note:
+            The destination table uses ``if_exists="replace"``, so each run removes existing PVGIS rows. The HTTP
+            request has no timeout and does not call ``raise_for_status``. Verify whether history should be preserved
+            and unsuccessful HTTP responses should fail before JSON parsing.
         """
         _logger.info("Getting meta data")
         self.get_meta_obj(

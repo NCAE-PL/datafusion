@@ -210,8 +210,10 @@ class EstimationB:
 
     def build_global_calibration_vectors(self) -> None:
         """
-        Build calibration targets and wide-format design variables for area, heat and
-        gas based on global values and operat/termo data (with possibility to use hexagons).
+        Build calibration targets and corresponding wide-format design variables for area, heat and
+        gas based on global values and operat/termo data. Depending on the configuration, the following preparation for
+        calibration are performed: a area of hexagons, a area possessing or not a characteristic of heat_connected,
+        a area possessing or not a characteristic of gas_connected,
         """
         global_values_dataframe = self.global_values.copy()
 
@@ -406,8 +408,9 @@ class EstimationB:
 
     def calibrate_operat_and_build_super_global(self) -> None:
         """
-        Calibrate operat weights by raking and build super-global central-heating
-        area totals. Second object is estimand of heated area divided by building_type and heat_source.
+        Calibrate operat weights by modified iterative proportional fittind and build super-global central-heating
+        area totals. Second object is estimand of heated area divided into building_type and heat_source. During the
+        procedure, tables summarizing the new weights are displayed.
         """
         operat_dataframe = self.operat.copy()
 
@@ -499,6 +502,10 @@ class EstimationB:
         Perform final B domain-estimation based on calibration of thermo sample. Estimated are: usable_area,
         yearly_heat_demand, heat source proportions, max_nominal_power, yearly_heat_water_demand,
         yearly_cooling_demand. Usually base_nominal_power is set to 0.
+
+        Return:
+            Tuple of dataframe of estimated values prepared for for creating aggregates and dataframe containing
+            estimation of average value of various variables.
         """
         termo_dataframe = self.termo.copy()
 
@@ -824,9 +831,7 @@ def run_estimation_b(
     config: PostprocessingConfig,
     global_values: pd.DataFrame,
 ) -> None:
-    """
-    Run full Estimation B workflow: load inputs, calibrate, aggregate results,
-    and save outputs to database.
+    """Run full Estimation B workflow: load inputs, calibrate, aggregate results, and save outputs to database.
 
     Args:
         config : PostprocessingConfig instance.

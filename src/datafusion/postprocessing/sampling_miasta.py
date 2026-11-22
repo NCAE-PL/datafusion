@@ -1,7 +1,7 @@
 """
-Main module responsible for sampling from sampling_frame (operat_losowania) anmd assign surveyor to inventory.
-Sampling is based on stratum (co_source and building_type), pps, and local pivothal method.
-There is also possibility to skip sampling procedure and load external sample, which requires
+Main module responsible for sampling from sampling_frame (dataset name: operat_losowania) and assign surveyor to
+inventory. Sampling is based on stratum (co_source and building_type), pps, and local pivothal method as sampling
+algorithm. There is also possibility to skip sampling procedure and load external sample, which requires
 the fulfillment of certain assumptions about strata representation.
 """
 

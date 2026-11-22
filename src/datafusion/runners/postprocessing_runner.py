@@ -37,8 +37,17 @@ CHECKPOINT_WIDTH = 72
 
 
 def get_base_directories(terc: str, config: PostprocessingConfig) -> dict[str, Path]:
-    """
-    Returns: Path to the base city directory, where all postprocessing files are stored.
+    """Create and return postprocessing input and output directories.
+
+    Args:
+        terc: TERC code used as the city-level directory name.
+        config: Postprocessing input and output path configuration.
+
+    Returns:
+        Paths keyed as ``input`` and ``output``.
+
+    Side Effects:
+        Creates the input, inventory, and output directories when absent.
     """
     output_base_dir = config.output_path / terc / "postprocessing"
     input_base_dir = config.input_path / terc / "postprocessing"
@@ -201,6 +210,15 @@ class Postprocessing(Runner):
         gui_mode: bool = False,
         force_from_start: bool = False,
     ) -> None:
+        """Initialize the postprocessing runner.
+
+        Args:
+            config: Postprocessing paths, TERC code, and algorithm configuration.
+            engine: SQLAlchemy engine used by postprocessing stages and checkpoint storage.
+            db_settings: Database settings retained by the runner.
+            gui_mode: Whether to pause non-interactively for the GUI at the inventory checkpoint.
+            force_from_start: Whether to ignore a saved paused state and restart from step 1.
+        """
         super().__init__(config=config, engine=engine)
         self.config: PostprocessingConfig = config
         self.db_settings = db_settings
@@ -239,6 +257,19 @@ class Postprocessing(Runner):
         return pd.DataFrame.from_records(records, columns=["global_par", "global_value"])
 
     def run(self) -> bool:
+        """Run or resume all postprocessing stages.
+
+        Returns:
+            ``True`` after all six stages finish, or ``False`` when processing remains paused for inventory files.
+
+        Raises:
+            RuntimeError: If a resumed checkpoint does not contain the saved global-values snapshot.
+            Exception: Propagates errors raised by processing stages, checkpoint persistence, and inventory validation.
+
+        Side Effects:
+            Creates directories and output files, reads inventory workbooks, accesses the database, saves checkpoint
+            state, displays CLI prompts when applicable, and logs progress.
+        """
         _logger.info("Postprocessing started")
 
         state = self._load_state()
@@ -298,13 +329,30 @@ class Postprocessing(Runner):
 
 
 def is_postprocessing_paused(terc: str, engine: Engine) -> bool:
-    """Check whether postprocessing is in a paused state for the given TERC."""
+    """Check whether postprocessing is paused for a TERC code.
+
+    Args:
+        terc: TERC code associated with the saved process state.
+        engine: SQLAlchemy engine used to query state.
+
+    Returns:
+        ``True`` when a saved state exists with status ``paused``.
+    """
     state = get_process_state(Postprocessing.PROCESS_NAME, terc, engine)
     return state is not None and state.get("status") == "paused"
 
 
 def postprocessing_runner(config: Config, gui_mode: bool = False, force_from_start: bool = False) -> bool:
-    """Run the postprocessing pipeline with the given configuration."""
+    """Create dependencies and run or resume postprocessing.
+
+    Args:
+        config: Complete application configuration containing the postprocessing section.
+        gui_mode: Whether to return at the manual checkpoint without CLI prompting.
+        force_from_start: Whether to discard a paused state and restart processing.
+
+    Returns:
+        ``True`` after completion or ``False`` while waiting for inventory files.
+    """
     _logger.info("Starting postprocessing runner")
     engine = get_engine()
     db_settings = DBSettings()
@@ -328,7 +376,14 @@ def postprocessing_runner(config: Config, gui_mode: bool = False, force_from_sta
     help="Path to config.yml",
 )
 def postprocessing_runner_cli(config: Path) -> None:
-    """CLI interface for the postprocessing runner."""
+    """Load application configuration and run postprocessing from the command line.
+
+    Args:
+        config: Path to an existing configuration file supplied by Click.
+
+    Side Effects:
+        Loads configuration and may interactively pause for inventory-file validation.
+    """
     if not isinstance(config, Path):
         config = Path(config)
     cfg = Config.from_file(config)

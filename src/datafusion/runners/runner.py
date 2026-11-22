@@ -14,14 +14,30 @@ CONFIG = BDOTConfig | CEEBConfig | KIUTConfig | BordersConfig | PVGISConfig | Me
 
 
 class Runner[ConfigT: CONFIG](ABC):
+    """Define the common interface for configured data-processing runners."""
+
     def __init__(
         self,
         config: ConfigT,
         engine: Engine,
     ) -> None:
+        """Initialize a runner.
+
+        Args:
+            config: Configuration used by the concrete runner.
+            engine: SQLAlchemy engine used by the concrete runner.
+        """
         self.config: ConfigT = config
         self.engine = engine
 
     @abstractmethod
     def run(self) -> bool | None:
+        """Execute the runner-specific workflow.
+
+        Returns:
+            A completion indicator when the concrete runner exposes one; otherwise, ``None``.
+
+        Raises:
+            NotImplementedError: If a concrete subclass does not implement the method.
+        """
         pass

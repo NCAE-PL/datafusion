@@ -1,5 +1,6 @@
-"""
-Estimation of residential zones in terms of area, fraction and heat demand. Estimation A and B are
+"""Estimation of residential zones in terms of area, fraction and heat demand.
+
+Estimation A and B are
 separated due to different calculation for non random weights, latent_area and inspection of results.
 Starting non random weights for residential are baed on results of propensity score.
 """
@@ -38,8 +39,7 @@ from datafusion.utils.validation import require_columns
 
 
 class EstimationA:
-    """
-    Represent a the whole pipeline of estimation for residential building.
+    """Represent a the whole pipeline of estimation for residential building.
 
     Args:
         engine:
@@ -166,8 +166,8 @@ class EstimationA:
 
     def compute_latent_area(self) -> None:
         """
-        Compute latent area for operat and termo dataframes after validating inputs,
-        filtering by building types, and applying Kraków and ratio adjustments.
+        Compute latent area for operat and termo dataframes after validating inputs, filtering by building types
+        and applying Kraków and ratio adjustments.
 
         Updates self.operat and self.termo with computed latent areas
         and constructed strata.
@@ -232,8 +232,10 @@ class EstimationA:
 
     def build_global_calibration_vectors(self) -> None:
         """
-        Build calibration targets and wide-format design variables for area, heat and
-        gas based on global values and operat/termo data (with possibility to use hexagons).
+        Build calibration targets and corresponding wide-format design variables for area, heat and
+        gas based on global values and operat/termo data. Depending on the configuration, the following preparation for
+        calibration are performed: a area of hexagons, a area possessing or not a characteristic of heat_connected,
+        a area possessing or not a characteristic of gas_connected,
         """
         global_values_dataframe = self.global_values
 
@@ -429,7 +431,8 @@ class EstimationA:
     def estimate_propensity(self) -> None:
         """
         Calculate propensity score, which is used to set initial non random probability
-        (and thus weights) for sampling_frame records.
+        (and thus weights) for sampling_frame records. Propensity score is based on 3 variables: gas and heat
+        connected and also general function of building.
         """
         operat_dataframe = self.operat.copy()
 
@@ -553,6 +556,7 @@ class EstimationA:
         """
         Calibrate operat weights by raking and build super-global central-heating
         area totals. Second object is estimand of heated area divided by building_type and heat_source.
+        During the procedure, tables summarizing the new weights are displayed.
         """
         sample_dataframe = self.operat.loc[~self.operat[self.central_heating_column].isna()].copy()
 
@@ -626,6 +630,9 @@ class EstimationA:
         Perform final A domain-estimation based on calibration of thermo sample. Estimated are: usable_area,
         yearly_heat_demand, heat source proportions, max_nominal_power, yearly_heat_water_demand,
         yearly_cooling_demand.
+
+        Return:
+            Dataframe of estimated values prepared for for creating aggregates.
         """
         termo_dataframe = self.termo.copy()
 

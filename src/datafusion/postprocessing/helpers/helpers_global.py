@@ -29,6 +29,15 @@ def load_config(path: Path | str) -> dict:
 
 
 def normalize_col_names_lower(df: pd.DataFrame) -> pd.DataFrame:
+    """Normalize DataFrame column labels to lowercase strings.
+
+    Args:
+        df: DataFrame whose column labels should be normalized.
+
+    Returns:
+        A copy with labels converted to strings, non-breaking spaces replaced, surrounding whitespace removed, and
+        letters converted to lowercase.
+    """
     df = df.copy()
     df.columns = pd.Index(df.columns).map(lambda c: str(c).replace("\u00a0", " ").strip().lower())
     return df

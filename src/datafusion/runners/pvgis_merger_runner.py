@@ -15,6 +15,15 @@ _logger = logging.getLogger(__name__)
 
 
 def run_pvgis_merger(config_path: Path) -> None:
+    """Load configuration, query nearby PVGIS data, and save the merged workbook.
+
+    Args:
+        config_path: Path to the application YAML configuration.
+
+    Side Effects:
+        Loads configuration, creates a database engine, queries PVGIS and address-point tables, writes an Excel
+        workbook, and logs startup.
+    """
     _logger.info("Starting PVGIS Merger")
 
     config = Config.from_yml(config_path)
@@ -37,6 +46,11 @@ def run_pvgis_merger(config_path: Path) -> None:
     type=click.Path(exists=True, dir_okay=False),
 )
 def pvgis_merger_cli(config: Path) -> None:
+    """Run the PVGIS merger from the command line.
+
+    Args:
+        config: Path to an existing configuration file supplied by Click.
+    """
     run_pvgis_merger(config)
 
 

@@ -21,8 +21,7 @@ _logger = logging.getLogger(__name__)
 
 
 class CEEBReader(Reader):
-    """
-    Reader class for importing CEEB data into a database.
+    """Read, validate, normalize, and persist configured CEEB class and device files.
 
     This class is responsible for reading CEEB data from specified file paths,
     validating the data schema, and saving the data to the database.
@@ -34,8 +33,7 @@ class CEEBReader(Reader):
         engine: Engine,
         db_settings: DBSettings,
     ) -> None:
-        """
-        Initializes the CEEBReader.
+        """Initializes the CEEBReader.
 
         Args:
             config (CEEBConfig): Configuration for CEEB data processing.
@@ -47,11 +45,21 @@ class CEEBReader(Reader):
         self.engine = engine
 
     def run(self) -> None:
-        """
-        Executes the CEEB reading process.
+        """Import configured CEEB class and device datasets.
 
         This method orchestrates the reading of CEEB data from the configured
         file paths, processes it, and saves it to the database.
+
+        Side Effects:
+            Creates import metadata, reads and validates two input files, replaces their destination tables, and logs
+            progress.
+
+        Raises:
+            Exception: Propagates file-reading, validation, metadata, and database errors.
+
+        Note:
+            Destination tables are written with ``if_exists="replace"``. Verify that replacing data for all TERC codes
+            is intended when importing a single configured area.
         """
         _logger.info("Running CEEB reader.")
         self._import_id = self._get_import_id()
@@ -60,8 +68,7 @@ class CEEBReader(Reader):
         _logger.info("CEEB reader done.")
 
     def _get_import_id(self) -> int:
-        """
-        Retrieves the import ID for the current CEEB import session.
+        """Retrieves the import ID for the current CEEB import session.
 
         Returns:
             int: The import ID for the current import session.
@@ -76,8 +83,7 @@ class CEEBReader(Reader):
         return meta_obj.id
 
     def _run_single_data(self, file_path: str, table_name: str) -> None:
-        """
-        Processes a single data file, validates its schema, and saves it to the database.
+        """Processes a single data file, validates its schema, and saves it to the database.
 
         This method reads a CSV file from the specified path, validates its
         structure against the expected schema, adds metadata columns,
@@ -100,8 +106,7 @@ class CEEBReader(Reader):
         self._save_dataframe_to_db(ceeb_df, table_name)
 
     def _save_dataframe_to_db(self, df: pd.DataFrame, table_name: str) -> None:
-        """
-        Saves a DataFrame to the specified database table.
+        """Saves a DataFrame to the specified database table.
 
         Args:
             df (pd.DataFrame): The DataFrame to save.
@@ -118,14 +123,23 @@ class CEEBReader(Reader):
 
     @staticmethod
     def read_from_file(file_path: Path) -> pd.DataFrame:
-        """
-        Reads a CSV or Excel file into a DataFrame.
+        """Reads a CSV or Excel file into a DataFrame.
 
         Args:
-            file_path (Path): The path to the CSV or Excel file to read.
+            file_path (Path): Input file. Excel readers are selected for ``.xlsx`` and ``.xls``; all other suffixes are
+                treated as CSV.
 
         Returns:
-            pd.DataFrame: The DataFrame containing the data from the file.
+            Parsed data with configured Boolean columns converted to nullable Boolean dtype, possible string columns
+            converted to object dtype, and known column-name variants normalized.
+
+        Raises:
+            OSError: If the input file cannot be opened.
+            ValueError: If pandas cannot parse the file or convert a Boolean column.
+            Exception: Propagates delimiter-detection and spreadsheet-engine errors.
+
+        Side Effects:
+            Reads the input file and logs progress.
         """
         _logger.info("Reading from file %s", file_path)
 

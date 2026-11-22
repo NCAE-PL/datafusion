@@ -42,6 +42,14 @@ class AddressRunner(Runner):
 
 
 def address_runner(config: Config):
+    """Create database dependencies and run the address import.
+
+    Args:
+        config: Complete application configuration containing address and boundary sections.
+
+    Side Effects:
+        Creates database settings and an engine, runs the address import, and logs startup.
+    """
     _logger.info("Running address runner")
 
     engine = get_engine()

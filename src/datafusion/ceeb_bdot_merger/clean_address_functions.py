@@ -1,3 +1,9 @@
+"""
+Module responsible for address names standarization in order to increase the chance of matching records
+building and ceeb data. One of the more important operations are records replication based on
+the presence of a sign indicating the range of numbers.
+"""
+
 from __future__ import annotations
 
 import logging

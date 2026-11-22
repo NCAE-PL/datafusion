@@ -78,9 +78,23 @@ def divide_inw_bdot(
     ulica: str,
     numer: str,
 ) -> dict[str, pd.DataFrame]:
-    """Divide building data based on inventory criteria.
+    """
+    Split BDOT records into inventory-included and inventory-excluded datasets.
 
-    Returns dict with 'bdot_excluded' and 'bdot_included'.
+    Args:
+        data: Building records to split.
+        divide_var: Column whose values determine exclusion from inventory processing.
+        divide_values: Values in ``divide_var`` that identify excluded records.
+        col_to_keep: Columns retained in the included subset.
+        ulica: Street-name column used to construct the address key.
+        numer: House-number column used to construct the address key.
+
+    Returns:
+        A dictionary containing ``bdot_excluded`` and ``bdot_included`` DataFrames with inventory metadata and
+        generated address keys.
+
+    Raises:
+        KeyError: If a required input or retained column is missing.
     """
     bdot_excluded = data.loc[data[divide_var].isin(list(divide_values))].copy()
     bdot_excluded["inwentaryzacja"] = INVENTORY_NO
@@ -106,7 +120,29 @@ def conditional_split_building(
     id: str,
     addr_distance: str,
 ) -> dict[str, pd.DataFrame]:
-    """Divide building data into single, living and non-living partitions."""
+    """
+    Partition buildings into ready, residential, and non-residential groups.
+
+    Args:
+        data: BDOT records containing address keys and building classifications.
+        cond1: Column containing the building classification.
+        living: Classification values treated as residential.
+        geom: Geometry column name.
+        id: Identifier column copied to ``merged_id`` for ready records.
+        addr_distance: Column used to identify the address building within non-residential groups.
+
+    Returns:
+        A dictionary containing ``ready_data``, ``non_living``, and ``living`` DataFrames.
+
+    Raises:
+        KeyError: If a required column is missing.
+        ValueError: If values in ``addr_distance`` cannot be converted to floating-point numbers.
+
+    Note:
+        The ``geom`` parameter is accepted but is not used by the current implementation. Verify whether geometry
+        was
+        intended to influence this partitioning step.
+    """
     df = data.copy()
     df["n"] = 1
     counts = df.groupby("bdot_key", as_index=False).agg(n=("bdot_key", "size"))
@@ -170,11 +206,32 @@ def merge_building(
     living: bool,
     complex_distance: float | None = None,
 ) -> pd.DataFrame:
-    """Merge buildings into single records.
+    """
+    Merge building groups and preserve rows that are not eligible for merging.
 
-    Living groups are merged as before. Non-living groups are filtered by
-    distance from the address building, so only rows within the threshold
-    are merged together.
+    Args:
+        data: Building records grouped by address and functional classification.
+        merge_var: Column combined with the address key to define merge groups.
+        id: Building identifier column used to create ``merged_id`` values.
+        geom: Geometry column passed to the geometry-merging helper.
+        bdot_key: Address-key column.
+        addr_distance: Column used to select the address building.
+        aggr_var: Columns aggregated while records are merged.
+        addr_var: Address columns retained from the address building.
+        bin_var: Binary columns aggregated while records are merged.
+        living: Whether groups should use residential merging behavior.
+        complex_distance: Maximum distance from the address building for non-residential merging. The configured
+            default is used when this value is ``None``.
+
+        Returns:
+            Merged building records combined with singleton and non-mergeable records.
+
+        Raises:
+            KeyError: If a required column is missing.
+            ValueError: If the distance threshold or address-distance values cannot be converted to floats.
+
+        Side Effects:
+            May write warnings through the module logger when an address building has invalid geometry.
     """
     df = data.copy()
     df["functional_split"] = df[bdot_key].astype(str) + "_" + df[merge_var].astype(str)
@@ -240,7 +297,18 @@ def create_pyszny_bdot(
     data_nonliving: pd.DataFrame,
     data_excluded: pd.DataFrame,
 ) -> pd.DataFrame:
-    """Create final form of building data combining processed parts."""
+    """Assemble the final BDOT dataset from processed and excluded subsets.
+
+    Args:
+        data_ready: Records that required no group merge.
+        data_living: Merged residential records.
+        data_nonliving: Merged or retained non-residential records.
+        data_excluded: Records excluded from inventory processing.
+
+    Returns:
+        Concatenated records with inventory status assigned to processed rows and excluded rows aligned to the
+        output schema.
+    """
     final_merged = pd.concat([data_ready, data_living, data_nonliving], axis=0, ignore_index=True)
     final_merged["inwentaryzacja"] = INVENTORY_YES
     excluded = data_excluded.reindex(columns=final_merged.columns)

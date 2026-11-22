@@ -1,3 +1,5 @@
+"""Module responsible for column names standarization, cleaning and merging of CEEB data."""
+
 from __future__ import annotations
 
 import logging

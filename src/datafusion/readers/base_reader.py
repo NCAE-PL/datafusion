@@ -16,14 +16,14 @@ _ALLOWED_CONFIGS_T = AddressConfig | BDOTConfig | CEEBConfig | KIUTConfig | PVGI
 
 
 class Reader(ABC):
-    """
-    Abstract class for data reader class.
-    """
+    """Define the common interface and metadata helpers for data readers."""
 
     @abstractmethod
     def run(self) -> None:
-        """
-        Abstract method for running reader.
+        """Run the reader-specific import workflow.
+
+        Raises:
+            NotImplementedError: When a subclass does not implement the method.
         """
         pass
 
@@ -34,16 +34,19 @@ class Reader(ABC):
         engine: Engine,
         use_tmp_schema: bool = True,
     ) -> ImportMetadata:
-        """
-        Function creates entry in meta data table.
+        """Create import metadata and optionally ensure that the staging schema exists.
+
         Args:
-            table_name (str): Table name.
-            config: Config object
-            engine (sqlalchemy.engine.Engine): Engine object.
-            use_tmp_schema (bool): Use tmp schema when reading from database.
+            table_name: Destination table associated with the import.
+            config: Reader configuration serialized into import metadata.
+            engine: SQLAlchemy engine used for metadata creation and schema inspection.
+            use_tmp_schema: Whether to create the configured temporary schema when it is absent.
 
         Returns:
+            Created import-metadata database object.
 
+        Side Effects:
+            Inserts import metadata and may create a database schema.
         """
         meta_obj = create_import_metadata(
             db_engine=engine,

@@ -56,19 +56,34 @@ def _warn_if_connectivity_is_all_false(data: pd.DataFrame, terc: str) -> None:
 
 
 class ReportError(Exception):
+    """Indicate that report data failed a reporting-specific validation."""
+
     pass
 
 
 class Reporting:
+    """Create an extended building report from database data and workbook parameters as xlsx file."""
+
     def __init__(self, config: GlobalConfig, db_engine: Engine) -> None:
+        """Initialize report generation.
+
+        Args:
+            config: Global configuration containing the TERC code and optional output folder.
+            db_engine: SQLAlchemy engine used to execute report queries.
+        """
         self.config = config
         self.db_engine = db_engine
 
     def run(self) -> pd.DataFrame:
-        """
-        Create dataframe with building data and optionally save it to xlsx file.
-        """
+        """Generate the building report and optionally save it as an Excel workbook.
 
+        Returns:
+            Extended building data, or an empty DataFrame when the database returns no rows.
+
+        Side Effects:
+            Queries the database, reads the packaged parameter workbook, optionally creates output directories and
+            writes an Excel workbook, and logs processing results.
+        """
         extended_data = self._create_buildings_report()
         output_path = self.config.output_folder
         if extended_data.empty:
@@ -88,7 +103,7 @@ class Reporting:
         Calculation and processing buildings' dataframe.
 
         Returns:
-            - DataFrame: extended building data.
+            DataFrame: extended building data.
         """
         city_data = self._get_data_from_db()
 
@@ -111,14 +126,17 @@ class Reporting:
         return {k: v[0] for k, v in dct.items()}
 
     def get_parameters_from_template(self, reader: pd.ExcelFile | None = None) -> dict[str, int | float]:
-        """
-        Read parameters from mock xlsx file
+        """Read scalar report parameters from the workbook template.
 
         Args:
-            reader: Optional ExcelFile object to read from.
+            reader: Open Excel workbook to reuse. When omitted, the packaged parameter workbook is opened.
 
         Returns:
-            - Parameters dictionary.
+            Parameter names mapped to the first value stored for each parameter.
+
+        Raises:
+            KeyError: If the parameter-name column is missing.
+            Exception: Propagates workbook and worksheet reading errors from pandas.
         """
         if reader is not None:
             df_params = pd.read_excel(reader, sheet_name=PARAMETRY)
@@ -130,14 +148,13 @@ class Reporting:
         return result
 
     def _get_data_from_db(self) -> pd.DataFrame:
-        """
-        Fetch data from database using postgres procedure with fallback mechanism.
+        """Fetch data from database using postgres procedure with fallback mechanism.
 
         Uses fast KNN-based ordering by default, but falls back to ST_Distance-based
         ordering if validation fails or if safe mode is enabled.
 
         Returns:
-            - Dataframe with raw data from db.
+            Dataframe with raw data from db.
         """
         # Try fast path first
         try:
@@ -164,7 +181,7 @@ class Reporting:
             func_name: Name of the SQL function to call
 
         Returns:
-            - Dataframe with raw data from db.
+            Dataframe with raw data from db.
         """
         stm = text(f"SELECT *, st_astext(geom) geom_wkt FROM {func_name}(:terc)")
         return pd.read_sql(stm, self.db_engine, params={"terc": self.config.terc})
@@ -176,16 +193,26 @@ class Reporting:
         df_funkcja_ogolna: pd.DataFrame,
         params: dict[str, int | float],
     ) -> pd.DataFrame:
-        """
-        Fill dataframe with customized data
+        """Calculate report fields by joining building data with function mappings.
 
         Args:
-            - city_data: DataFrame with buildings
-            - df_funkcja_szczegolowa: funkcja szczegółowa mapper
-            - df_funkcja_ogolna: funkcja ogólna mapper
-            - params: input parameters
-        Return:
-            - DataFrame: updated building data
+            city_data: Building records returned by the database query.
+            df_funkcja_szczegolowa: Detailed-function mapping table.
+            df_funkcja_ogolna: General-function mapping table.
+            params: Thresholds and coefficients read from the parameter worksheet.
+
+        Returns:
+            Building records extended with heated-area and network-connection indicators.
+
+        Raises:
+            ReportError: If joining the detailed-function mapping creates duplicate building identifiers.
+            KeyError: If a required column or parameter is missing.
+            ZeroDivisionError: If floor-count data contain scalar zero values in an execution path that raises on
+                division.
+
+        Note:
+            The condition treating a heated-area percentage equal to ``0.4`` as sufficient for inclusion is embedded
+            directly in the code. Verify whether this value should be a named workbook parameter.
         """
         df = pd.merge(
             city_data.astype({FUNKCJA_OGOLNA: str}),

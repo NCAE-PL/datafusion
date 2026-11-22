@@ -7,6 +7,12 @@ from datafusion.database.session import db_settings
 
 
 class AdministrativeBoundary(Base):
+    """Represent an imported administrative boundary stored in the database.
+
+    Each record is identified by the TERC code and import identifier and stores a multipolygon geometry in the
+    configured spatial reference system.
+    """
+
     __tablename__ = "administrative_boundary"
     terc = Column(String(7), primary_key=True)
     import_id = Column(Integer, ForeignKey("import_metadata.id", ondelete="CASCADE"), primary_key=True)
