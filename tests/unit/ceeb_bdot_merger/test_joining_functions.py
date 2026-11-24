@@ -1,3 +1,5 @@
+"""Tests for joining functions."""
+
 from __future__ import annotations
 
 import pandas as pd
@@ -10,6 +12,7 @@ from datafusion.ceeb_bdot_merger.joining_functions import (
 
 
 def test_deterministic_join_returns_merged_and_unmerged_sides() -> None:
+    """Test deterministic join returns merged and unmerged sides."""
     building = pd.DataFrame({"id": [1, 2], "bdot_key": ["a_1", "b_2"], "ulica": ["A", "B"], "numer": ["1", "2"]})
     ceeb = pd.DataFrame({"id": [10, 11], "bdot_key": ["a_1", "c_3"], "ulica": ["A", "C"], "numer": ["1", "3"]})
 
@@ -23,6 +26,7 @@ def test_deterministic_join_returns_merged_and_unmerged_sides() -> None:
 
 
 def test_magic_join_combines_deterministic_and_similarity_steps() -> None:
+    """Test magic join combines deterministic and similarity steps."""
     building = pd.DataFrame(
         {
             "id": [1, 2, 3, 4],
@@ -54,6 +58,7 @@ def test_magic_join_combines_deterministic_and_similarity_steps() -> None:
 
 
 def test_filter_by_building_type_inclusive_and_exclusive_modes() -> None:
+    """Test filter by building type inclusive and exclusive modes."""
     data = pd.DataFrame(
         {
             "key": ["x", "x", "x", "y"],

@@ -1,3 +1,9 @@
+"""Collect address patterns that contain unusual but valid symbols.
+
+Street names with digits and house numbers containing dashes or slashes are
+gathered so the cleaning pipeline can tell valid values from noise.
+"""
+
 from __future__ import annotations
 
 import re
@@ -17,7 +23,7 @@ def address_flag_list(data: pd.DataFrame, street_name: str, house_number_column:
     house_number_column : str
         Column name that points to the number in address.
 
-    Returns
+    Returns:
     -------
     Dict[str, List[str]]
         List of three vectors containing:

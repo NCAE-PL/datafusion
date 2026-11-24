@@ -1,3 +1,5 @@
+"""Tests for the AddressRepository."""
+
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -7,6 +9,7 @@ from datafusion.readers.address_reader.repository import AddressRepository
 
 
 def test_append_from_staging_rejects_zero_inserted_rows(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test that zero inserted rows raise ValueError."""
     monkeypatch.setattr(
         "datafusion.readers.address_reader.repository.build_insert",
         lambda *args: object(),

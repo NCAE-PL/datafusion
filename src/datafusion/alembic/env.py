@@ -1,3 +1,9 @@
+"""Configure Alembic's environment and database migration behavior.
+
+Sets up the database connection from application settings, applies the logging
+configuration, and configures schema comparison to exclude selected tables.
+"""
+
 from logging.config import fileConfig
 
 from alembic import context
@@ -35,6 +41,21 @@ excluded_tables = config.get_section("alembic:exclude").get("tables", "").split(
 
 
 def include_object(obj, name, type_, reflected, compare_to) -> bool:
+    """Return whether Alembic should include an object in schema comparison.
+
+    Excludes tables listed in the ``alembic:exclude`` configuration section
+    from autogeneration and comparison operations.
+
+    Args:
+        obj: The SQLAlchemy schema item being considered.
+        name: The name of the schema item.
+        type_: The type of the schema item, such as ``"table"`` or ``"column"``.
+        reflected: Whether the item was reflected from the database.
+        compare_to: The schema item being compared against, if any.
+
+    Returns:
+        ``False`` when the item is an excluded table, otherwise ``True``.
+    """
     if type_ == "table" and name in excluded_tables:
         return False
 

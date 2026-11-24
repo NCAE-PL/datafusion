@@ -1,3 +1,5 @@
+"""Helpers for creating the sampling operation document."""
+
 import logging
 
 import numpy as np
@@ -29,13 +31,13 @@ def print_summary_statistics(dataframe: pd.DataFrame) -> None:
         return float(pd.Series(dataframe[column]).sum()) / float(number_of_rows) if number_of_rows else np.nan
 
     def weighted_share_by(column: str, weight: str = "pow_uzytkowa_m2") -> pd.Series:
-        """
-        Compute weighted shares of categories in a column, using a specified
-        weight variable. Returns the share of total weight for each category.
+        """Compute weighted shares of categories using a specified weight variable.
+
+        Returns the share of total weight for each category.
 
         Args:
-            column : categorical variable to summarize.
-            weight : column containing numeric weights.
+            column: Categorical variable to summarize.
+            weight: Column containing numeric weights.
 
         Returns:
             Weighted shares indexed by category.

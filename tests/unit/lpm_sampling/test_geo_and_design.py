@@ -106,6 +106,7 @@ def test_antimeridian_neighbours_stay_neighbours() -> None:
 
 
 def test_great_circle_matches_known_distance() -> None:
+    """London-Paris comes out at about 344 km."""
     london = lpm_sampling.unit_sphere_xyz([51.5074], [-0.1278])
     paris = lpm_sampling.unit_sphere_xyz([48.8566], [2.3522])
     km = float(lpm_sampling.great_circle_km(london[0], paris[0]))

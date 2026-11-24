@@ -1,3 +1,5 @@
+"""Tests for the postprocessing runner."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -6,7 +8,8 @@ from unittest.mock import Mock
 import pandas as pd
 
 from datafusion.configs.postprocessing_config import PostprocessingConfig
-from datafusion.runners import postprocessing_runner as postprocessing_runner_module
+from datafusion.readers import postprocessing_reader
+from datafusion.runners import postprocessing_runner
 from tests.mock_configs import POSTPROCESSING_CONFIG
 
 
@@ -19,142 +22,50 @@ def _config(tmp_path) -> PostprocessingConfig:
     return PostprocessingConfig(**config_data)
 
 
-def test_get_base_directories_creates_city_postprocessing_paths(tmp_path) -> None:
-    config = _config(tmp_path)
+def test_postprocessing_runner_delegates_to_reader(monkeypatch, tmp_path) -> None:
+    """Test that the runner delegates to PostprocessingReader."""
+    captured: dict[str, Any] = {}
 
-    io_dirs = postprocessing_runner_module.get_base_directories(config.terc, config)
+    class FakeReader:
+        def __init__(self, **kwargs: Any) -> None:
+            captured.update(kwargs)
 
-    assert io_dirs["input"].is_dir()
-    assert io_dirs["output"].is_dir()
-    assert (io_dirs["input"] / "inventory_files").is_dir()
-    assert io_dirs["input"].name == "postprocessing"
-    assert io_dirs["output"].name == "postprocessing"
+        def run(self) -> bool:
+            return True
 
+    monkeypatch.setattr(postprocessing_runner, "PostprocessingReader", FakeReader)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
 
-def test_postprocessing_run_pauses_after_step_three_in_gui_mode(monkeypatch, tmp_path) -> None:
-    config = _config(tmp_path)
-    calls: list[str] = []
-    saved_states: list[tuple[int, str]] = []
+    runner = postprocessing_runner.Postprocessing(_config(tmp_path), Mock(), gui_mode=False, force_from_start=True)
 
-    monkeypatch.setattr(postprocessing_runner_module.Postprocessing, "_load_state", lambda self: None)
-    monkeypatch.setattr(
-        postprocessing_runner_module, "run_creating_operat_losowania", lambda *args: calls.append("step1")
-    )
-    monkeypatch.setattr(
-        postprocessing_runner_module,
-        "run_find_global_values",
-        lambda *args: calls.append("step2") or pd.DataFrame({"global_par": ["area"], "global_value": [1.0]}),
-    )
-    monkeypatch.setattr(postprocessing_runner_module, "run_sampling_miasta", lambda *args: calls.append("step3"))
-    monkeypatch.setattr(postprocessing_runner_module, "run_assign_termo_class", lambda *args: calls.append("step4"))
-    monkeypatch.setattr(postprocessing_runner_module, "run_estimation_a", lambda *args: calls.append("step5a"))
-    monkeypatch.setattr(postprocessing_runner_module, "run_estimation_b", lambda *args: calls.append("step5b"))
-    monkeypatch.setattr(postprocessing_runner_module, "run_protostrefy", lambda *args: calls.append("step6"))
-    monkeypatch.setattr(
-        postprocessing_runner_module.Postprocessing,
-        "_save_state",
-        lambda self, step, status: saved_states.append((step, status)),
-    )
-
-    runner = postprocessing_runner_module.Postprocessing(
-        config=config,
-        engine=Mock(),
-        db_settings=Mock(),
-        gui_mode=True,
-    )
-    assert runner.run() is False
-
-    assert calls == ["step1", "step2", "step3"]
-    assert saved_states == [(3, "paused")]
-
-
-def test_postprocessing_run_resumes_from_paused_state(monkeypatch, tmp_path) -> None:
-    config = _config(tmp_path)
-    calls: list[str] = []
-    saved_states: list[tuple[int, str]] = []
-
-    def fail_recalculation(*args) -> None:
-        raise AssertionError("Resumed runs must use the checkpoint snapshot")
-
-    monkeypatch.setattr(
-        postprocessing_runner_module.Postprocessing,
-        "_load_state",
-        lambda self: {"status": "paused", "global_values": [{"global_par": "area", "global_value": 1.0}]},
-    )
-    monkeypatch.setattr(
-        postprocessing_runner_module,
-        "run_find_global_values",
-        fail_recalculation,
-    )
-    monkeypatch.setattr(postprocessing_runner_module, "run_assign_termo_class", lambda *args: calls.append("step4"))
-    monkeypatch.setattr(postprocessing_runner_module, "run_estimation_a", lambda *args: calls.append("step5a"))
-    monkeypatch.setattr(postprocessing_runner_module, "run_estimation_b", lambda *args: calls.append("step5b"))
-    monkeypatch.setattr(postprocessing_runner_module, "run_protostrefy", lambda *args: calls.append("step6"))
-    monkeypatch.setattr(
-        postprocessing_runner_module.Postprocessing,
-        "_save_state",
-        lambda self, step, status: saved_states.append((step, status)),
-    )
-
-    runner = postprocessing_runner_module.Postprocessing(
-        config=config,
-        engine=Mock(),
-        db_settings=Mock(),
-        gui_mode=True,
-    )
     assert runner.run() is True
+    assert captured["gui_mode"] is False
+    assert captured["force_from_start"] is True
+    assert captured["inventory_handler"] is postprocessing_runner._handle_inventory
 
-    assert calls == ["step4", "step5a", "step5b", "step6"]
-    assert saved_states == [(6, "completed")]
 
+def test_postprocessing_runner_passes_no_inventory_handler_when_noninteractive(monkeypatch, tmp_path) -> None:
+    """Test that no inventory handler is passed when non-interactive."""
+    captured: dict[str, Any] = {}
 
-def test_postprocessing_run_force_from_start_ignores_paused_state(monkeypatch, tmp_path) -> None:
-    config = _config(tmp_path)
-    calls: list[str] = []
-    saved_states: list[tuple[int, str]] = []
+    class FakeReader:
+        def __init__(self, **kwargs: Any) -> None:
+            captured.update(kwargs)
 
-    monkeypatch.setattr(postprocessing_runner_module.Postprocessing, "_load_state", lambda self: {"status": "paused"})
-    monkeypatch.setattr(
-        postprocessing_runner_module,
-        "run_creating_operat_losowania",
-        lambda *args: calls.append("step1"),
-    )
-    monkeypatch.setattr(
-        postprocessing_runner_module,
-        "run_find_global_values",
-        lambda *args: calls.append("step2") or pd.DataFrame({"global_par": ["area"], "global_value": [1.0]}),
-    )
-    monkeypatch.setattr(postprocessing_runner_module, "run_sampling_miasta", lambda *args: calls.append("step3"))
-    monkeypatch.setattr(
-        postprocessing_runner_module.Postprocessing,
-        "_save_state",
-        lambda self, step, status: saved_states.append((step, status)),
-    )
+        def run(self) -> bool:
+            return False
 
-    runner = postprocessing_runner_module.Postprocessing(
-        config=config,
-        engine=Mock(),
-        db_settings=Mock(),
-        gui_mode=True,
-        force_from_start=True,
-    )
+    monkeypatch.setattr(postprocessing_runner, "PostprocessingReader", FakeReader)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+
+    runner = postprocessing_runner.Postprocessing(_config(tmp_path), Mock())
 
     assert runner.run() is False
-    assert calls == ["step1", "step2", "step3"]
-    assert saved_states == [(3, "paused")]
+    assert captured["inventory_handler"] is None
 
 
-def test_is_postprocessing_paused_checks_saved_state(monkeypatch) -> None:
-    monkeypatch.setattr(
-        postprocessing_runner_module,
-        "get_process_state",
-        lambda process_name, terc, engine: {"status": "paused"},
-    )
-
-    assert postprocessing_runner_module.is_postprocessing_paused("1863011", Mock()) is True
-
-
-def test_postprocessing_run_interactive_checkpoint_validates_and_resumes(monkeypatch, tmp_path, capsys) -> None:
+def test_postprocessing_runner_interactive_checkpoint_validates_and_resumes(monkeypatch, tmp_path, capsys) -> None:
+    """Test that an interactive run validates the checkpoint and resumes."""
     config = _config(tmp_path)
     inventory_directory = config.input_path / config.terc / "postprocessing" / "inventory_files"
     inventory_directory.mkdir(parents=True)
@@ -162,31 +73,31 @@ def test_postprocessing_run_interactive_checkpoint_validates_and_resumes(monkeyp
     calls: list[str] = []
     saved_states: list[tuple[int, str]] = []
 
-    monkeypatch.setattr(postprocessing_runner_module.Postprocessing, "_load_state", lambda self: None)
+    monkeypatch.setattr(postprocessing_reader.PostprocessingReader, "_load_state", lambda self: None)
     monkeypatch.setattr(
-        postprocessing_runner_module,
+        postprocessing_reader,
         "run_creating_operat_losowania",
         lambda *args: calls.append("step1"),
     )
     monkeypatch.setattr(
-        postprocessing_runner_module,
+        postprocessing_reader,
         "run_find_global_values",
         lambda *args: calls.append("step2") or pd.DataFrame({"global_par": ["area"], "global_value": [1.0]}),
     )
-    monkeypatch.setattr(postprocessing_runner_module, "run_sampling_miasta", lambda *args: calls.append("step3"))
-    monkeypatch.setattr(postprocessing_runner_module, "run_assign_termo_class", lambda *args: calls.append("step4"))
-    monkeypatch.setattr(postprocessing_runner_module, "run_estimation_a", lambda *args: calls.append("step5a"))
-    monkeypatch.setattr(postprocessing_runner_module, "run_estimation_b", lambda *args: calls.append("step5b"))
-    monkeypatch.setattr(postprocessing_runner_module, "run_protostrefy", lambda *args: calls.append("step6"))
+    monkeypatch.setattr(postprocessing_reader, "run_sampling_miasta", lambda *args: calls.append("step3"))
+    monkeypatch.setattr(postprocessing_reader, "run_assign_termo_class", lambda *args: calls.append("step4"))
+    monkeypatch.setattr(postprocessing_reader, "run_estimation_a", lambda *args: calls.append("step5a"))
+    monkeypatch.setattr(postprocessing_reader, "run_estimation_b", lambda *args: calls.append("step5b"))
+    monkeypatch.setattr(postprocessing_reader, "run_protostrefy", lambda *args: calls.append("step6"))
     monkeypatch.setattr(
-        postprocessing_runner_module.Postprocessing,
+        postprocessing_reader.PostprocessingReader,
         "_save_state",
         lambda self, step, status: saved_states.append((step, status)),
     )
     monkeypatch.setattr("sys.stdin.isatty", lambda: True)
     monkeypatch.setattr("builtins.input", lambda prompt: "")
 
-    runner = postprocessing_runner_module.Postprocessing(config, Mock(), Mock())
+    runner = postprocessing_runner.Postprocessing(config, Mock())
 
     assert runner.run() is True
     assert calls == ["step1", "step2", "step3", "step4", "step5a", "step5b", "step6"]
@@ -197,64 +108,27 @@ def test_postprocessing_run_interactive_checkpoint_validates_and_resumes(monkeyp
     assert "Resuming postprocessing..." in output
 
 
-def test_postprocessing_run_interactive_checkpoint_quit_returns_paused(monkeypatch, tmp_path) -> None:
+def test_postprocessing_runner_interactive_checkpoint_quit_returns_paused(monkeypatch, tmp_path) -> None:
+    """Test that quitting an interactive run returns paused."""
     config = _config(tmp_path)
     calls: list[str] = []
 
-    monkeypatch.setattr(postprocessing_runner_module.Postprocessing, "_load_state", lambda self: None)
+    monkeypatch.setattr(postprocessing_reader.PostprocessingReader, "_load_state", lambda self: None)
     monkeypatch.setattr(
-        postprocessing_runner_module,
+        postprocessing_reader,
         "run_creating_operat_losowania",
         lambda *args: calls.append("step1"),
     )
     monkeypatch.setattr(
-        postprocessing_runner_module,
+        postprocessing_reader,
         "run_find_global_values",
         lambda *args: calls.append("step2") or pd.DataFrame({"global_par": ["area"], "global_value": [1.0]}),
     )
-    monkeypatch.setattr(postprocessing_runner_module, "run_sampling_miasta", lambda *args: calls.append("step3"))
+    monkeypatch.setattr(postprocessing_reader, "run_sampling_miasta", lambda *args: calls.append("step3"))
     monkeypatch.setattr("sys.stdin.isatty", lambda: True)
     monkeypatch.setattr("builtins.input", lambda prompt: " exit ")
 
-    runner = postprocessing_runner_module.Postprocessing(config, Mock(), Mock())
+    runner = postprocessing_runner.Postprocessing(config, Mock())
 
     assert runner.run() is False
     assert calls == ["step1", "step2", "step3"]
-
-
-def test_postprocessing_run_noninteractive_pauses_without_prompt(monkeypatch, tmp_path, capsys) -> None:
-    config = _config(tmp_path)
-
-    monkeypatch.setattr(postprocessing_runner_module.Postprocessing, "_load_state", lambda self: None)
-    monkeypatch.setattr(postprocessing_runner_module, "run_creating_operat_losowania", lambda *args: None)
-    monkeypatch.setattr(postprocessing_runner_module, "run_find_global_values", lambda *args: pd.DataFrame())
-    monkeypatch.setattr(postprocessing_runner_module, "run_sampling_miasta", lambda *args: None)
-    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
-
-    def fail_prompt(_prompt: str) -> str:
-        raise AssertionError("non-interactive run must not prompt")
-
-    monkeypatch.setattr("builtins.input", fail_prompt)
-
-    runner = postprocessing_runner_module.Postprocessing(config, Mock(), Mock())
-
-    assert runner.run() is False
-    assert capsys.readouterr().out == ""
-
-
-def test_postprocessing_run_resumed_noninteractive_validates_before_global_values(monkeypatch, tmp_path) -> None:
-    config = _config(tmp_path)
-    calls: list[str] = []
-
-    monkeypatch.setattr(postprocessing_runner_module.Postprocessing, "_load_state", lambda self: {"status": "paused"})
-
-    def fail_global_values(*args) -> dict[str, object]:
-        raise AssertionError("must validate first")
-
-    monkeypatch.setattr(postprocessing_runner_module, "run_find_global_values", fail_global_values)
-    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
-
-    runner = postprocessing_runner_module.Postprocessing(config, Mock(), Mock())
-
-    assert runner.run() is False
-    assert calls == []

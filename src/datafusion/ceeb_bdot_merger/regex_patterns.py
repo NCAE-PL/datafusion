@@ -1,3 +1,9 @@
+"""Centralized regular-expression patterns used when cleaning addresses.
+
+Patterns are grouped by address component: street names, house numbers,
+slashes, dashes and extraction of address parts.
+"""
+
 # -----------------------------
 # Regex pattern classes
 # -----------------------------

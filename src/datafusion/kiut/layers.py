@@ -1,3 +1,5 @@
+"""Definitions of KiUT layer names and their associated RGBA colors."""
+
 from enum import Enum, StrEnum
 
 

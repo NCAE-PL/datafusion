@@ -1,3 +1,5 @@
+"""Tests for raking calibration."""
+
 import warnings
 
 import pandas as pd
@@ -7,6 +9,7 @@ from datafusion.postprocessing.helpers.helpers_estimations import raking_calibra
 
 
 def test_zero_base_weight_infinite_bounds_no_nan() -> None:
+    """Test zero base weight infinite bounds no nan."""
     df = pd.DataFrame({"w0": [0.0, 1.0, 2.0], "f": [1.0, 1.0, 1.0]})
     with warnings.catch_warnings():
         warnings.simplefilter("error", RuntimeWarning)
@@ -18,6 +21,7 @@ def test_zero_base_weight_infinite_bounds_no_nan() -> None:
 
 
 def test_zero_base_weight_finite_bounds_no_nan() -> None:
+    """Test zero base weight finite bounds no nan."""
     df = pd.DataFrame({"w0": [0.0, 1.0, 2.0], "f": [1.0, 1.0, 1.0]})
     with warnings.catch_warnings():
         warnings.simplefilter("error", RuntimeWarning)
@@ -28,6 +32,7 @@ def test_zero_base_weight_finite_bounds_no_nan() -> None:
 
 
 def test_infinite_bounds_equals_unbounded() -> None:
+    """Test infinite bounds equals unbounded."""
     df = pd.DataFrame({"w0": [0.0, 1.0, 2.0], "f": [1.0, 1.0, 1.0]})
     bounded = raking_calibration(df, "w0", ["f"], {"f": 6.0}, bounds=(-float("inf"), float("inf")))
     unbounded = raking_calibration(df, "w0", ["f"], {"f": 6.0}, bounds=None)
@@ -36,6 +41,7 @@ def test_infinite_bounds_equals_unbounded() -> None:
 
 
 def test_finite_bounds_clip_g_ratio() -> None:
+    """Test finite bounds clip g ratio."""
     df = pd.DataFrame({"w0": [1.0, 1.0], "f": [1.0, 1.0]})
     result = raking_calibration(df, "w0", ["f"], {"f": 4.0}, bounds=(0.5, 1.5))
 
@@ -45,6 +51,7 @@ def test_finite_bounds_clip_g_ratio() -> None:
 
 
 def test_normal_calibration_converges() -> None:
+    """Test normal calibration converges."""
     df = pd.DataFrame({"w0": [1.0, 1.0], "f": [1.0, 1.0]})
     result = raking_calibration(df, "w0", ["f"], {"f": 4.0}, bounds=(0.5, 3.0))
 
@@ -53,6 +60,7 @@ def test_normal_calibration_converges() -> None:
 
 
 def test_nonpositive_base_weights_ignored() -> None:
+    """Test nonpositive base weights ignored."""
     df = pd.DataFrame({"w0": [0.0, -1.0, 0.0, 1.0], "f": [1.0, 1.0, 1.0, 1.0]})
     with warnings.catch_warnings():
         warnings.simplefilter("error", RuntimeWarning)
@@ -66,6 +74,7 @@ def test_nonpositive_base_weights_ignored() -> None:
 
 
 def test_nan_base_weight_does_not_corrupt_valid_rows() -> None:
+    """Test nan base weight does not corrupt valid rows."""
     df = pd.DataFrame({"w0": [1.0, float("nan"), 2.0], "f": [1.0, 1.0, 1.0]})
     with warnings.catch_warnings():
         warnings.simplefilter("error", RuntimeWarning)

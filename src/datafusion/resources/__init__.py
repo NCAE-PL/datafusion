@@ -1,1 +1,1 @@
-# Resources package for datafusion
+"""Resources package for datafusion."""

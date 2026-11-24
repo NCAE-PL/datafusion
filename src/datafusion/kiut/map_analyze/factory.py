@@ -1,3 +1,5 @@
+"""Factory for creating layer checkers used during map analysis."""
+
 import logging
 
 from datafusion.configs.kiut_config import (
@@ -33,8 +35,7 @@ def get_grid_checker(layer_name: str, params: PolygonizationMethodsConfig_T) -> 
         KeyError: If ``layer_name`` is not a member of ``AllowedLayerNames`` or the method name is unsupported.
 
     Note:
-        ``layer_name`` is used only by the non-blank-map method. Verify whether color-based analysis should also be
-        restricted to a specific layer.
+        ``layer_name`` is used only by the non-blank-map method.
     """
     if params.name == PolygonizationMethodNames.NOT_BLANK_MAP.value:
         if not isinstance(params, NotBlankMapConfig):

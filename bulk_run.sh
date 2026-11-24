@@ -1,4 +1,4 @@
-# !/bin/bash
+#!/bin/bash
 
 VENV=".venv"
 if [[ "$OSTYPE" == "win32" ]]; then
@@ -32,15 +32,15 @@ sleep 5
 source $VENV_ACTIVATE && alembic upgrade head
 echo "Migrations applied"
 
-# source $VENV_ACTIVATE && bdot -c config.yml
-# source $VENV_ACTIVATE && borders -c config.yml
-# source $VENV_ACTIVATE && kiut -c config.yml
-# source $VENV_ACTIVATE && ceeb -c config.yml
-# source $VENV_ACTIVATE && prg -c config.yml
-# source $VENV_ACTIVATE && pvgis -c config.yml
-# source $VENV_ACTIVATE && pvgis_merger -c config.yml
-# source $VENV_ACTIVATE && report -c config.yml
-# source $VENV_ACTIVATE && merge -c config.yml
-# source $VENV_ACTIVATE && postprocessing 
+# source $VENV_ACTIVATE && bdot -c configs/config.yml
+# source $VENV_ACTIVATE && borders -c configs/config.yml
+# source $VENV_ACTIVATE && kiut -c configs/config.yml
+# source $VENV_ACTIVATE && ceeb -c configs/config.yml
+# source $VENV_ACTIVATE && prg -c configs/config.yml
+# source $VENV_ACTIVATE && pvgis -c configs/config.yml
+# source $VENV_ACTIVATE && pvgis_merger -c configs/config.yml
+# source $VENV_ACTIVATE && report -c configs/config.yml
+# source $VENV_ACTIVATE && merge -c configs/config.yml
+# source $VENV_ACTIVATE && postprocessing -c configs/config.yml
 
 echo "Report and merged data files saved to output folder"

@@ -1,5 +1,6 @@
-"""
-Heat source analyzer for building equipment data. This module implements the HeatSourceAnalyzer class that processes
+"""Heat source analyzer for building equipment data.
+
+This module implements the HeatSourceAnalyzer class that processes
 merged CEEB and BDOT data to determine weighted heat source pairs for each building.
 """
 
@@ -75,8 +76,7 @@ BUILDING_LEVEL_COLUMNS = {
 
 
 class HeatSourceAnalyzer:
-    """
-    Analyze building heat sources and calculate weighted CO and CWU source pairs.
+    """Analyze building heat sources and calculate weighted CO and CWU source pairs.
 
     The analyzer processes merged CEEB and BDOT records. It normalizes source names, assigns solid-fuel boiler
     classes, estimates apartment and source counts, selects sources according to configured hierarchies, and retains

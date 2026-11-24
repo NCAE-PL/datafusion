@@ -1,5 +1,4 @@
-"""
-Normalizer for Address Reader.
+"""Normalizer for Address Reader.
 
 This module provides the AddressNormalizer class for extracting JSON fields into separate columns.
 """
@@ -15,17 +14,18 @@ _logger = logging.getLogger(__name__)
 
 
 class AddressNormalizer:
-    """
-    Normalizer for address point data.
-    """
+    """Normalizer for address point data."""
 
     def __init__(self, db_engine: Engine) -> None:
+        """Initialize the normalizer with a database engine.
+
+        Args:
+            db_engine: SQLAlchemy engine used to run the normalization SQL.
+        """
         self.db_engine = db_engine
 
     def normalize(self, import_id: int) -> None:
-        """
-        Normalize address data by extracting JSON fields into separate columns.
-        """
+        """Normalize address data by extracting JSON fields into separate columns."""
         update_sql = text("""
             UPDATE address_point
             SET miejscowosc = other ->> 'nazwa_miejscowosci',

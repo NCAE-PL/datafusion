@@ -1,3 +1,5 @@
+"""Tests for the KIUT reader."""
+
 import pytest
 from sqlalchemy.orm import Session
 
@@ -13,6 +15,7 @@ setup_logging()
 
 @pytest.mark.skip
 def test_kiut_reader(test_session: Session, mock_database_settings: DBSettings) -> None:
+    """Test a full KIUT reader run (currently skipped)."""
     config = KIUTConfig()
     engine = get_test_engine(mock_database_settings)
     initialize_kiut_util_database(test_session)

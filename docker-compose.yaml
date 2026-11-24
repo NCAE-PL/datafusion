@@ -45,7 +45,7 @@ services:
     ports:
       - "${POSTGRES_PORT}:${POSTGRES_PORT}"
     healthcheck:
-      test: "pg_isready -U $POSTGRES_USER -p $POSTGRES_PORT && psql -U $POSTGRES_USER -d $POSTGRES_DB -c 'SELECT 1;'"
+      test: "pg_isready -U $$POSTGRES_USER -p $$POSTGRES_PORT && psql -U $$POSTGRES_USER -d $$POSTGRES_DB -c 'SELECT 1;'"
       interval: 15s
       retries: 5
       start_period: 120s
@@ -57,18 +57,23 @@ services:
   # Core Application Services (Default)
   # ===========================================
   db-migrate:
-    <<: *core-common
     build:
       <<: *core-build
       target: core
     container_name: datafusion-db-migrate
+    environment:
+      <<: *database-env
+      LOG_CFG: ${LOG_CFG:-logging.yml}
+    volumes:
+      - ./configs:/app/configs:ro
     depends_on:
       db:
         condition: service_healthy
     profiles:
       - core
       - gui
-    entrypoint: ["alembic", "upgrade", "head"]
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
 
   core:
     <<: *core-common
@@ -95,7 +100,7 @@ services:
     environment:
       <<: *database-env
       DISPLAY: ${DISPLAY}
-      DATAFUSION_CONFIG_DIR: /datafusion/configs
+      DATAFUSION_CONFIG_DIR: /app/configs
       QT_QPA_PLATFORM: xcb
       # Disable shared memory (not available over network X11)
       QT_X11_NO_MITSHM: 1

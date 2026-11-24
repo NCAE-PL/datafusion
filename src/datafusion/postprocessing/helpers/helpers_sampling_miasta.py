@@ -1,7 +1,4 @@
-"""
-A module containing helper functions for sample creation, as well as currently unused implementations of
-sampling-related algorithms
-"""
+"""Helpers for sampling cities, including filtering and PPS utilities."""
 
 import logging
 from enum import Enum
@@ -168,9 +165,9 @@ def add_strata_label(dataframe: pd.DataFrame, columns: ColumnsConfig) -> pd.Data
 
 
 def add_latent_area(dataframe: pd.DataFrame, columns: ColumnsConfig) -> pd.DataFrame:
-    """
-    Calculate latent area from usable area and an optional weight as
-    pow_uzytkowa_m2 * weight (or pow_uzytkowa_m2 if weight NA).
+    """Calculate latent area from usable area and an optional weight.
+
+    Computes pow_uzytkowa_m2 * weight (or pow_uzytkowa_m2 if weight is missing).
 
     Args:
         dataframe: Building records to enrich.
@@ -219,22 +216,15 @@ def add_latent_area(dataframe: pd.DataFrame, columns: ColumnsConfig) -> pd.DataF
 # can remain
 # actually all not used function could go to special script "unused" or "future_features"
 def inclusion_probabilities_certainty(size_measure, sample_size, eps: float = 1e-12):
-    """
-    Compute inclusion probabilities for probability-proportional-to-size (PPS) sampling
-    with automatic detection of certainty units.
+    """Compute PPS inclusion probabilities with automatic certainty-unit detection.
 
     Args:
-        size_measure: Population size measures converted to a floating NumPy array.
-        sample_size: Target sample size, rounded to the nearest integer.
-        eps: Tolerance used to classify preliminary probabilities as certainty selections.
+        size_measure: Size measures for each unit in the population.
+        sample_size: Target sample size.
+        eps: Numerical tolerance.
 
     Returns:
-        Inclusion probabilities. Non-positive sample size or total size produces an all-zero array.
-
-    Note:
-        Negative size measures are not rejected. Verify whether callers guarantee non-negative values before using this
-        helper.
-
+        Array of inclusion probabilities.
     """
     size_measure = np.asarray(size_measure, float)
     sample_size = int(round(sample_size))
@@ -270,18 +260,18 @@ def pps_multiway(
     size_by_stratum: dict[str, float] | None = None,
     size_vector: list[float] | None = None,
 ) -> pd.DataFrame:
-    """
-    Compute PPS inclusion probabilities within strata and multiway sub-strata.
-    Each stratum is allocated a sampling fraction, and each multiway subgroup
-    receives a ceiling-based sample size, similar to R’s PPS multiway allocation.
+    """Compute PPS inclusion probabilities within strata and multiway sub-strata.
+
+    Each stratum is allocated a sampling fraction, and each multiway subgroup receives a ceiling-based sample size,
+    similar to R's PPS multiway allocation.
 
     Args:
-        data : Input dataset.
-        strata_col : column defining strata.
-        multiway_cols : columns defining multiway sub-strata.
-        size_variable : size measure variable used for PPS.
-        size_by_stratum : optional mapping of stratum → sampling fraction.
-        size_vector : optional fractions aligned with sorted strata.
+        data: Input dataset.
+        strata_col: Column defining strata.
+        multiway_cols: Columns defining multiway sub-strata.
+        size_variable: Size measure variable used for PPS.
+        size_by_stratum: Optional mapping of stratum -> sampling fraction.
+        size_vector: Optional fractions aligned with sorted strata.
 
     Returns:
         Population rows with a ``multiway`` subgroup label and ``prob`` inclusion probability. Empty input is returned
@@ -365,13 +355,13 @@ def _standardize_cols(feature_matrix: np.ndarray, eps: float = 1e-12) -> tuple[n
 # probably still in angle distance
 # need additional function which translate lon and lat into meters
 def _nearest_neighbor_pairs(feature_matrix_standardized: np.ndarray, rng: np.random.Generator) -> list[tuple[int, int]]:
-    """
-    Form nearest-neighbor index pairs based on Euclidean distance, using a
-    randomized order to initiate pairing.
+    """Form nearest-neighbor index pairs based on Euclidean distance.
+
+    A randomized order is used to initiate pairing.
 
     Args:
-        feature_matrix_standardized : matrix of feature vectors.
-        rng : random generator for shuffling.
+        feature_matrix_standardized: Matrix of feature vectors.
+        rng: Random generator for shuffling.
 
     Returns:
         pairs of indices
@@ -395,16 +385,16 @@ def _nearest_neighbor_pairs(feature_matrix_standardized: np.ndarray, rng: np.ran
 
 # wrong implementation of lpm - should stay if in future we make own implementation of lpm
 def _local_pivotal(feature_matrix: np.ndarray, pik: np.ndarray, seed: int, max_passes: int = 1) -> np.ndarray:
-    """
-    Apply the local pivotal method to convert inclusion probabilities into a
-    balanced zero–one sample, using nearest-neighbor pairing and randomized
-    resolution of fractional probabilities.
+    """Apply the local pivotal method to balance inclusion probabilities.
+
+    The method converts inclusion probabilities into a balanced zero-one sample using nearest-neighbor pairing
+    and randomized resolution of fractional probabilities.
 
     Args:
-        feature_matrix : feature matrix used to guide local pairing.
-        pik : initial inclusion probabilities.
-        seed : seed for randomization.
-        max_passes : number of full pairing passes over the data.
+        feature_matrix: Feature matrix used to guide local pairing.
+        pik: Initial inclusion probabilities.
+        seed: Seed for randomization.
+        max_passes: Number of full pairing passes over the data.
 
     Returns:
         final 0/1 selection vector produced by the pivotal algorithm.
@@ -439,8 +429,7 @@ EPS = 1e-11
 
 # not used in current pipeline but should stay for 100%
 def inclusion_probabilities(size_measures: NDArray[np.floating], sample_size: int) -> NDArray[np.floating]:
-    """
-    Compute first-order inclusion probabilities for PPS sampling.
+    """Compute first-order inclusion probabilities for PPS sampling.
 
     This is a Python port of R's sampling::inclusion_probabilities function.
     Uses Chao (1982) algorithm for probability proportional to size sampling.

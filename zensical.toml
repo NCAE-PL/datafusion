@@ -1,0 +1,112 @@
+[project]
+site_url = "https://kontenty.github.io/datafusion/"
+site_name = "DataFusion"
+site_description = "Polish geospatial and energy data integration with PostgreSQL/PostGIS"
+site_author = "NCAE PSE"
+copyright = "Copyright &copy; 2026 NCAE PSE"
+
+repo_url = "https://github.com/ncae/datafusion"
+repo_name = "NCAE/datafusion"
+edit_uri = "edit/dev/docs/"
+
+nav = [
+  { "Home" = "index.md" },
+  { "User guide" = [
+    { "Preparation" = "user-guide/preparation.md" },
+    { "Full pipeline" = "user-guide/pipeline.md" },
+    { "GUI workflow" = "user-guide/gui.md" },
+    { "Troubleshooting and Windows" = "user-guide/troubleshooting.md" },
+  ] },
+  { "Reference" = [
+    { "Configuration" = "reference/configuration.md" },
+    { "Datasets" = "reference/datasets.md" },
+    { "Runner commands" = "reference/runners.md" },
+    { "Testing with mock data" = "reference/mock-data.md" },
+    { "Design rationale" = "reference/design-rationale.md" },
+  ] },
+  { "API reference" = [
+    { "Configuration" = "api/configuration.md" },
+    { "Runner" = "api/runner.md" },
+    { "Reader" = "api/reader.md" },
+    { "Concrete readers" = [
+      { "AddressReader" = "api/address-reader.md" },
+      { "BDOTReader" = "api/bdot-reader.md" },
+      { "BordersReader" = "api/borders-reader.md" },
+      { "CEEBReader" = "api/ceeb-reader.md" },
+      { "KIUTReader" = "api/kiut-reader.md" },
+      { "MergeReader" = "api/merge-reader.md" },
+      { "PostprocessingReader" = "api/postprocessing-reader.md" },
+      { "PVGISReader" = "api/pvgis-reader.md" },
+    ] },
+    { "Configuration models" = [
+      { "AddressConfig" = "api/address-config.md" },
+      { "BDOTConfig" = "api/bdot-config.md" },
+      { "BordersConfig" = "api/borders-config.md" },
+      { "CEEBConfig" = "api/ceeb-config.md" },
+      { "GlobalConfig" = "api/global-config.md" },
+      { "KIUTConfig" = "api/kiut-config.md" },
+      { "MergeConfig" = "api/merge-config.md" },
+      { "PostprocessingConfig" = "api/postprocessing-config.md" },
+      { "PVGISConfig" = "api/pvgis-config.md" },
+    ] },
+  ] },
+  { "Developer guide" = [
+    { "Local setup" = "developer/setup.md" },
+    { "Architecture" = "developer/architecture.md" },
+    { "Adding a runner" = "developer/adding-runners.md" },
+    { "Database and migrations" = "developer/database.md" },
+    { "Testing and contributing" = "developer/testing.md" },
+  ] },
+]
+
+exclude_docs = """
+create-operat.md
+"""
+
+# Old published paths -> new audience-based paths (Zensical redirects plugin).
+# Keys are the previous docs/*.md locations, values are their replacements.
+[project.plugins.redirects.redirect_maps]
+"installation.md" = "user-guide/preparation.md"
+"cli.md" = "reference/runners.md"
+"gui.md" = "user-guide/gui.md"
+"troubleshooting.md" = "user-guide/troubleshooting.md"
+"configuration.md" = "reference/configuration.md"
+"datasets.md" = "reference/datasets.md"
+"development.md" = "developer/architecture.md"
+"contributing.md" = "developer/testing.md"
+
+[project.plugins.mkdocstrings.handlers.python]
+paths = ["src"]
+
+[project.plugins.mkdocstrings.handlers.python.options]
+allow_inspection = false
+docstring_style = "google"
+
+[project.theme]
+features = [
+  "content.code.copy",
+  "content.tabs.link",
+  "navigation.footer",
+  "navigation.path",
+  "navigation.sections",
+  "navigation.top",
+  "navigation.tracking",
+  "search.highlight",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Switch to light mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to system preference"

@@ -1,3 +1,5 @@
+"""Utilities for importing and analyzing KiUT map tiles into the database."""
+
 import io
 import logging
 from typing import Any
@@ -85,26 +87,14 @@ def import_tiles(
     slicer: ArraySlicer,
     srid: int,
 ) -> None:
-    """Analyze imported KIUT maps and persist tiles containing detected layers.
+    """Import and analyze KiUT tiles into the database.
 
     Args:
-        db_engine: SQLAlchemy engine used to query maps and insert tile records.
-        import_id: Identifier selecting map records belonging to one import operation.
-        checker: Layer detector applied to each sliced tile image.
-        slicer: Array slicer used to divide each map into georeferenced tiles.
-        srid: Spatial reference system identifier assigned to tile geometries.
-
-    Side Effects:
-        Queries map records, analyzes their images, bulk-inserts tile records, commits the database transaction, and
-        writes processing summaries and per-map errors to the module logger.
-
-    Raises:
-        Exception: Propagates errors raised while fetching maps, loading layer identifiers, bulk inserting tiles, or
-            committing the transaction. Errors raised while processing an individual map are logged and suppressed.
-
-    Note:
-        The SQL statement interpolates ``import_id`` directly into the query text. Verify whether this value must be
-        parameterized despite being annotated as an integer.
+        db_engine (Engine): SQLAlchemy engine instance.
+        import_id (int): Import identifier based on metadata.
+        checker (LayerChecker): Instance of LayerChecker.
+        slicer (ArraySlicer): Instance of ArraySlicer.
+        srid (int): SRID used in the PostGIS geometry.
     """
     stm = f"""
         SELECT map.*,

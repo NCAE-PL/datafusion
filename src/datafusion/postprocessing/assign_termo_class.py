@@ -1,8 +1,6 @@
-"""
-Evaluate heat demand class based on parameters obtained from visual inventory and join that data to sampling
-dataframe. Evaluation based on excel worksheets which contains information about score individual building parameters
-and the logic of the process. Value of heat demands, cooling and hot water is hardcoded in module
-helpers_assign_termo_class.
+"""Evaluate heat demand class and join it to sampling dataframe.
+
+Based on parameters obtained from visual inventory.
 """
 
 from __future__ import annotations
@@ -203,14 +201,18 @@ def read_inputs_assign(
     pd.DataFrame,
     pd.DataFrame,
 ]:
-    """Reads, validate and normalize inputs needed in assign_termo part.
+    """Read, validate and normalize inputs needed in assign_termo part.
 
-    Raise:
-        ValueError: if dataframes are empty at the start or will transform into such in pipeline.
+    Args:
+        base_directory: Base directory with city-specific inventory files.
+        engine: SQLAlchemy engine for database connection.
+
+    Raises:
+        ValueError: If dataframes are empty at the start or will transform into such in pipeline.
+
     Returns:
-      inventory_df, random_sample_df, demand_df, blank_inventory_df
+        Tuple with inventory, random sample, demand and blank inventory dataframes.
     """
-
     # Use hardcoded demand data instead of reading from Excel
     demand = get_demand_data()
 
@@ -315,15 +317,21 @@ def read_inputs_assign(
 def load_evaluation_tables(
     inventory_type: str,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Load Excel sheets (4) from (input)/'punktacja_termo.xlsx':
+    """Load evaluation tables from the scoring workbook.
 
-    - thermal_evaluation: sheet = inventory_type (e.g. 'Stara_inwentaryzacja')
-    - scoring           : sheet = 'punktacja'
-    - roof_scoring_table: filtered + first column renamed to 'Dach'
-    - age_scoring_table : filtered + first column renamed to 'Wiek_budynku_p_modern'
+    Loads 4 Excel sheets from 'punktacja_termo.xlsx': thermal_evaluation (sheet = inventory_type, e.g.
+    'Stara_inwentaryzacja'), scoring (sheet = 'punktacja'), roof_scoring_table (filtered + first column
+    renamed to 'Dach') and age_scoring_table (filtered + first column renamed to 'Wiek_budynku_p_modern').
 
-    Raise:
-        ValueError: if dataframe is empty, doesn't containt required column or there is no excel in path.
+    Args:
+        inventory_type: Name of the thermal evaluation sheet to load.
+
+    Returns:
+        Tuple with thermal evaluation, scoring, roof scoring and age scoring tables.
+
+    Raises:
+        FileNotFoundError: If the evaluation workbook is missing.
+        ValueError: If a sheet is empty or a required column is missing.
     """
     evaluation_workbook_path = get_resource_path("punktacja_termo.xlsx")
     if not evaluation_workbook_path.exists():
@@ -413,6 +421,7 @@ def run_assign_termo_class(
 
     Args:
         base_directory : Path, Base directory with city-specific inputs/outputs.
+        engine: SQLAlchemy engine for database connection.
         config : PostprocessingConfig instance.
     """
     logger.info("Starting assign termo for city.")

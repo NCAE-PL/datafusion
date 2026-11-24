@@ -1,7 +1,11 @@
+"""Configuration schema for the address WFS source."""
+
 from pydantic import BaseModel
 
 
 class AddressConfig(BaseModel):
+    """Configure address WFS retrieval, paging, and the temporary database table."""
+
     terc: str
     teryt: str | None = None
     url: str
@@ -17,13 +21,19 @@ class AddressConfig(BaseModel):
     model_config = {"extra": "forbid"}
 
     def model_post_init(self, __context):
+        """Derive the TERYT code from the TERC code when it is not provided.
+
+        Args:
+            __context: Pydantic post-init context, unused.
+        """
         if not self.teryt:
             self.teryt = self._extract_teryt_from_terc()
 
     def _extract_teryt_from_terc(self) -> str:
         """Extract TERYT code (voivodeship code) from TERC code.
+
         TERC format: WWPPGG (where WW = voivodeship, PP = county, GG = municipality)
-        TERYT is the voivodeship code (first 2 digits)
+        TERYT is the voivodeship code (first 2 digits).
         """
         return self.terc[:2]
 

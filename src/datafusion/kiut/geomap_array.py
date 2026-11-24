@@ -1,3 +1,5 @@
+"""Representation of a georeferenced RGBA array with spatial metadata."""
+
 import numpy as np
 from PIL import Image
 from shapely import Polygon
@@ -25,11 +27,7 @@ class GeomapRGBAArray:
 
     @property
     def array(self) -> np.ndarray:
-        """Returns array with RGBA data.
-
-        Returns:
-            Raster values associated with the map bounds.
-        """
+        """Returns array with RGBA data."""
         return self._array
 
     @array.setter
@@ -51,25 +49,19 @@ class GeomapRGBAArray:
 
     @property
     def scale_x(self) -> float:
-        """Return the horizontal map-unit size of one array column.
+        """Return the horizontal scale of each array column.
 
         Returns:
-            Horizontal range divided by the number of columns (scale x value).
-
-        Raises:
-            ZeroDivisionError: If the array contains no columns.
+            float: Spatial width represented by a single column.
         """
         return (self.max_x - self.min_x) / self.array.shape[1]
 
     @property
     def scale_y(self) -> float:
-        """Return the vertical map-unit size of one array row.
+        """Return the vertical scale of each array row.
 
         Returns:
-            Vertical range divided by the number of rows (scale y value).
-
-        Raises:
-            ZeroDivisionError: If the array contains no rows.
+            float: Spatial height represented by a single row.
         """
         return (self.max_y - self.min_y) / self.array.shape[0]
 
@@ -79,11 +71,14 @@ class GeomapRGBAArray:
         Returns:
             Rectangular polygon spanning the configured minimum and maximum coordinates.
 
+        Returns:
+            Polygon: Bounding box of the array's spatial extent.
         """
         return box(minx=self.min_x, miny=self.min_y, maxx=self.max_x, maxy=self.max_y)
 
     def x(self, col_idx: int) -> float:
         """Convert a column index to an x-coordinate.
+
         Args:
             col_idx (int): Column-boundary index measured from the left edge.
 

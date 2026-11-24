@@ -1,3 +1,5 @@
+"""Read KIUT map sheets and detect network layers from WMS imagery."""
+
 import logging
 
 from sqlalchemy.engine import Engine
@@ -20,10 +22,9 @@ DEFAULT_LAYERS = ("przewod_cieplowniczy", "przewod_gazowy")
 class KIUTReader(Reader):
     """Import KIUT map images and detected utility-network tiles for configured layers.
 
-    This class handles importing KIUT data to database, which includes
-    importing information from geopartal and performs image processing of
-    the desired layer.
-    The results are saved to output database.
+    Downloads map sheets for each configured layer, runs image processing
+    to detect the desired layer geometry, and stores the resulting tiles
+    together with import metadata.
     """
 
     def __init__(
@@ -31,26 +32,21 @@ class KIUTReader(Reader):
         config: KIUTConfig,
         engine: Engine,
     ) -> None:
-        """Initialize the KIUT reader.
+        """Initialize the reader.
 
         Args:
-            config: KIUT layer, TERC, WMS, image-slicing, and polygonization configuration.
-            session: Sqlalchemy session instance.
-            engine: SQLAlchemy engine used for metadata, maps, mappings, and tiles.
+            config: KIUT configuration with layers, TERC, WMS, and polygonization settings.
+            engine: SQLAlchemy engine used for import metadata, maps, and tiles.
         """
         self.config = config
         self.engine = engine
 
     def run(self) -> None:
-        """Import maps and analyzed tiles for every configured layer.
+        """Import all configured KIUT layers into the database.
 
-        Side Effects:
-            Creates import metadata and mappings, performs WMS imports and image analysis, writes database records,
-            and logs processing progress.
-
-        Note:
-            ``ValueError`` exceptions are logged and suppressed for the complete layer loop. Verify whether a failure
-            in one layer should allow subsequent configured layers to continue processing.
+        Iterates over the configured layers, downloads and processes the
+        corresponding map sheets or orthophotos, and stores the resulting
+        geometries together with import metadata.
         """
         try:
             for layer in self.config.layers:
@@ -67,10 +63,13 @@ class KIUTReader(Reader):
             logger.error(f"Wrong terc parameter: {e}")
 
     def _run(self, layer_name: str) -> None:
-        """This function runs the KIUT reader process.
+        """Import a single KIUT layer into the database.
+
+        Creates the import metadata record, downloads the layer map sheets,
+        and processes them into tiles.
 
         Args:
-            layer_name (str): layer name to import
+            layer_name: Name of the KIUT layer to import.
         """
         logger.info(
             "(%s) Import: maps table (layer '%s')",

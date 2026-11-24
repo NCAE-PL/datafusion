@@ -1,3 +1,5 @@
+"""Project-wide constants such as table names, column names, and values."""
+
 from pathlib import Path
 
 CONFIG_PATH = Path("configs/config.yml")

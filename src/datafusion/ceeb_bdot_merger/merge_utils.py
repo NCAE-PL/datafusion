@@ -78,8 +78,7 @@ def divide_inw_bdot(
     ulica: str,
     numer: str,
 ) -> dict[str, pd.DataFrame]:
-    """
-    Split BDOT records into inventory-included and inventory-excluded datasets.
+    """Split BDOT records into inventory-included and inventory-excluded datasets.
 
     Args:
         data: Building records to split.
@@ -120,8 +119,7 @@ def conditional_split_building(
     id: str,
     addr_distance: str,
 ) -> dict[str, pd.DataFrame]:
-    """
-    Partition buildings into ready, residential, and non-residential groups.
+    """Partition buildings into ready, residential, and non-residential groups.
 
     Args:
         data: BDOT records containing address keys and building classifications.
@@ -206,8 +204,7 @@ def merge_building(
     living: bool,
     complex_distance: float | None = None,
 ) -> pd.DataFrame:
-    """
-    Merge building groups and preserve rows that are not eligible for merging.
+    """Merge building groups and preserve rows that are not eligible for merging.
 
     Args:
         data: Building records grouped by address and functional classification.
@@ -223,10 +220,10 @@ def merge_building(
         complex_distance: Maximum distance from the address building for non-residential merging. The configured
             default is used when this value is ``None``.
 
-        Returns:
+    Returns:
             Merged building records combined with singleton and non-mergeable records.
 
-        Raises:
+    Raises:
             KeyError: If a required column is missing.
             ValueError: If the distance threshold or address-distance values cannot be converted to floats.
 

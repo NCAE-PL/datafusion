@@ -1,3 +1,5 @@
+"""Tests for evaluation."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -17,6 +19,7 @@ from datafusion.ceeb_bdot_merger.exceptions import ValidationError
 
 
 def test_synthetic_index_methods_return_one_score_per_row() -> None:
+    """Test synthetic index methods return one score per row."""
     data = np.array([[1.0, 10.0], [2.0, 20.0], [3.0, 30.0]])
 
     for method in (
@@ -31,11 +34,13 @@ def test_synthetic_index_methods_return_one_score_per_row() -> None:
 
 
 def test_compute_gini_placeholder_handles_equal_and_unequal_values() -> None:
+    """Test compute gini placeholder handles equal and unequal values."""
     assert _compute_gini_placeholder(pd.Series([5, 5, 5])) == pytest.approx(0.0)
     assert _compute_gini_placeholder(pd.Series([0, 0, 10])) > 0.5
 
 
 def test_miernik_syntetyczny_adds_index_and_classification() -> None:
+    """Test miernik syntetyczny adds index and classification."""
     data = pd.DataFrame({"hex": ["a", "b", "c", "d"], "stim": [1.0, 2.0, 3.0, 4.0], "dest": [0.4, 0.3, 0.2, 0.1]})
 
     result = miernik_syntetyczny(
@@ -53,6 +58,7 @@ def test_miernik_syntetyczny_adds_index_and_classification() -> None:
 
 
 def test_miernik_syntetyczny_validates_input_and_method() -> None:
+    """Test miernik syntetyczny validates input and method."""
     with pytest.raises(ValidationError, match="empty"):
         miernik_syntetyczny(pd.DataFrame(), var_stymulanta=["x"])
 
@@ -64,6 +70,7 @@ def test_miernik_syntetyczny_validates_input_and_method() -> None:
 
 
 def test_prep_to_evaluation_aggregates_h3_metrics() -> None:
+    """Test prep to evaluation aggregates h3 metrics."""
     data = pd.DataFrame(
         {
             "h3": ["8928308280fffff", "8928308280fffff", "8928308281bffff"],
@@ -88,6 +95,7 @@ def test_prep_to_evaluation_aggregates_h3_metrics() -> None:
 
 
 def test_prep_to_evaluation_validates_required_columns() -> None:
+    """Test prep to evaluation validates required columns."""
     with pytest.raises(ValidationError, match="empty"):
         prep_to_evaluation(
             data=pd.DataFrame(),

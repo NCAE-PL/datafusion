@@ -1,3 +1,5 @@
+"""Tests for merge pipeline legacy cases."""
+
 from __future__ import annotations
 
 import pandas as pd
@@ -10,6 +12,7 @@ from tests.unit.legacy_case_mapping import get_building_rows, get_source_rows
 
 
 def test_imperio_fixture_backed_legacy_case_1046(mock_config: Config) -> None:
+    """Test imperio fixture backed legacy case 1046."""
     cfg = mock_config.merge_config.joining_params
     ceeb_cfg = mock_config.merge_config.ceeb_params
     source_rows = get_source_rows(1046, normalize=True)
@@ -78,6 +81,7 @@ def test_imperio_fixture_backed_legacy_case_1046(mock_config: Config) -> None:
 
 
 def test_merge_building_fixture_backed_legacy_case_1100(mock_config: Config) -> None:
+    """Test merge building fixture backed legacy case 1100."""
     cfg = mock_config.merge_config.bdot_params
     building_rows = pd.DataFrame(
         [

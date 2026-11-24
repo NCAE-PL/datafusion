@@ -13,8 +13,7 @@ logger = logging.getLogger(__name__)
 
 
 def format_block(title: str, body_lines: Iterable[str]) -> str:
-    """
-    Render a title and body lines as a Unicode box-drawing block.
+    """Render a title and body lines as a Unicode box-drawing block.
 
     Args:
         title: header text of the block.
@@ -34,8 +33,7 @@ def format_block(title: str, body_lines: Iterable[str]) -> str:
 
 
 def log_block(title: str, body_lines: Iterable[str]) -> None:
-    """
-    Log body lines as a visually delimited block that stands out from regular one-line logs.
+    """Log body lines as a visually delimited block that stands out from regular one-line logs.
 
     Args:
         title: header text of the block.
@@ -45,8 +43,7 @@ def log_block(title: str, body_lines: Iterable[str]) -> None:
 
 
 def format_table(dataframe: pd.DataFrame) -> list[str]:
-    """
-    Render a DataFrame as aligned text rows, printing every row and formatting floats.
+    """Render a DataFrame as aligned text rows, printing every row and formatting floats.
 
     Args:
         dataframe : frame to render.
@@ -60,8 +57,7 @@ def format_table(dataframe: pd.DataFrame) -> list[str]:
 
 
 def format_weight_stats(weights: ArrayLike, *, decimals: int = 6) -> list[str]:
-    """
-    Render summary statistics of a weight column as aligned label-value rows.
+    """Render summary statistics of a weight column as aligned label-value rows.
 
     Args:
         weights : weights to summarize.

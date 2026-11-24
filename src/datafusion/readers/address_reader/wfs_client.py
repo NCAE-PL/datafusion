@@ -1,5 +1,4 @@
-"""
-WFS Client for Address Reader.
+"""WFS Client for Address Reader.
 
 This module provides the AddressWfsClient class for interacting with Geoportal WFS services.
 """
@@ -20,21 +19,20 @@ _MIN_RESPONSE_SIZE_BYTES = 100
 
 
 class AddressWfsClient:
-    """Fetch paginated address-point features from a Geoportal WFS service."""
+    """Client for interacting with Geoportal WFS service."""
 
     def __init__(self, config: AddressConfig, db_engine: Engine) -> None:
-        """Initialize the WFS client.
+        """Initialize the WFS client with configuration and a database engine.
 
         Args:
-            config: WFS endpoint, version, timeout, layer, page-size, CRS, and TERC configuration.
-            db_engine: SQLAlchemy engine used to obtain the administrative-boundary bounding box.
+            config: Address reader configuration with WFS endpoint settings.
+            db_engine: SQLAlchemy engine used to look up the administrative BBOX.
         """
         self.config = config
         self.db_engine = db_engine
 
     def fetch_data(self) -> list[bytes]:
-        """
-        Fetch address point data from WFS service with paging.
+        """Fetch address point data from WFS service with paging.
 
         Uses startindex/count paging (WFS 2.0 result paging) to fetch all
         features matching the query. The service applies a default page limit

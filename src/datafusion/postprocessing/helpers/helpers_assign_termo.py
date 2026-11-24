@@ -1,3 +1,5 @@
+"""Helpers for assigning thermal classes and computing termo scores."""
+
 import logging
 
 import numpy as np
@@ -14,13 +16,14 @@ logger = logging.getLogger(__name__)
 
 
 def trim_whitespace(dataframe: pd.DataFrame, columns: list[str] | None = None) -> pd.DataFrame:
-    """
-    Trim surrounding whitespace in selected text columns, converting empty
-    results to NA and normalizing non-breaking spaces.
+    """Trim whitespace and normalize text columns.
+
+    Trim surrounding whitespace in selected text columns, converting empty results to NA and normalizing
+    non-breaking spaces.
 
     Args:
-        dataframe : Input data.
-        columns : Columns to clean; if None, all text columns are used.
+        dataframe: Input data.
+        columns: Columns to clean; if None, all text columns are used.
 
     Returns:
         Copy of the data with cleaned text columns.
@@ -50,14 +53,14 @@ def ensure_all_blank_ids_done(
     *,
     max_show: int = 50,
 ) -> None:
-    """
-    Verify that all IDs listed in the blank inventory appear in the completed
-    inventory. Raises an error if any IDs are missing.
+    """Verify that all IDs listed in the blank inventory appear in the completed inventory.
+
+    Raises an error if any IDs are missing.
 
     Args:
-        blank_inventory : Source list of required IDs.
-        inventory : Completed inventory expected to contain all IDs.
-        max_show : Maximum number of missing IDs to display in the error.
+        blank_inventory: Source list of required IDs.
+        inventory: Completed inventory expected to contain all IDs.
+        max_show: Maximum number of missing IDs to display in the error.
 
     Returns:
         None
@@ -91,6 +94,15 @@ def ensure_all_blank_ids_done(
 
 
 def distinct_keep_first(dataframe: pd.DataFrame, key_column: str) -> pd.DataFrame:
+    """Drop duplicated key values, keeping the first occurrence.
+
+    Args:
+        dataframe: Input data.
+        key_column: Column used to detect duplicates.
+
+    Returns:
+        Copy of the data without duplicated key values.
+    """
     require_columns(dataframe, [key_column], context="distinct_keep_first")
     return dataframe[~dataframe[key_column].duplicated(keep="first")].copy()
 
@@ -100,14 +112,12 @@ def left_join_sample_features(
     random_sample: pd.DataFrame,
     distinct_variables: list[str],
 ) -> pd.DataFrame:
-    """
-    Left-join selected distinct variables from a sampled dataset onto the
-    inventory using the 'merged_id' key.
+    """Left-join selected sample variables onto the inventory by 'merged_id'.
 
     Args:
-        inventory : Full inventory to enrich.
-        random_sample : Dataset containing sampled units.
-        distinct_variables : Variables to bring from the sample.
+        inventory: Full inventory to enrich.
+        random_sample: Dataset containing sampled units.
+        distinct_variables: Variables to bring from the sample.
 
     Returns:
         Inventory with joined sample-derived variables.
@@ -163,16 +173,18 @@ def join_evaluation_and_scores(
     roof_scoring_table: pd.DataFrame,
     age_scoring_table: pd.DataFrame,
 ) -> pd.DataFrame:
-    """
-    Join inventory with thermal_evaluation by
-    ('Ocieplenie_ścian','Okna','Rodzaj_budynku').
+    """Join the inventory with the thermal evaluation table.
 
-    Args :
-        inventory : DataFrame with inventory.
-        thermal_evaloution : DatFrame with thermal evaluation.
+    The join key is ('Ocieplenie_ścian', 'Okna', 'Rodzaj_budynku').
+
+    Args:
+        inventory: DataFrame with inventory.
+        thermal_evaluation: DataFrame with thermal evaluation.
+        roof_scoring_table: Table with roof scoring; not used by this join.
+        age_scoring_table: Table with age scoring; not used by this join.
 
     Returns:
-        DataFrame, merged inventory and thermal evalution.
+        DataFrame, merged inventory and thermal evaluation.
     """
     required_inventory_columns = [
         "Rodzaj_budynku",
@@ -211,19 +223,21 @@ def apply_termo_scoring(
     promotion_column: str = "Awans",
     score_column: str = "Punktacja_termo",
 ) -> pd.DataFrame:
-    """
+    """Compute termo points and map them to thermal classes.
+
     Compute add_points from 'Scoring*' columns and final_points based on Awans.
     Map final_points (1..6) to classes F..A.
 
-    Args :
-        inventory : DataFrame with inventory.
-        roof_scoring_table : table with roof scoring.
-        age_scoring_table : table with age scoring.
-        building_type_column : name of buliding type column.
-        roof_column : name of type of roof column.
-        age_column :  name of age column.
-        promotion_column : name of promotion column.
-        score_column : name of score column.
+    Args:
+        inventory: DataFrame with inventory.
+        thermal_evaluation: DataFrame with thermal evaluation; not used by this function.
+        roof_scoring_table: Table with roof scoring.
+        age_scoring_table: Table with age scoring.
+        building_type_column: Name of the building type column.
+        roof_column: Name of the roof type column.
+        age_column: Name of the age column.
+        promotion_column: Name of the promotion column.
+        score_column: Name of the score column.
 
     Returns:
         DataFrame with termo score.
@@ -292,9 +306,16 @@ def post_adjustments_and_join_demand(
     inventory: pd.DataFrame,
     demand: pd.DataFrame,
 ) -> pd.DataFrame:
-    """
-    Adjust Klasa_termo for newer buildings and join the demand table.
-    Map 'skos' -> 'jednorodzinny' in Rodzaj_budynku.
+    """Adjust Klasa_termo for newer buildings and join the demand table.
+
+    Map 'skos' to 'jednorodzinny' in Rodzaj_budynku.
+
+    Args:
+        inventory: Inventory data to adjust.
+        demand: Demand table to join.
+
+    Returns:
+        Adjusted inventory, joined with demand where possible.
     """
     if "Wiek_budynku_p_modern" in inventory.columns and "Klasa_termo" in inventory.columns:
         mask_new_2010 = (inventory["Wiek_budynku_p_modern"] == "Nowy po 2010r") & inventory["Klasa_termo"].isin(
@@ -332,8 +353,7 @@ def post_adjustments_and_join_demand(
 
 
 def attach_termo_flags(inventory: pd.DataFrame) -> pd.DataFrame:
-    """
-    Set klima/skosny flags and reclassify building type for 'skos' roofs.
+    """Set klima/skosny flags and reclassify building type for 'skos' roofs.
 
     - klima = 'tak' if 'klim' in Uwagi (case-insensitive), otherwise 'nie'.
     - skosny = 'tak' if 'skos' in Uwagi (case-sensitive), otherwise 'nie'.
@@ -381,9 +401,9 @@ def log_termo_summary(inventory: pd.DataFrame) -> None:
 
 
 def log_missing_patterns(inventory: pd.DataFrame) -> None:
-    """
-    Log the number of rows with 0/1/2/3/4 missing values across the following columns:
-    'Dach', 'Ocieplenie_ścian', 'Wiek_budynku_p_modern', 'Okna'.
+    """Log the number of rows with 0/1/2/3/4 missing values in key thermal columns.
+
+    Columns considered: 'Dach', 'Ocieplenie_ścian', 'Wiek_budynku_p_modern', 'Okna'.
     """
     columns = ["Dach", "Ocieplenie_ścian", "Wiek_budynku_p_modern", "Okna"]
     present = [column for column in columns if column in inventory.columns]
@@ -399,7 +419,8 @@ def log_missing_patterns(inventory: pd.DataFrame) -> None:
 
 
 def normalize_merged_id(series: pd.Series) -> pd.Series:
-    """Normalize ID series to avoid join mismatches.
+    """Normalize an ID series to avoid join mismatches.
+
     - Standardize to regular strings (avoiding specific pandas StringDtype).
     - Remove trailing .0 from float IDs.
     - Strip whitespace.
@@ -413,15 +434,23 @@ def normalize_merged_id(series: pd.Series) -> pd.Series:
 
 
 def normalize_col_names(df: pd.DataFrame) -> pd.DataFrame:
+    """Normalize column names by replacing non-breaking spaces and stripping whitespace.
+
+    Args:
+        df: Input data.
+
+    Returns:
+        Copy of the data with normalized column names.
+    """
     df = df.copy()
     df.columns = pd.Index(df.columns).map(lambda c: str(c).replace("\u00a0", " ").strip())
     return df
 
 
 def get_demand_data() -> pd.DataFrame:
-    """
-    Returns hardcoded demand data with building thermal characteristics.
-    Columns: Rodzaj_budynku, Klasa_termo, heat, heat_water, cold
+    """Return hardcoded demand data with building thermal characteristics.
+
+    Columns: Rodzaj_budynku, Klasa_termo, heat, heat_water, cold.
     Values use Polish number format (comma as decimal separator).
     """
     data = {

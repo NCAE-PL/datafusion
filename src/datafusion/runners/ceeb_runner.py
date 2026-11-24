@@ -1,3 +1,5 @@
+"""Runner for importing CEEB data."""
+
 import logging
 from pathlib import Path
 
@@ -19,7 +21,7 @@ _logger = logging.getLogger(__name__)
 
 
 class CEEBRunner(Runner):
-    """Run the CEEB import workflow."""
+    """Run the CEEB reader with the configured database connection."""
 
     def __init__(
         self,
@@ -31,17 +33,17 @@ class CEEBRunner(Runner):
 
         Args:
             config: CEEB reader configuration.
-            engine: SQLAlchemy engine used by the reader.
-            db_settings: Database settings passed to the reader.
+            engine: SQLAlchemy engine for database access.
+            db_settings: Database connection settings.
         """
         super().__init__(config, engine)
         self.db_settings = db_settings
 
     def run(self) -> None:
-        """Execute the configured CEEB reader.
+        """Run the CEEB reader with this runner's configuration and database.
 
-        Side Effects:
-            Imports and persists CEEB data through ``CEEBReader``.
+        Returns:
+            None: The reader's result is not returned.
         """
         CEEBReader(
             config=self.config,
@@ -51,13 +53,10 @@ class CEEBRunner(Runner):
 
 
 def ceeb_runner(config: Config) -> None:
-    """Create database dependencies and run the CEEB import.
+    """Run the CEEB import using the application configuration.
 
     Args:
-        config: Complete application configuration containing the CEEB section.
-
-    Side Effects:
-        Creates database settings and an engine, runs the CEEB import, and logs startup.
+        config: Loaded application configuration containing CEEB settings.
     """
     _logger.info("Starting CEEB runner")
     engine = get_engine()
@@ -80,10 +79,10 @@ def ceeb_runner(config: Config) -> None:
     type=click.Path(exists=True, dir_okay=False),
 )
 def ceeb_runner_cli(config: Path) -> None:
-    """Load application configuration and run the CEEB command.
+    """CLI entry point for the CEEB runner.
 
     Args:
-        config: Path to an existing configuration file supplied by Click.
+        config: Path to the configuration file.
     """
     if not isinstance(config, Path):
         config = Path(config)

@@ -1,27 +1,19 @@
+"""ORM model for PVGIS solar radiation data."""
+
 from sqlalchemy import Column, DateTime, Float, Integer
 
 from datafusion.database.models.base_class import Base
 
 
 class PVGis(Base):
-    """Represent photovoltaic and meteorological time-series data from PVGIS.
+    """PVGIS solar radiation and photovoltaic output data.
 
-    Attributes:
-        latitude: Geographic latitude.
-        longitude: Geographic longitude.
-        peakpower: Configured peak power of the photovoltaic system.
-        loss: Configured system loss.
-        time: Timestamp associated with the measurements.
-        P - PV system power units: W
-        G_i - Global irradiance on the inclined plane (plane of the array) units: W/m2
-        H_sun - Sun height units: degree
-        T2m 2-m air temperature units: degree Celsius
-        WS10m - 10-m total wind speed: units m/s
-        Int - 1 means solar radiation values are reconstructed
-
-    Note:
-        The code does not identify the units of ``peakpower`` and ``loss`` or the timezone of ``time``. Verify these
-        details against the PVGIS import source and API configuration.
+    Stores PVGIS time-series variables for a location and time. ``P`` is
+    PV system power in W, ``Gi`` is global irradiance on the inclined plane
+    in W/m2, ``H_sun`` is sun height in degrees, ``T2m`` is 2-m air
+    temperature in degrees Celsius, ``WS10m`` is 10-m total wind speed in
+    m/s, and ``Int`` equals 1 when solar radiation values are reconstructed
+    rather than measured.
     """
 
     __tablename__: str = "pvgis"

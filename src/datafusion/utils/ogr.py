@@ -1,3 +1,5 @@
+"""Wrapper around the ``ogr2ogr`` command for loading spatial files into PostgreSQL."""
+
 import logging
 import subprocess
 from pathlib import Path
@@ -8,6 +10,8 @@ _logger = logging.getLogger(__name__)
 
 
 class OgrCaller:
+    """Callable that loads a spatial file into PostgreSQL using ``ogr2ogr``."""
+
     def __init__(
         self,
         table_name: str,
@@ -17,6 +21,16 @@ class OgrCaller:
         fixed_axis_order: bool = False,
         use_layer_name: bool = True,
     ) -> None:
+        """Configure the ``ogr2ogr`` invocation.
+
+        Args:
+            table_name: Target table name in the database.
+            layer_name: Name of the source layer to read.
+            layer_type: Geometry type passed to ``-nlt``.
+            replace: Whether to overwrite the target table instead of appending.
+            fixed_axis_order: Whether to disable axis order inversion for lat/long sources.
+            use_layer_name: Whether to pass the layer name to ``ogr2ogr``.
+        """
         self.table_name = table_name
         self.layer_name = layer_name
         self.layer_type = layer_type
@@ -25,6 +39,12 @@ class OgrCaller:
         self.use_layer_name = use_layer_name
 
     def __call__(self, file: Path, db_settings: DBSettings) -> None:
+        """Load a file into the configured database table.
+
+        Args:
+            file: Path to the spatial file to load.
+            db_settings: Database connection settings.
+        """
         db_params = (
             f"PG:host={db_settings.POSTGRES_HOST} "
             f"user={db_settings.POSTGRES_USER} "

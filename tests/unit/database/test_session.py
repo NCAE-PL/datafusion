@@ -1,3 +1,5 @@
+"""Tests for database session helpers."""
+
 from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any
@@ -12,6 +14,7 @@ from tests.conftest import get_test_engine
 
 @contextmanager
 def ensure_clean_schema(engine: Engine, schema_name: str) -> Generator[None, Any, None]:
+    """Yield a clean schema, dropping it before and after the test."""
     with engine.connect() as connection:
         if schema_name in inspect(engine).get_schema_names():
             connection.execute(text(f"DROP SCHEMA IF EXISTS {schema_name} CASCADE"))
@@ -23,6 +26,7 @@ def ensure_clean_schema(engine: Engine, schema_name: str) -> Generator[None, Any
 
 
 def test_create_schema_if_not_exist(mock_database_settings: DBSettings) -> None:
+    """Test that create_schema_if_not_exists creates a missing schema."""
     schema_name = "test_schema"
     engine = get_test_engine(mock_database_settings)
 

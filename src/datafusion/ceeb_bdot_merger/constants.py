@@ -30,6 +30,8 @@ INVENTORY_NO = "nie"
 # Classification labels for synthetic index
 @unique
 class ClassificationLabel(Enum):
+    """Synthetic-index quality labels ordered from worst to best."""
+
     BAD = "bad"
     BELOW_AVERAGE = "below average"
     ABOVE_AVERAGE = "above average"

@@ -1,3 +1,5 @@
+"""Desktop GUI runner for launching and monitoring the datafusion pipeline."""
+
 import logging
 import os
 import re
@@ -9,7 +11,7 @@ from typing import Final
 
 import yaml
 from PySide6.QtCore import QLocale, Qt, QThread, QTimer, Signal
-from PySide6.QtGui import QFont, QGuiApplication, QKeySequence, QShortcut
+from PySide6.QtGui import QFont, QFontDatabase, QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -84,20 +86,24 @@ class _SignalStream:
 def _resolve_configs_dir() -> Path:
     """Resolve configs directory for local and Docker runs."""
     env_dir = os.getenv("DATAFUSION_CONFIG_DIR")
-    if env_dir:
+    if env_dir and Path(env_dir).exists():
         return Path(env_dir)
 
-    docker_dir = Path("/datafusion/configs")
-    if docker_dir.exists():
-        return docker_dir
+    for candidate in (Path("/app/configs"), Path("/datafusion/configs"), Path("configs")):
+        if candidate.exists():
+            return candidate
 
-    return Path("configs")
+    return Path(env_dir) if env_dir else Path("configs")
 
 
 CONFIGS_DIR: Final[Path] = _resolve_configs_dir()
 CONFIG_FILE: Final[Path] = CONFIGS_DIR / "config.yml"
 GLOBAL_CONFIG: Final[Path] = CONFIGS_DIR / "global.yml"
 CEEB_CONFIG: Final[Path] = CONFIGS_DIR / "data_sources" / "ceeb.yml"
+TERYT_URL: Final[str] = (
+    "https://eteryt.stat.gov.pl/eTeryt/rejestr_teryt/udostepnianie_danych/"
+    "baza_teryt/uzytkownicy_indywidualni/wyszukiwanie/wyszukiwanie.aspx?contrast=default"
+)
 
 
 def _read_yaml(path: Path) -> dict:
@@ -140,7 +146,7 @@ class PipelineWorker(QThread):
         """Initialize the pipeline worker.
 
         Args:
-            config_dict: GUI configuration overrides copied for use by the worker thread.
+            config_dict: GUI configuration values used to build the runtime config.
         """
         super().__init__()
         self.config_dict = dict(config_dict)
@@ -218,10 +224,10 @@ class DataFusionGUI(QMainWindow):
     """Provide the main Qt window for configuring and running the DataFusion pipeline."""
 
     def __init__(self, config_dict: dict):
-        """Initialize the main application window.
+        """Initialize the main GUI window.
 
         Args:
-            config_dict: GUI-relevant configuration used to populate fields and build runtime configuration.
+            config_dict: Initial GUI configuration values for TERC and CEEB paths.
         """
         super().__init__()
         self.worker: PipelineWorker | None = None
@@ -251,10 +257,10 @@ class DataFusionGUI(QMainWindow):
             header_layout.setContentsMargins(0, 12, 0, 8)
             header_layout.setSpacing(12)
             label = QLabel(text)
-            label.setFont(QFont("Arial", 14, QFont.Bold))
+            label.setFont(QFont("Arial", 14, QFont.Weight.Bold))
             line = QFrame()
-            line.setFrameShape(QFrame.HLine)
-            line.setFrameShadow(QFrame.Sunken)
+            line.setFrameShape(QFrame.Shape.HLine)
+            line.setFrameShadow(QFrame.Shadow.Sunken)
             line.setStyleSheet("background-color: #dee2e6;")
             line.setFixedHeight(1)
             header_layout.addWidget(label)
@@ -262,20 +268,30 @@ class DataFusionGUI(QMainWindow):
             layout.addWidget(container)
 
         title_label = QLabel("DataFusion")
-        title_label.setFont(QFont("Arial", 20, QFont.Bold))
-        title_label.setAlignment(Qt.AlignCenter)
+        title_label.setFont(QFont("Arial", 20, QFont.Weight.Bold))
+        title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(title_label)
 
         layout.addSpacing(12)
         add_section_header("Informacje ogólne")
 
-        link_label = QLabel(
-            'Wyszukaj w rejestrze <a href="https://eteryt.stat.gov.pl/eTeryt/rejestr_teryt/udostepnianie_danych/baza_teryt/uzytkownicy_indywidualni/wyszukiwanie/wyszukiwanie.aspx?contrast=default">eteryt.stat.gov.pl</a>'
+        link_label = QLabel(f'Wyszukaj w rejestrze <a href="{TERYT_URL}">eteryt.stat.gov.pl</a>')
+        link_label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse | Qt.TextInteractionFlag.TextSelectableByKeyboard
         )
-        link_label.setOpenExternalLinks(True)
-        link_label.setAlignment(Qt.AlignRight)
+        link_label.setOpenExternalLinks(False)
+        link_label.setAlignment(Qt.AlignmentFlag.AlignRight)
         link_label.setFont(QFont("Arial", 12))
-        layout.addWidget(link_label)
+        link_layout = QHBoxLayout()
+        link_layout.addStretch()
+        link_layout.addWidget(link_label)
+        self.copy_teryt_button = QPushButton("Kopiuj link")
+        self.copy_teryt_button.clicked.connect(self._copy_teryt_link)
+        link_layout.addWidget(self.copy_teryt_button)
+        layout.addLayout(link_layout)
+        self._copy_feedback_timer = QTimer(self)
+        self._copy_feedback_timer.setSingleShot(True)
+        self._copy_feedback_timer.timeout.connect(lambda: self.copy_teryt_button.setText("Kopiuj link"))
 
         input_layout = QHBoxLayout()
         terc_label = QLabel("Kod TERC")
@@ -334,8 +350,8 @@ class DataFusionGUI(QMainWindow):
         self.log_view.setObjectName("terminal")
         self.log_view.setReadOnly(True)
         self.log_view.setMaximumHeight(300)
-        self.log_view.setLineWrapMode(QPlainTextEdit.WidgetWidth)
-        self.log_view.setFocusPolicy(Qt.NoFocus)
+        self.log_view.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
+        self.log_view.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.log_view.setAccessibleName("Panel logów")
         self.log_view.setAccessibleDescription("Wyświetla postęp i wyniki przetwarzania")
         layout.addWidget(self.log_view)
@@ -348,7 +364,7 @@ class DataFusionGUI(QMainWindow):
         self.run_button.setObjectName("primaryButton")
         self.run_button.setAccessibleName("Pobierz dane")
         self.run_button.setAutoDefault(True)
-        self.run_button.setFocusPolicy(Qt.StrongFocus)
+        self.run_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
         self.exit_button = QPushButton("Zamknij")
         self.exit_button.setFixedWidth(90)
@@ -356,7 +372,7 @@ class DataFusionGUI(QMainWindow):
         self.exit_button.setObjectName("secondaryContainedButton")
         self.exit_button.setAccessibleName("Zamknij aplikację")
         self.exit_button.setAutoDefault(True)
-        self.exit_button.setFocusPolicy(Qt.StrongFocus)
+        self.exit_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
         button_layout.addWidget(self.run_button)
         button_layout.addWidget(self.exit_button)
@@ -370,7 +386,7 @@ class DataFusionGUI(QMainWindow):
         self.resume_button.setObjectName("primaryButton")
         self.resume_button.setAccessibleName("Wznów przetwarzanie")
         self.resume_button.setAutoDefault(True)
-        self.resume_button.setFocusPolicy(Qt.StrongFocus)
+        self.resume_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.resume_button.clicked.connect(self._resume_postprocessing)
         self.resume_button.hide()
 
@@ -379,7 +395,7 @@ class DataFusionGUI(QMainWindow):
         self.pause_quit_button.setObjectName("secondaryContainedButton")
         self.pause_quit_button.setAccessibleName("Zamknij i wznów później")
         self.pause_quit_button.setAutoDefault(True)
-        self.pause_quit_button.setFocusPolicy(Qt.StrongFocus)
+        self.pause_quit_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.pause_quit_button.clicked.connect(self._on_pause_quit)
         self.pause_quit_button.hide()
 
@@ -401,6 +417,13 @@ class DataFusionGUI(QMainWindow):
 
         self.terc_input.setFocus()
         self._apply_stylesheet()
+        self._apply_terminal_font()
+
+    def _copy_teryt_link(self) -> None:
+        """Copy the TERYT search URL and briefly confirm the action."""
+        QApplication.clipboard().setText(TERYT_URL)
+        self.copy_teryt_button.setText("Skopiowano")
+        self._copy_feedback_timer.start(2000)
 
     def run_pipeline(self) -> None:
         """Validate user input and start the pipeline worker.
@@ -533,7 +556,7 @@ class DataFusionGUI(QMainWindow):
                 return
 
             content = style_path.read_text(encoding="utf-8")
-            var_pattern = re.compile(r"--([a-zA-Z0-9_-]+)\s*:\s*([^;]+);")
+            var_pattern = re.compile(r"--([a-zA-Z0-9_-]++)\s*+:([^;]++);")
             variables = {match.group(1): match.group(2).strip() for match in var_pattern.finditer(content)}
 
             def repl_var(match: re.Match[str]) -> str:
@@ -541,10 +564,22 @@ class DataFusionGUI(QMainWindow):
                 return variables.get(name, match.group(0))
 
             content_resolved = re.sub(r"var\(--([a-zA-Z0-9_-]+)\)", repl_var, content)
-            content_resolved = re.sub(r":root\s*\{.*?\}", "", content_resolved, flags=re.DOTALL)
+            content_resolved = re.sub(r":root\s*\{[^}]*\}", "", content_resolved, flags=re.DOTALL)
             self.setStyleSheet(content_resolved)
         except Exception as exc:
             _logger.warning("Failed to apply stylesheet: %s", exc)
+
+    def _apply_terminal_font(self) -> None:
+        """Apply the platform monospace font to the log view.
+
+        Qt style sheets do not reliably resolve CSS-style font fallback
+        lists (``Menlo, Monaco, ...``), so the terminal font is set
+        programmatically via ``QFontDatabase.systemFont``.
+        """
+        fixed_font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
+        fixed_font.setStyleHint(QFont.StyleHint.Monospace)
+        fixed_font.setFixedPitch(True)
+        self.log_view.setFont(fixed_font)
 
     def center_on_screen(self) -> None:
         """Move the window to the center of the primary screen."""
@@ -614,7 +649,7 @@ class DataFusionGUI(QMainWindow):
         button.setFixedHeight(28)
         button.setAutoDefault(True)
         button.setAccessibleName(f"Wybierz {label_text}")
-        button.setFocusPolicy(Qt.StrongFocus)
+        button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         if pick_fn:
             button.clicked.connect(lambda: pick_fn(line_edit))
         row.addWidget(label)
@@ -660,7 +695,7 @@ def gui_runner_cli() -> None:
         the Qt event loop.
     """
     app = QApplication([])
-    QLocale.setDefault(QLocale(QLocale.Polish, QLocale.Poland))
+    QLocale.setDefault(QLocale(QLocale.Language.Polish, QLocale.Country.Poland))
     try:
         config_dict = _load_gui_config()
     except Exception:

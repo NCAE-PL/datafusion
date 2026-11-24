@@ -1,3 +1,5 @@
+"""Mock configuration values used by the test suite."""
+
 from dataclasses import dataclass
 
 from tests.utils import get_resources
@@ -16,6 +18,13 @@ BDOT_MOCK_MAPPER = "bdot_mapper.json"
 
 @dataclass(frozen=True)
 class ResourcesSubDirectory:
+    """Group the names of test resource subdirectories.
+
+    Attributes:
+        BDOT: Subdirectory holding BDOT test resources.
+        CEEB: Subdirectory holding CEEB test resources.
+    """
+
     BDOT: str = "bdot"
     CEEB: str = "ceeb"
 

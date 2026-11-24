@@ -1,3 +1,5 @@
+"""Tests for the address WFS client."""
+
 import logging
 from typing import Any, cast
 
@@ -59,6 +61,7 @@ def _make_page(number_returned: int, number_matched: int | str | None) -> bytes:
 
 @pytest.fixture
 def wfs_client() -> AddressWfsClient:
+    """Build an AddressWfsClient with a test config."""
     config = AddressConfig(
         terc="0207011",
         url="https://example.test/wfs",
@@ -71,6 +74,7 @@ def wfs_client() -> AddressWfsClient:
 
 @pytest.fixture
 def bbox_stub(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Stub the WFS bounding box lookup."""
     monkeypatch.setattr(
         "datafusion.readers.address_reader.wfs_client.get_wfs_bbox_tuple",
         lambda *args, **kwargs: _BBOX,
@@ -89,6 +93,7 @@ def _patch_wfs(monkeypatch: pytest.MonkeyPatch, pages: list[bytes]) -> _FakeWFS:
 def test_fetch_data_pages_until_short_page(
     wfs_client: AddressWfsClient, bbox_stub: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Test that paging stops at the first short page."""
     pages = [_make_page(2, 3), _make_page(1, 3)]
     fake_wfs = _patch_wfs(monkeypatch, pages)
 
@@ -105,6 +110,7 @@ def test_fetch_data_pages_until_short_page(
 def test_fetch_data_stops_when_number_matched_reached(
     wfs_client: AddressWfsClient, bbox_stub: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Test that paging stops once numberMatched is reached."""
     pages = [_make_page(2, 4), _make_page(2, 4)]
     fake_wfs = _patch_wfs(monkeypatch, pages)
 
@@ -120,6 +126,7 @@ def test_fetch_data_warns_on_number_matched_shortfall(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
+    """Test that a shortfall against numberMatched logs a warning."""
     pages = [_make_page(2, 4), _make_page(1, 4)]
     _patch_wfs(monkeypatch, pages)
     # logging.yml disables propagation for the datafusion logger, which
@@ -151,12 +158,14 @@ def test_fetch_data_raises_without_bbox(
 
 
 def test_validate_wfs_response_accepts_features(wfs_client: AddressWfsClient) -> None:
+    """Test that a response with features validates."""
     response = _make_page(1, None)
 
     wfs_client._validate_wfs_response(response)
 
 
 def test_validate_wfs_response_rejects_empty_feature_collection(wfs_client: AddressWfsClient) -> None:
+    """Test that an empty feature collection raises ValueError."""
     response = _make_page(0, 0)
 
     with pytest.raises(ValueError, match="contains no address features for TERC 0207011"):
@@ -164,6 +173,7 @@ def test_validate_wfs_response_rejects_empty_feature_collection(wfs_client: Addr
 
 
 def test_validate_wfs_response_allows_empty_page_when_not_first(wfs_client: AddressWfsClient) -> None:
+    """Test that an empty non-first page validates."""
     response = _make_page(0, 3)
 
     wfs_client._validate_wfs_response(response, fail_on_empty=False)

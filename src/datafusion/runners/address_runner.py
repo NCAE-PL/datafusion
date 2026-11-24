@@ -1,3 +1,5 @@
+"""Runner for importing address (PRG) data."""
+
 import logging
 from pathlib import Path
 
@@ -21,6 +23,8 @@ _logger = logging.getLogger(__name__)
 
 
 class AddressRunner(Runner):
+    """Run the address reader using address and borders configuration."""
+
     def __init__(
         self,
         config: AddressConfig,
@@ -28,11 +32,24 @@ class AddressRunner(Runner):
         engine: Engine,
         db_settings: DBSettings,
     ) -> None:
+        """Initialize the address runner.
+
+        Args:
+            config: Address reader configuration.
+            borders_config: Borders reader configuration used for address lookup.
+            engine: SQLAlchemy engine for database access.
+            db_settings: Database connection settings.
+        """
         super().__init__(config=config, engine=engine)
         self.borders_config = borders_config
         self.db_settings = db_settings
 
     def run(self) -> None:
+        """Run the address reader with the configured database and borders.
+
+        Returns:
+            None: The reader's result is not returned.
+        """
         AddressReader(
             config=self.config,
             borders_config=self.borders_config,
@@ -42,13 +59,10 @@ class AddressRunner(Runner):
 
 
 def address_runner(config: Config):
-    """Create database dependencies and run the address import.
+    """Run the address import pipeline using the application configuration.
 
     Args:
-        config: Complete application configuration containing address and boundary sections.
-
-    Side Effects:
-        Creates database settings and an engine, runs the address import, and logs startup.
+        config: Loaded application configuration containing address and borders settings.
     """
     _logger.info("Running address runner")
 
@@ -70,6 +84,11 @@ def address_runner(config: Config):
     type=click.Path(exists=True, dir_okay=False),
 )
 def address_runner_cli(config: Path) -> None:
+    """CLI entry point for the address runner.
+
+    Args:
+        config: Path to the configuration file.
+    """
     if not isinstance(config, Path):
         config = Path(config)
     cfg = Config.from_file(config)

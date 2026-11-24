@@ -10,10 +10,10 @@ DataFusion is a Python-based data integration platform designed to gather, combi
 ```bash
 cp template.env .env
 ```
-On NCBJ ifnrastructure uncomment the configuration lines in `.env` as instructed.
+On cis.gov.pl infrastructure uncomment the configuration lines in `.env` as instructed.
 
-2. Set TERC code in `/configs/global.yml`
-3. Check `/configs/data_sources/ceeb.yml`, and place your CEEB data files inside ./input folder.
+2. Set TERC code in `configs/global.yml`
+3. Check `configs/data_sources/ceeb.yml`, and place your CEEB data files inside ./input folder.
 
 ## Quick Start with Docker 🐋
 
@@ -48,9 +48,9 @@ docker compose up -d db
 # Start core services (in a new terminal, keep db running)
 docker compose up core
 
-# Or start GUI (instead of core)
-docker compose up gui
 ```
+
+The GUI on Windows without WSL is not verified and needs additional display setup. See [Troubleshooting and Windows](docs/user-guide/troubleshooting.md).
 
 #### Available Docker Commands
 
@@ -80,9 +80,11 @@ docker compose run --rm core report
 
 # Merge data
 docker compose run --rm core merge
+docker compose run --rm core pvgis_merger
+docker compose run --rm core postprocessing
 
-# Run full pipeline
-docker compose run --rm core all_runner --terc 123456
+# Run full pipeline (TERC comes from configs/global.yml)
+docker compose run --rm core run
 ```
 
 > **Note:** Running commands out of order may cause errors due to dependencies.
@@ -97,7 +99,7 @@ tests/resources/data_analyzer/ceeb_devices.xlsx
 2. You will need result of manual inventory check. You can use script to generate them
 ```
 src/datafusion/postprocessing/generate_mock_inwentaryzacja.py
-uv run src/datafusion/postprocessing/generate_mock_inwentaryzacja.py {terc_number}
+uv run --no-sync src/datafusion/postprocessing/generate_mock_inwentaryzacja.py {terc_number}
 ```
 
 
@@ -133,9 +135,11 @@ cp template.env .env
 ```env
 POSTGRES_PORT=5432
 POSTGRES_HOST=localhost
+DOCKER_POSTGRES_HOST=db
 POSTGRES_DB="postgres"
 POSTGRES_USER="postgres"
 POSTGRES_PASSWORD="postgres"
+DISPLAY=:0
 LOG_CFG=logging.yml
 ```
 
@@ -144,11 +148,13 @@ LOG_CFG=logging.yml
 make build-database
 ```
 
+> **Warning:** `make build-database-fresh` runs `docker compose down --volumes --remove-orphans` before starting the database and migrating, so it deletes existing database data. Retain backups when appropriate. Plain `make build-database` keeps existing data.
+
 4. Configure the modular configuration files in the `configs/` directory:
    - Edit `configs/global.yml` to set your TERC code
    - Configure data source settings in `configs/data_sources/`
    - Adjust processing parameters in `configs/processing/`
-   - Modify postprocessing settings in `configs/postprocessing/`
+   - Modify postprocessing settings in `configs/postprocessing.yml`
 
 See [configs/README.md](configs/README.md) for detailed configuration documentation.
 
@@ -162,11 +168,12 @@ Run from your local environment:
 | `borders` | Administrative Boundaries | [Geoportal](https://www.geoportal.gov.pl/en/data/national-register-of-boundaries/) |
 | `kiut` | Utilities Network (heating, gas) | [Geoportal](https://www.geoportal.gov.pl/en/data/utilities-network-gesut/) |
 | `ceeb` | Heating devices data | [GUNB](https://www.gunb.gov.pl/podmenu/1713) |
-| `prg` | National Register of Boundaries | [Geoportal](https://www.geoportal.gov.pl/en/data/national-register-of-boundaries/) |
+| `prg` | Address points (PRG) | [Geoportal](https://www.geoportal.gov.pl/en/data/national-register-of-boundaries/) |
 | `pvgis` | Solar potential data | [PVGIS](https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/) |
 | `pvgis_merger` | Merge address with PVGIS data | - |
 | `report` | Generate Excel report | - |
 | `merge` | Merge CEEB with BDOT data | - |
+| `postprocessing` | Sampling, inventory and estimation | - |
 | `gui` | Launch DataFusion GUI | - |
 | `run` | Run full pipeline | - |
 
@@ -188,9 +195,10 @@ Step-by-step usage:
 
 1. Enter or confirm the TERC code (pre-filled from config if present).
 2. Select the CEEB files: Devices and Classes (`.csv`, `.xlsx`, `.xls`).
-3. (Optional) Enable report export to generate `buildings_report.xls`.
-4. Click "Uruchom" to run the full process and watch logs in the terminal panel. If the TERC code or inventory folder is missing, the GUI shows an error message.
-5. To run postprocessing script, choose the inventory folder and click "Uruchom z inwentaryzacja".
+3. Click "Pobierz dane" to run the pipeline and watch logs in the terminal panel.
+4. When postprocessing pauses, complete the inventory workbooks and place them in `input/<terc>/postprocessing/inventory_files/`. Click "Wznów" to continue, or "Zamknij i wznów później" to resume later.
+
+See the [GUI workflow](docs/user-guide/gui.md) for display requirements and details of the inventory handoff. The Excel report is a separate `report` command.
 
  
 
@@ -199,7 +207,7 @@ TERC codes can be found on the official  [eTeryt](https://eteryt.stat.gov.pl/eTe
 #### How it works
 
 - The GUI loads YAML configuration and pre-fills fields.
-- It validates inputs and persists updates to configuration files.
+- It validates inputs and applies form values in memory for the current run; it does not save them to configuration files.
 - It runs the selected module in the background and streams logs to the terminal panel.
 - GUI styles live in [src/datafusion/gui/style.qss](src/datafusion/gui/style.qss).
 
@@ -215,7 +223,7 @@ For detailed configuration documentation, see [configs/README.md](configs/README
 - `configs/global.yml` - Global settings (TERC code)
 - `configs/data_sources/` - Data source configurations (BDOT, Borders, KIUT, CEEB, Address, PVGIS)
 - `configs/processing/` - Processing and merge configurations
-- `configs/postprocessing/` - Postprocessing configurations (thresholds, sampling, estimation)
+- `configs/postprocessing.yml` - Postprocessing configurations (thresholds, sampling, estimation)
 
 ---
 
@@ -232,8 +240,13 @@ For detailed configuration documentation, see [configs/README.md](configs/README
 | `make test` | Run tests with coverage |
 | `make clean` | Remove temporary files and venv |
 | `make build-core` | Build core services without cache |
-| `make build-database` | Build database and run migrations |
-| `make docs` | Build Sphinx documentation |
+| `make build-database` | Start database and run migrations (keeps existing data) |
+| `make build-database-fresh` | Reset database volumes, start database and run migrations (deletes existing DB data) |
+| `make docker-start` | Start db + core app |
+| `make docker-gui` | Start GUI service |
+| `make docker-run` | Run core container with ARGS |
+| `make docs` | Serve documentation with zensical |
+| `make docs-build` | Build documentation with zensical |
 
 ### Database Migrations
 
@@ -257,7 +270,7 @@ alembic upgrade head
 make docs
 ```
 
-Documentation will be available at `docs/build/index.html`.
+This starts a local preview server. To build the documentation into `site/`, run `make docs-build`.
 
 ### Project Structure
 
@@ -280,7 +293,7 @@ configs/               # Modular configuration files
 ├── global.yml         # Global settings (TERC code)
 ├── data_sources/      # Data source configurations
 ├── processing/        # Processing and merge configurations
-└── postprocessing/    # Postprocessing configurations
+└── postprocessing.yml # Postprocessing configurations
 ```
 
 ### Running Tests
@@ -301,4 +314,4 @@ make lint
 
 ## License
 
-IDEA NCBJ
+NCAE PSE

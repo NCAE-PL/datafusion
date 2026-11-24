@@ -25,14 +25,14 @@ def pi_from_size(sizes: ArrayLike, n: int, *, eps: float = 1e-12) -> tuple[NDArr
     n : int
         Target sample size.  Must satisfy ``0 <= n <= (# units with size > 0)``.
 
-    Returns
+    Returns:
     -------
     pi : ndarray, shape (N,), float
         Inclusion probabilities, ``sum(pi) == n`` (up to float error).
     certainty : ndarray, int
         Indices of the units that were capped to 1.
 
-    Raises
+    Raises:
     ------
     ValueError
         If sizes are negative, or n exceeds the number of positive-size units.

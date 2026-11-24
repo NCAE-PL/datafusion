@@ -124,7 +124,9 @@ def prep_to_evaluation(
     agg["denominator"] = agg[h3_col].astype(str).apply(lambda idx: _compute_min_grid_distance(idx, connected))
     agg["heat_connectivity"] = agg["powierzchnia"] / (agg["denominator"].astype(float) + 1.0)
 
-    val_map = dict(zip(agg[h3_col].astype(str), agg["heat_connectivity"].astype(float)))
+    h3_keys: list[str] = [str(v) for v in agg[h3_col].astype(str).tolist()]
+    heat_values: list[float] = [float(v) for v in agg["heat_connectivity"].astype(float).tolist()]
+    val_map: dict[str, float] = dict(zip(h3_keys, heat_values))
     agg["neighbor"] = agg[h3_col].astype(str).apply(lambda idx: _compute_median_neighbor_value(idx, val_map))
 
     cols = [h3_col, "heat_connectivity", "neighbor", "alternative_connectivity"]
@@ -170,7 +172,8 @@ def miernik_syntetyczny(
         var_stymulanta: Columns whose increasing values contribute positively to the index.
         var_destymulanta: Columns whose increasing values contribute negatively to the index.
             Destimulants are transformed as ``1.0 - value``.
-        classification: Method of creation of synthetic decision index.
+        classification: Whether to append a categorical ``classification`` column.
+        method: Method of creation of synthetic decision index.
         Supported values are ``average``, ``volatility``, ``distance``, and ``topsis``.
 
     Returns:

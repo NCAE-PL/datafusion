@@ -1,3 +1,5 @@
+"""ORM model for tiles of KIUT utility maps."""
+
 from geoalchemy2 import Geometry
 from sqlalchemy import Column, ForeignKey, Index, Integer, LargeBinary, SmallInteger
 from sqlalchemy.dialects.postgresql import JSONB
@@ -9,10 +11,14 @@ from datafusion.database.models.base_class import Base
 
 
 class Tile(Base):
-    """Represent a georeferenced image tile belonging to a utility-network map.
+    """A map tile with geometry, image data, and debug information.
 
-    The model stores the parent map and layer identifiers, polygon geometry in the configured spatial reference
-    system, binary image data, and nested JSON debugging information.
+    Attributes:
+        map_id: Identifier of the map the tile belongs to.
+        geom: Polygon geometry in the configured SRID.
+        layer: Identifier of the KIUT layer the tile belongs to.
+        image: Binary image data for the tile.
+        debug: Additional debug information stored as JSON.
     """
 
     id = Column(Integer, primary_key=True)
@@ -24,6 +30,7 @@ class Tile(Base):
 
     @declared_attr
     def __table_args__(self) -> tuple[Index]:
+        """Create a GiST index on the geometry column."""
         return (
             Index(
                 f"idx_{self.__tablename__}_geom",

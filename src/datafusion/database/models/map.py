@@ -1,3 +1,5 @@
+"""ORM models for KIUT utility maps and their layers."""
+
 import enum
 
 from geoalchemy2 import Geometry
@@ -9,17 +11,21 @@ from datafusion.database.models.base_class import Base
 
 
 class Layer(enum.Enum):
-    """Identify the utility-network layer represented by a map record."""
+    """Layers available for KIUT utility maps."""
 
     GAS = 0
     DISTRICT_HEATING = 1
 
 
 class Map(Base):
-    """Represent a georeferenced utility-network map stored in the database.
+    """A KIUT utility map with geometry, image, and source metadata.
 
-    The model stores the network layer, polygon geometry, optional binary image and source URL, TERC code, and import
-    provenance.
+    Attributes:
+        layer: Identifier of the KIUT layer the map belongs to.
+        geom: Polygon geometry in the configured SRID.
+        image: Binary image data for the map.
+        url: Source URL of the map.
+        terc: TERC code of the area covered by the map.
     """
 
     id = Column(Integer, primary_key=True)
@@ -34,6 +40,7 @@ class Map(Base):
 
     @declared_attr
     def __table_args__(self) -> tuple[Index]:
+        """Create a GiST index on the geometry column."""
         return (
             Index(
                 f"idx_{self.__tablename__}_geom",

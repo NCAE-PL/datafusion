@@ -1,3 +1,5 @@
+"""Tests for assign termo class."""
+
 from __future__ import annotations
 
 import pandas as pd
@@ -10,6 +12,7 @@ def _write_workbook(path, data: dict[str, list[object]]) -> None:
 
 
 def test_inspect_inventory_files_reports_rows_warnings_and_duplicates(tmp_path) -> None:
+    """Test inspect inventory files reports rows warnings and duplicates."""
     _write_workbook(tmp_path / "survey.XLSX", {"id": [1, 2], "Zrobione": ["yes", "  "]})
     _write_workbook(tmp_path / "second.xlsx", {"id": [1, 3], "Zrobione": ["yes", "yes"]})
     _write_workbook(tmp_path / "missing.xlsx", {"id": [4]})
@@ -35,6 +38,7 @@ def test_inspect_inventory_files_reports_rows_warnings_and_duplicates(tmp_path) 
 
 
 def test_inspect_inventory_files_blocks_unreadable_workbooks(tmp_path) -> None:
+    """Test inspect inventory files blocks unreadable workbooks."""
     _write_workbook(tmp_path / "valid.xlsx", {"id": [1], "Zrobione": ["yes"]})
     (tmp_path / "broken.xlsx").write_text("not an xlsx workbook")
 
@@ -46,6 +50,7 @@ def test_inspect_inventory_files_blocks_unreadable_workbooks(tmp_path) -> None:
 
 
 def test_inspect_inventory_files_requires_usable_rows(tmp_path) -> None:
+    """Test inspect inventory files requires usable rows."""
     _write_workbook(tmp_path / "missing.xlsx", {"id": [1]})
 
     inspection = _inspect_inventory_files(tmp_path)

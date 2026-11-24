@@ -1,3 +1,5 @@
+"""Concurrent client for fetching WMS map images."""
+
 import concurrent.futures
 import logging
 import threading
@@ -21,9 +23,19 @@ Bbox_T = list[float]
 
 
 class WebMapServiceBulk:
+    """Fetch WMS maps for many bounding boxes using a thread pool."""
+
     thread_local_storage = threading.local()
 
     def __init__(self, url: str, version: str, max_workers: int = 10, timeout: int = TIMEOUT) -> None:
+        """Configure the WMS client.
+
+        Args:
+            url: WMS service URL.
+            version: WMS protocol version.
+            max_workers: Maximum number of worker threads.
+            timeout: Request timeout in seconds.
+        """
         self.url = url
         self.version = version
         self.max_workers = max_workers
@@ -31,6 +43,7 @@ class WebMapServiceBulk:
 
     @property
     def wms(self) -> WebMapService_1_1_1 | WebMapService_1_3_0:
+        """Return the thread-local WMS client, creating it on first use."""
         if not hasattr(self.thread_local_storage, "wms"):
             wms = WebMapService(self.url, self.version, timeout=self.timeout)
             self.thread_local_storage.wms = wms
@@ -64,6 +77,16 @@ class WebMapServiceBulk:
         return result
 
     def getmaps(self, bboxes: Sequence[Bbox_T], *args, **kwargs):
+        """Fetch maps for the given bounding boxes.
+
+        Args:
+            bboxes: Bounding boxes to request.
+            *args: Positional arguments forwarded to the WMS ``getmap`` call.
+            **kwargs: Keyword arguments forwarded to the WMS ``getmap`` call.
+
+        Returns:
+            Iterator over per-bounding-box results.
+        """
         logger.info(
             "%d requests will be send with max connections = %d",
             len(bboxes),

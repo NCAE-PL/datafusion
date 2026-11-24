@@ -1,3 +1,5 @@
+"""Fixtures shared by the unit test suite."""
+
 import pytest
 import requests
 
@@ -12,6 +14,14 @@ from tests.mock_configs import BDOT_CONFIG
 def bdot_reader(
     mock_database_settings: DBSettings,
 ) -> BDOTReader:
+    """Build a BDOT reader wired to the test database.
+
+    Args:
+        mock_database_settings: Test database connection settings.
+
+    Returns:
+        BDOTReader: A reader configured with the test settings.
+    """
     return BDOTReader(
         config=BDOTConfig(**BDOT_CONFIG),
         engine=get_test_engine(mock_database_settings),

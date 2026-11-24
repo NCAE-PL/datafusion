@@ -1,3 +1,5 @@
+"""Runner for importing KIUT data."""
+
 import logging
 from pathlib import Path
 
@@ -17,13 +19,13 @@ _logger = logging.getLogger(__name__)
 
 
 class KIUTRunner(Runner):
-    """Run the KIUT map and tile import workflow."""
+    """Run the KIUT reader with a configuration and database engine."""
 
     def run(self) -> None:
-        """Execute the configured KIUT reader.
+        """Run the KIUT reader; database initialization is handled separately.
 
-        Side Effects:
-            Imports KIUT maps and tiles through ``KIUTReader``.
+        Returns:
+            None: The reader's result is not returned.
         """
         KIUTReader(
             config=self.config,
@@ -32,13 +34,10 @@ class KIUTRunner(Runner):
 
 
 def run_kiut(config: Config) -> None:
-    """Initialize KIUT reference data and run the KIUT import.
+    """Initialize the KIUT utility database and run the KIUT import.
 
     Args:
-        config: Complete application configuration containing the KIUT section.
-
-    Side Effects:
-        Creates a database engine, initializes KIUT utility data, runs the KIUT reader, and logs startup.
+        config: Loaded application configuration containing KIUT settings.
     """
     _logger.info("Running KIUT with config")
     engine = get_engine()
@@ -57,10 +56,10 @@ def run_kiut(config: Config) -> None:
     type=click.Path(exists=True, dir_okay=False),
 )
 def kiut_runner_cli(config: Path) -> None:
-    """Load application configuration and run the KIUT command.
+    """CLI entry point for the KIUT runner.
 
     Args:
-        config: Path to an existing configuration file supplied by Click.
+        config: Path to the configuration file.
     """
     if not isinstance(config, Path):
         config = Path(config)

@@ -1,3 +1,5 @@
+"""Configuration loading, validation, and global value injection."""
+
 import json
 import logging
 from pathlib import Path
@@ -20,7 +22,7 @@ _logger = logging.getLogger(__name__)
 
 
 class ConfigError(Exception):
-    pass
+    """Raised when a configuration cannot be loaded or validated."""
 
 
 _ALLOWED_EXTENSION = {".json", ".yml", ".yaml"}
@@ -58,6 +60,8 @@ _IncludeSafeLoader.add_constructor("!include", _include_constructor)
 
 
 class Config(BaseModel):
+    """Validated configuration of all data source sections."""
+
     global_config: GlobalConfig
     bdot: BDOTConfig
     kiut: KIUTConfig
@@ -72,6 +76,18 @@ class Config(BaseModel):
 
     @classmethod
     def from_file(cls, path: Path) -> "Config":
+        """Load and validate a configuration from a YAML or JSON file.
+
+        Args:
+            path: Path to a `.yml`, `.yaml`, or `.json` file. YAML supports
+                relative `!include` directives.
+
+        Returns:
+            The validated configuration.
+
+        Raises:
+            ConfigError: If the file cannot be loaded or the configuration is invalid.
+        """
         suffix = path.suffix.lower()
         if not path.exists() or suffix not in _ALLOWED_EXTENSION:
             raise ConfigError(
@@ -83,6 +99,17 @@ class Config(BaseModel):
 
     @classmethod
     def from_yml(cls, yml_path: Path) -> "Config":
+        """Load and validate a configuration from a YAML file.
+
+        Args:
+            yml_path: Path to the YAML file. Relative ``!include`` directives are resolved.
+
+        Returns:
+            The validated configuration.
+
+        Raises:
+            ConfigError: If the file cannot be read or the configuration is invalid.
+        """
         try:
             with yml_path.open(encoding="utf-8") as config_file:
                 loader = _IncludeSafeLoader(config_file)
@@ -101,10 +128,34 @@ class Config(BaseModel):
 
     @classmethod
     def from_dict(cls, config_dict: dict[str, Any], validate_files: bool = True) -> "Config":
+        """Build and validate a configuration from a mapping.
+
+        Args:
+            config_dict: Mapping of configuration sections and global settings.
+            validate_files: Whether to validate CEEB input files. Set to false
+                to skip those file checks, for example in tests.
+
+        Returns:
+            The validated configuration.
+
+        Raises:
+            ConfigError: If the configuration is invalid.
+        """
         return cls._build_from_mapping(config_dict, source="dict", validate_files=validate_files)
 
     @classmethod
     def from_json(cls, json_path: Path) -> "Config":
+        """Load and validate a configuration from a JSON file.
+
+        Args:
+            json_path: Path to the JSON file.
+
+        Returns:
+            The validated configuration.
+
+        Raises:
+            ConfigError: If the file cannot be read or the configuration is invalid.
+        """
         try:
             with json_path.open(encoding="utf-8") as config_file:
                 config = json.load(config_file)

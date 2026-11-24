@@ -1,3 +1,5 @@
+"""ORM model for administrative boundaries."""
+
 from geoalchemy2 import Geometry
 from sqlalchemy import Column, ForeignKey, Index, Integer, String
 from sqlalchemy.ext.declarative import declared_attr
@@ -7,10 +9,13 @@ from datafusion.database.session import db_settings
 
 
 class AdministrativeBoundary(Base):
-    """Represent an imported administrative boundary stored in the database.
+    """An administrative boundary linked to a TERC code and import.
 
-    Each record is identified by the TERC code and import identifier and stores a multipolygon geometry in the
-    configured spatial reference system.
+    Attributes:
+        terc: TERC code identifying the administrative unit.
+        import_id: Identifier of the import that produced the boundary.
+        name: Name of the administrative unit.
+        geom: Multipolygon geometry in the configured SRID.
     """
 
     __tablename__ = "administrative_boundary"
@@ -21,6 +26,7 @@ class AdministrativeBoundary(Base):
 
     @declared_attr
     def __table_args__(self) -> tuple[Index]:
+        """Create a GiST index on the geometry column."""
         return (
             Index(
                 f"idx_{self.__tablename__}_geom",

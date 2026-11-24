@@ -1,3 +1,5 @@
+"""Define configuration models for the CEEB/BDOT merge pipeline."""
+
 from pathlib import Path
 from typing import Any, Self
 
@@ -172,11 +174,10 @@ class HeatSourceAnalysisParams(BaseModel):
 
 
 class MergeConfig(BaseModel):
-    """
-    Configuration class for the final merge runner.
+    """Configuration class for the final merge runner.
 
-    This class stores configuration parameters needed for merging
-    BDOT and CEEB data results from previous processing steps.
+    Stores source-merging parameters, distance thresholds, coordinate system,
+    and output settings for results from previous processing steps.
     """
 
     terc: str

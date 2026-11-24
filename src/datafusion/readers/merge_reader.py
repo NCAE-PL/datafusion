@@ -1,3 +1,5 @@
+"""Merge CEEB heating data with BDOT buildings for one territorial unit."""
+
 import logging
 from pathlib import Path
 
@@ -28,6 +30,7 @@ from datafusion.constants import (
     TABLE_PROCESSED_BDOT,
 )
 from datafusion.database.db_settings import DBSettings
+from datafusion.readers.base_reader import Reader
 from datafusion.reporting.reporting import Reporting
 from datafusion.utils.crud import save_dataframe_to_db
 
@@ -37,8 +40,14 @@ _logger = logging.getLogger(__name__)
 EXCEL_MAX_ROWS = 1_048_576
 
 
-class MergeReader:
-    """Orchestrate CEEB and BDOT preparation, matching, heat-source analysis, and persistence."""
+class MergeReader(Reader):
+    """Merge CEEB heating data with BDOT buildings for one territorial unit.
+
+    The reader loads CEEB devices and classes plus the BDOT building report,
+    validates the address data, and runs the CEEB/BDOT cleaning, merging and
+    heat-source analysis pipelines. Processed results are written to the
+    database and, when configured, to CSV or Excel outputs.
+    """
 
     def __init__(
         self,
@@ -46,18 +55,28 @@ class MergeReader:
         engine: Engine,
         db_settings: DBSettings,
     ) -> None:
-        """Initialize the merge workflow.
+        """Initialize the reader.
 
         Args:
-            config: Merge, CEEB, BDOT, address-matching, heat-source, TERC, and output configuration.
-            engine: SQLAlchemy engine used to read inputs and persist results.
-            db_settings: Database settings retained by the reader.
+            config: Merge configuration with TERC, pipeline parameters, and output path.
+            engine: SQLAlchemy engine used to load inputs and persist results.
+            db_settings: Database settings used by downstream pipeline stages.
         """
         self.config = config
         self.engine = engine
         self.db_settings = db_settings
 
     def _safe_write_table(self, df: pd.DataFrame, xlsx_path: Path) -> Path:
+        """Write a result table to Excel, falling back to CSV when too large.
+
+        Args:
+            df: Result table to persist.
+            xlsx_path: Requested Excel output path.
+
+        Returns:
+            Path actually written: the Excel path, or a CSV sibling when
+                the table exceeds the Excel row limit.
+        """
         xlsx_path.parent.mkdir(parents=True, exist_ok=True)
         if len(df) <= EXCEL_MAX_ROWS:
             df.to_excel(xlsx_path, index=False)
@@ -67,6 +86,17 @@ class MergeReader:
         return csv_path
 
     def _load_ceeb_dataframe(self, table_name: str) -> pd.DataFrame:
+        """Load CEEB rows for the configured TERC from the given table.
+
+        Args:
+            table_name: Source table to read.
+
+        Returns:
+            DataFrame with rows matching the configured TERC.
+
+        Raises:
+            RuntimeError: If the table does not exist or has no rows for the TERC.
+        """
         inspector = inspect(self.engine)
         if table_name not in inspector.get_table_names():
             raise RuntimeError(f"Table '{table_name}' does not exist in the database.")
@@ -77,6 +107,11 @@ class MergeReader:
         return df
 
     def _load_buildings_report(self) -> pd.DataFrame:
+        """Build the BDOT buildings report for the configured TERC.
+
+        Returns:
+            DataFrame with one row per building from the reporting stage.
+        """
         report_handler = Reporting(
             config=GlobalConfig(terc=self.config.terc),
             db_engine=self.engine,
@@ -84,12 +119,24 @@ class MergeReader:
         return report_handler.run()
 
     def _save_result_to_database(self, df: pd.DataFrame, table_name: str) -> None:
+        """Stamp a result table with the TERC and persist it to the database.
+
+        Args:
+            df: Result table to persist.
+            table_name: Destination table name.
+        """
         _logger.info("Saving '%s' to database", table_name)
         df = df.copy()
         df["terc"] = self.config.terc
         save_dataframe_to_db(self.engine, df, table_name)
 
     def _save_result_to_excel(self, df: pd.DataFrame, filename: str) -> None:
+        """Write a result table to the configured output directory, if any.
+
+        Args:
+            df: Result table to persist.
+            filename: File name within the configured output directory.
+        """
         if self.config.output_path is None:
             return
         out_path = self.config.output_path / filename
@@ -97,20 +144,15 @@ class MergeReader:
         _logger.info("Result saved to %s", saved)
 
     def run(self) -> None:
-        """Run the complete CEEB-to-BDOT merge workflow.
+        """Run the merge pipeline for the configured territorial unit.
+
+        Loads the CEEB and BDOT inputs, aborts when address data is unusable,
+        then persists the processed buildings, merged records, unmerged
+        buildings and heat-source results.
 
         Raises:
-            RuntimeError: If an input CEEB table is missing or empty for the configured TERC code, or the building
-                report has no usable street data.
-            Exception: Propagates reporting, transformation, matching, analysis, and database errors.
-
-        Side Effects:
-            Reads source tables, calculates processed BDOT and heat-source results, writes output tables, and logs
-            progress.
-
-        Note:
-            Input queries interpolate table names and the configured TERC value directly into SQL in a private helper.
-            Verify that both values are constrained to trusted configuration values.
+            RuntimeError: If the buildings report has no usable street data,
+                or a CEEB input table is missing or empty for the TERC.
         """
         _logger.info("Running MergeReader...")
 

@@ -1,3 +1,5 @@
+"""Tests for the KIUT grid checker factory."""
+
 from pytest import approx
 
 from datafusion.configs.kiut_config import AnalyzeColorsOnMapConfig, NotBlankMapConfig
@@ -7,6 +9,7 @@ from datafusion.kiut.map_analyze.layer_checkers.check_by_not_blank_pixels import
 
 
 def test_get_grid_checker_not_blank_map() -> None:
+    """Test that the factory returns a not-blank-pixels checker."""
     checker = get_grid_checker(
         layer_name="przewod_gazowy",
         params=NotBlankMapConfig(grid_existence_threshold=0.01),
@@ -17,6 +20,7 @@ def test_get_grid_checker_not_blank_map() -> None:
 
 
 def test_get_grid_checker_analyze_colors_accepts_list_rgba() -> None:
+    """Test that the factory accepts a list RGBA background."""
     checker = get_grid_checker(
         layer_name="przewod_gazowy",
         params=AnalyzeColorsOnMapConfig(

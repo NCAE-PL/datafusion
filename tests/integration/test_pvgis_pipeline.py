@@ -1,3 +1,5 @@
+"""Integration tests for the PVGIS pipeline."""
+
 import os
 import tempfile
 from pathlib import Path
@@ -16,6 +18,12 @@ def test_pvgis_pipeline(
     mock_config: Config,
     mock_database_settings: DBSettings,
 ) -> None:
+    """Verify the PVGIS reader stores a table with the expected columns.
+
+    Args:
+        mock_config: Application configuration built from mock values.
+        mock_database_settings: Database settings for the test database.
+    """
     if os.getenv("CI", False) == "true":
         pytest.skip("Skipping tests in CI environment")
         return
@@ -36,6 +44,12 @@ def test_pvgis_merger_pipeline(
     mock_config: Config,
     mock_database_settings: DBSettings,
 ) -> None:
+    """Verify the PVGIS merger writes address point and PVGIS sheets to an Excel file.
+
+    Args:
+        mock_config: Application configuration built from mock values.
+        mock_database_settings: Database settings for the test database.
+    """
     if os.getenv("CI", False) == "true":
         pytest.skip("Skipping tests in CI environment")
         return

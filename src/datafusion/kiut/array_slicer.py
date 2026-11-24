@@ -1,3 +1,5 @@
+"""Utilities for slicing large geospatial RGBA arrays into smaller tiles."""
+
 import logging
 from itertools import product
 from typing import Any
@@ -17,15 +19,11 @@ class ArraySlicer:
     """Split a georeferenced RGBA array into a regular grid of smaller arrays."""
 
     def __init__(self, number_of_slices_of_image_side: int = 100) -> None:
-        """Initialize the array slicer.
+        """Initialize the slicer with the desired grid resolution.
 
         Args:
-            number_of_slices_of_image_side (int, optional): Number of intervals created along each image dim.
-            This will slice the array into n pieces Defaults to 100.
-
-        Note:
-            The value is not validated. Zero or negative values can cause NumPy errors or unexpected slicing, and a
-            value larger than an image dimension can produce empty tiles.
+            number_of_slices_of_image_side (int, optional): Number of pieces to slice each
+                side of the array into. Defaults to 100.
         """
         self.number_of_slices_of_image_side = number_of_slices_of_image_side
 
@@ -33,21 +31,14 @@ class ArraySlicer:
         self,
         obj: GeomapRGBAArray,
     ) -> list[tuple[GeomapRGBAArray, dict[str, Any]]]:
-        """Split a georeferenced RGBA array while preserving coordinate bounds.
+        """Slice a geo array into smaller tiles while preserving the RGBA data.
 
         Args:
-            obj (GeomapRGBAArray): Georeferenced RGBA array to split.
+            obj (GeomapRGBAArray): Geo array to be split into tiles.
 
         Returns:
-            Tile and debug-metadata pairs ordered by the Cartesian product of row and column slices. Debug metadata
-            contains the source row and column slice boundaries as strings.
-
-        Raises:
-            ValueError: If the configured number of intervals is invalid for ``numpy.linspace``.
-
-        Note:
-            Tile boundary coordinates are computed at slice end indexes. Verify whether the resulting bounds are
-            intended to describe pixel edges rather than the centers of the final pixels.
+            list[tuple[GeomapRGBAArray, dict[str, Any]]]: Pairs of sliced geo arrays and
+                their corresponding debug data describing the applied row and column slices.
         """
         x_idx = np.linspace(0, obj.array.shape[1], self.number_of_slices_of_image_side + 1, dtype="int")
         y_idx = np.linspace(0, obj.array.shape[0], self.number_of_slices_of_image_side + 1, dtype="int")

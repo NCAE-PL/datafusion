@@ -1,3 +1,5 @@
+"""Tests for the CEEB reader."""
+
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -12,6 +14,7 @@ from tests.mock_configs import CEEB_CONFIG
 
 @pytest.fixture
 def ceeb_reader() -> CEEBReader:
+    """Build a CEEBReader with mocked config, engine, and settings."""
     config = MagicMock()
     config.__dict__ = CEEB_CONFIG
 
@@ -23,6 +26,7 @@ def ceeb_reader() -> CEEBReader:
 
 
 def test_run_single_data_success(ceeb_reader: CEEBReader) -> None:
+    """Test that a single CEEB file is tagged and saved."""
     mock_df = pd.DataFrame({"col1": [1], "col2": [2]})
 
     with (
@@ -42,6 +46,7 @@ def test_run_single_data_success(ceeb_reader: CEEBReader) -> None:
 
 
 def test_run_method(ceeb_reader: CEEBReader) -> None:
+    """Test that run processes both CEEB class and device files."""
     with (
         patch.object(ceeb_reader, "_get_import_id", return_value=123) as mock_get_import_id,
         patch.object(ceeb_reader, "_run_single_data") as mock_run_single_data,
@@ -54,6 +59,7 @@ def test_run_method(ceeb_reader: CEEBReader) -> None:
 
 
 def test_save_dataframe_to_db(ceeb_reader: CEEBReader) -> None:
+    """Test that a DataFrame is written to the database."""
     df = pd.DataFrame()
     with patch.object(pd.DataFrame, "to_sql") as mock_to_sql:
         ceeb_reader._save_dataframe_to_db(df, "ceeb_classes")
@@ -61,6 +67,7 @@ def test_save_dataframe_to_db(ceeb_reader: CEEBReader) -> None:
 
 
 def test_read_from_file(ceeb_reader: CEEBReader) -> None:
+    """Test that a CSV file is read with the detected delimiter."""
     with (
         patch("pandas.read_csv", return_value=pd.DataFrame({"col1": [1], "col2": [2]})) as mock_read_csv,
         patch("datafusion.readers.ceeb_reader.find_delimiter", return_value=",") as mock_find_delimiter,

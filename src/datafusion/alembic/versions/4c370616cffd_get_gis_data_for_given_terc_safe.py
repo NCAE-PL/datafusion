@@ -1,4 +1,4 @@
-"""get_gis_data_for_given_terc_safe
+"""get_gis_data_for_given_terc_safe.
 
 Revision ID: 4c370616cffd
 Revises: 0392f4c2a180
@@ -19,6 +19,7 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
+    """Create the ``get_gis_data_for_given_terc_safe`` SQL function."""
     sql_file = Path(__file__).resolve().parents[2] / "sql_queries" / "get_gis_data_for_given_terc_safe.sql"
 
     with open(sql_file, encoding="utf-8") as f:
@@ -26,4 +27,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Drop the ``get_gis_data_for_given_terc_safe`` SQL function."""
     op.execute("DROP function if exists get_gis_data_for_given_terc_safe;")

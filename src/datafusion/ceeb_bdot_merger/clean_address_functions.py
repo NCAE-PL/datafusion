@@ -1,7 +1,8 @@
-"""
-Module responsible for address names standarization in order to increase the chance of matching records
-building and ceeb data. One of the more important operations are records replication based on
-the presence of a sign indicating the range of numbers.
+"""Clean and standardize street names and house numbers in address data.
+
+The module provides helpers and the :class:`AddressCleaner` pipeline that
+split combined address values, remove or duplicate records according to
+known-valid patterns, and normalize the remaining address components.
 """
 
 from __future__ import annotations
@@ -69,7 +70,7 @@ def _generic_duplicator(
     log_file : bool, optional
         Should be printed in logs more information. Default is False.
 
-    Returns
+    Returns:
     -------
     pd.DataFrame
         DataFrame with records replicated based on the pattern.
@@ -128,7 +129,7 @@ def street_number_duplicator(
     duplication_id : str, optional
         Column name for duplication identifier. Default is "duplication_id".
 
-    Returns
+    Returns:
     -------
     pd.DataFrame
         DataFrame with records replicated based on street number + house number pattern.
@@ -237,7 +238,7 @@ def clean_street_name(
     flat_number_column : str, optional
         Column used as a fallback when the house number is missing.
 
-    Returns
+    Returns:
     -------
     pd.DataFrame
         Cleaned DataFrame.
@@ -380,7 +381,7 @@ def oficyna_remover(data: pd.DataFrame, house_number_column: str, deklaracja: st
     deklaracja : str
         Column name that points to the declaration type.
 
-    Returns
+    Returns:
     -------
     pd.DataFrame
         DataFrame with oficyna removed and declaration type updated.
@@ -423,7 +424,7 @@ def dzialka_remover(
     log_file : bool, optional
         Should be printed in logs more information. Default is False.
 
-    Returns
+    Returns:
     -------
     pd.DataFrame
         DataFrame with ROD/działka related records removed.
@@ -464,7 +465,7 @@ def filter_records_with_number(data: pd.DataFrame, house_number_column: str, log
     log_file : bool, optional
         Should be printed in logs more information. Default is False.
 
-    Returns
+    Returns:
     -------
     pd.DataFrame
         DataFrame with records that don't have numbers removed.
@@ -503,12 +504,12 @@ def remove_records_with_excessive_letters(
     log_file : bool, optional
         Should be printed in logs more information. Default is False.
 
-    Returns
+    Returns:
     -------
     pd.DataFrame
         DataFrame with records containing 3 or more letters removed.
 
-    Notes
+    Notes:
     -----
     Warning is printed if number of removed records exceeds
     EXCESSIVE_LETTERS_WARNING_THRESHOLD.
@@ -556,12 +557,12 @@ def normalize_slash_pattern(
     log_file : bool, optional
         Should be printed in logs more information. Default is False.
 
-    Returns
+    Returns:
     -------
     pd.DataFrame
         DataFrame with slash patterns processed.
 
-    Notes
+    Notes:
     -----
     These cases are based on assumptions, that string after slash are flat number's
     in multifamily house or just wrong number and that part should go to flat_number_var
@@ -604,7 +605,7 @@ def dash_duplicator(prob_mixed: pd.DataFrame, var_number: str) -> tuple[pd.DataF
     var_number : str
         Column name that points to the address number.
 
-    Returns
+    Returns:
     -------
     Tuple[pd.DataFrame, bool]
         Tuple containing the processed DataFrame and a boolean indicating if pattern was invalid.
@@ -761,7 +762,7 @@ def duplicated_by_dash(
     log_file : bool, optional
         Should be printed in logs more information. Default is False.
 
-    Returns
+    Returns:
     -------
     pd.DataFrame
         DataFrame with records replicated based on dash pattern.
@@ -841,12 +842,12 @@ def comma_duplicator(data: pd.DataFrame, property_number_var: str) -> pd.DataFra
     property_number_var : str
         Column name that points to the address number.
 
-    Returns
+    Returns:
     -------
     pd.DataFrame
         DataFrame with records replicated based on comma pattern.
 
-    Notes
+    Notes:
     -----
     Function detects a comma-separated pattern in the number column and creates
     a sequence by splitting on comma.
@@ -885,7 +886,7 @@ def duplicated_by_comma(
     log_file : bool, optional
         Should be printed in logs more information. Default is False.
 
-    Returns
+    Returns:
     -------
     pd.DataFrame
         DataFrame with records replicated based on comma pattern.
@@ -915,7 +916,7 @@ def and_duplicator(data: pd.DataFrame, property_number_var: str) -> pd.DataFrame
     property_number_var : str
         Column name that points to the address number.
 
-    Returns
+    Returns:
     -------
     pd.DataFrame
         DataFrame with records replicated based on 'i' or 'oraz' pattern.
@@ -965,7 +966,7 @@ def duplicated_by_and(
     log_file : bool, optional
         Should be printed in logs more information. Default is False.
 
-    Returns
+    Returns:
     -------
     pd.DataFrame
         DataFrame with records replicated based on 'i' pattern.
@@ -1011,7 +1012,7 @@ def mieszkania_modification(
     var_div1 : str
         Column name which should be decreased.
 
-    Returns
+    Returns:
     -------
     pd.DataFrame
         DataFrame with values modified based on frequency.
@@ -1075,7 +1076,7 @@ def clean_house_number(data: pd.DataFrame, house_number_column: str) -> pd.DataF
     house_number_column : str
         Column name that points to the house number.
 
-    Returns
+    Returns:
     -------
     pd.DataFrame
         DataFrame with cleaned house number column.
@@ -1117,7 +1118,7 @@ class AddressCleaner:
     log_file : bool, optional
         Whether to print detailed logging information. Default is False.
 
-    Attributes
+    Attributes:
     ----------
     df : pd.DataFrame
         The DataFrame being processed.
@@ -1155,6 +1156,17 @@ class AddressCleaner:
         log_file: bool = False,
         reference_streets: Iterable[str] = (),
     ):
+        """Initialize the address cleaner with data and configuration.
+
+        Args:
+            data: DataFrame containing address information to clean.
+            bdot_params: BDOT column and parameter configuration.
+            ceeb_params: CEEB column and parameter configuration.
+            flags_list: Known-valid address patterns by component.
+            duplication_id: Column name for the duplication identifier.
+            log_file: Whether to emit detailed log information.
+            reference_streets: Street names treated as valid references.
+        """
         self.df = data.copy()
         self.street_name_var = bdot_params.bdot_street_col
         self.property_number_var = bdot_params.bdot_number_col
@@ -1175,7 +1187,7 @@ class AddressCleaner:
         This method applies a sequence of cleaning functions to standardize
         and clean address data according to the configured parameters.
 
-        Returns
+        Returns:
         -------
         pd.DataFrame
             Cleaned DataFrame with processed address information.

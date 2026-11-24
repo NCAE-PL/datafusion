@@ -1,3 +1,5 @@
+"""Utilities for importing TERYT territorial codes into the database."""
+
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -7,7 +9,9 @@ from datafusion.database.models.terc import Terc
 
 
 def import_terc_codes(db: Session, teryt_urzedowy_path: Path) -> None:
-    """Import administrative-unit codes from an official TERYT XML file
+    """Import administrative-unit codes from an official TERYT XML file.
+
+    Source:
     (https://eteryt.stat.gov.pl/eTeryt/rejestr_teryt/udostepnianie_danych/baza_teryt/uzytkownicy_indywidualni/pobieranie/pliki_pelne.aspx?contrast=default)
 
     Args:
@@ -17,16 +21,15 @@ def import_terc_codes(db: Session, teryt_urzedowy_path: Path) -> None:
     Raises:
         OSError: If the XML file cannot be opened.
         xml.etree.ElementTree.ParseError: If the file is not valid XML.
-        AttributeError: If the XML document does not contain a ``catalog`` element.
+        TypeError: If the XML document does not contain a ``catalog`` element.
         KeyError: If a row is missing one of the expected TERYT elements.
-        Exception: Propagates database insertion and commit errors.
 
     Side Effects:
         Parses the XML file, bulk-inserts all mapped rows into the TERC table, and commits the transaction.
 
     Note:
-        The function does not roll back the session when insertion or commit fails. Verify whether transaction cleanup
-        is handled by the caller. It also assumes that every child of ``catalog`` has the expected TERYT structure.
+        The function does not roll back the session when insertion or commit fails. It also assumes that every child
+        of ``catalog`` has the expected TERYT structure.
     """
     tree = ET.parse(teryt_urzedowy_path)
     root = tree.getroot()

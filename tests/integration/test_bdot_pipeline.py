@@ -1,3 +1,5 @@
+"""Integration tests for the BDOT pipeline."""
+
 import pytest
 
 # from io import BytesIO
@@ -29,6 +31,13 @@ def test_run(
     mock_config: Config,
     mock_database_settings: DBSettings,
 ) -> None:
+    """Verify the BDOT pipeline loads buildings that match the source data.
+
+    Args:
+        test_session: SQLAlchemy session bound to the test database.
+        mock_config: Application configuration built from mock values.
+        mock_database_settings: Database settings for the test database.
+    """
     pass
     # TODO: refactor this test, as we are using bash call to ogr2ogr now
     # test_engine = get_test_engine(mock_database_settings)

@@ -1,4 +1,9 @@
-"""Module responsible for column names standarization, cleaning and merging of CEEB data."""
+"""Clean, reshape and merge CEEB building and device report data.
+
+The helpers here standardize column names, rename address columns, filter
+missing values, pivot long device-class tables into wide format and join CEEB
+tables conditionally on device values.
+"""
 
 from __future__ import annotations
 

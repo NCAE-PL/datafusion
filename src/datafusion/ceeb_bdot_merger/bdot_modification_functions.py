@@ -67,6 +67,11 @@ class BdotModificationPipeline:
     """
 
     def __init__(self, config: MergeConfig) -> None:  # type: ignore[name-defined]
+        """Initialize the pipeline with merge configuration.
+
+        Args:
+            config: Merge configuration that provides BDOT parameters.
+        """
         self.config = config
         self.bdot_params = config.bdot_params
 
@@ -294,9 +299,9 @@ class BdotModificationPipeline:
         """Join H3 evaluation results to building records and derive connectivity.
 
         Args:
-            data_h3: Building records with H3 indexes. data_res: H3-level evaluation results containing classification
-                and index values. bdot_data: Source BDOT records used to recompute H3 mappings for unmatched
-                classifications.
+            data_h3: Building records with H3 indexes.
+            data_res: H3-level evaluation results containing classification and index values.
+            bdot_data: Source BDOT records used to recompute H3 mappings for unmatched classifications.
 
         Returns:
             A copy of ``data_h3`` joined with evaluation results and containing a boolean``h3_connectivity`` column.

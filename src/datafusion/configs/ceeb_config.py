@@ -1,16 +1,18 @@
+"""Define the configuration model for CEEB application file paths."""
+
 import os
 
 from pydantic import BaseModel, model_validator
 
 
 class CEEBConfig(BaseModel):
-    """
-    Configuration model for CEEB application file paths and schema.
+    """Configuration model for CEEB application file paths and schema.
 
     Attributes:
         terc (str): Terc code used in import statements
         ceeb_devices_file_path (str): Path to the CSV or Excel file containing CEEB device data.
         ceeb_class_file_path (str): Path to the CSV or Excel file containing CEEB class data.
+        tmp_table_schema (str): Schema for temporary database tables.
         skip_file_validation (bool): If True, skips file existence validation.
     """
 

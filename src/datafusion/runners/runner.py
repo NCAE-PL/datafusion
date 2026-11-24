@@ -1,3 +1,5 @@
+"""Abstract base class for datafusion runners."""
+
 from abc import ABC, abstractmethod
 
 from sqlalchemy.engine import Engine
@@ -14,30 +16,32 @@ CONFIG = BDOTConfig | CEEBConfig | KIUTConfig | BordersConfig | PVGISConfig | Me
 
 
 class Runner[ConfigT: CONFIG](ABC):
-    """Define the common interface for configured data-processing runners."""
+    """Base contract for runners using a source configuration and database engine.
+
+    Args:
+        config: Configuration for the runner's dataset or processing step.
+        engine: SQLAlchemy engine used for database access.
+    """
 
     def __init__(
         self,
         config: ConfigT,
         engine: Engine,
     ) -> None:
-        """Initialize a runner.
+        """Initialize the runner with a configuration and database engine.
 
         Args:
-            config: Configuration used by the concrete runner.
-            engine: SQLAlchemy engine used by the concrete runner.
+            config: Configuration for the runner's dataset or processing step.
+            engine: SQLAlchemy engine used for database access.
         """
         self.config: ConfigT = config
         self.engine = engine
 
     @abstractmethod
     def run(self) -> bool | None:
-        """Execute the runner-specific workflow.
+        """Execute the runner's operation.
 
         Returns:
-            A completion indicator when the concrete runner exposes one; otherwise, ``None``.
-
-        Raises:
-            NotImplementedError: If a concrete subclass does not implement the method.
+            An implementation-specific boolean result, or None.
         """
         pass

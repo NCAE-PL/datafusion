@@ -1,3 +1,5 @@
+"""Logging configuration helpers."""
+
 import logging
 import logging.config
 import os
@@ -10,7 +12,7 @@ def setup_logging(
     default_level: int = logging.INFO,
     env_key: str = "LOG_CFG",
 ) -> None:
-    """Setup logging configuration"""
+    """Setup logging configuration."""
     path = config_path
     value = os.getenv(env_key, None)
     if value:

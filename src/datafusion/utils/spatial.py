@@ -1,3 +1,5 @@
+"""Spatial helpers for building WFS bounding boxes."""
+
 from typing import NamedTuple
 
 from sqlalchemy import text

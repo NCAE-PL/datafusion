@@ -1,4 +1,4 @@
-"""add building report procedure
+"""add building report procedure.
 
 Revision ID: dd58762d2ce8
 Revises: 09498fff9fa5
@@ -19,6 +19,7 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
+    """Create the building-report SQL function and detailed-function dictionary table."""
     sql_queries_path = Path(__file__).resolve().parents[2] / "sql_queries"
 
     with (
@@ -33,4 +34,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Drop the ``get_gis_data_for_given_terc`` SQL function."""
     op.execute("DROP function if exists get_gis_data_for_given_terc;")

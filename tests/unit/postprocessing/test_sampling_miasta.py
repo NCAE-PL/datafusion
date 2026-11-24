@@ -1,3 +1,5 @@
+"""Tests for sampling miasta."""
+
 from __future__ import annotations
 
 from typing import cast
@@ -13,10 +15,12 @@ from datafusion.postprocessing import sampling_miasta as sampling
 
 @pytest.fixture
 def config(tmp_path) -> PostprocessingConfig:
+    """Provide a postprocessing config fixture."""
     return PostprocessingConfig(terc="1234567", input_path=tmp_path, output_path=tmp_path)
 
 
 def test_make_inventory_df_deduplicates_by_largest_area_and_adds_output_columns(config) -> None:
+    """Test make inventory df deduplicates by largest area and adds output columns."""
     frame = pd.DataFrame(
         {
             "merged_id": ["b", "a", "a", None],
@@ -38,6 +42,7 @@ def test_make_inventory_df_deduplicates_by_largest_area_and_adds_output_columns(
 
 
 def test_make_inventory_df_empty_and_missing_id_column(config) -> None:
+    """Test make inventory df empty and missing id column."""
     assert list(sampling.make_inventory_df(pd.DataFrame(), config, config.columns).columns) == [
         "merged_id",
         "ulica",
@@ -50,6 +55,7 @@ def test_make_inventory_df_empty_and_missing_id_column(config) -> None:
 
 
 def test_assign_surveyors_round_robins_independently_per_street(config) -> None:
+    """Test assign surveyors round robins independently per street."""
     config.inventory_assignment.num_surveyors = 2
     config.inventory_assignment.label_prefix = "S"
     config.inventory_assignment.start_label = 3
@@ -66,6 +72,7 @@ def test_assign_surveyors_round_robins_independently_per_street(config) -> None:
 
 
 def test_summarize_sample_by_kind_aggregates_and_handles_empty_and_zero_weight() -> None:
+    """Test summarize sample by kind aggregates and handles empty and zero weight."""
     frame = pd.DataFrame({"kind": ["a", "a", "b", None], "area": [2.0, 3.0, 5.0, 0.0]})
     result = sampling.summarize_sample_by_kind(frame, kind_col="kind", weight_col="area")
 
@@ -88,6 +95,7 @@ def test_summarize_sample_by_kind_aggregates_and_handles_empty_and_zero_weight()
 
 
 def test_balance_quality_calculates_marginal_and_auxiliary_ratios() -> None:
+    """Test balance quality calculates marginal and auxiliary ratios."""
     population = pd.DataFrame({"latent_area": [2.0, 3.0, 5.0], "kind": ["a", "b", "zero"], "x": [1.0, 2.0, 4.0]})
     sample = pd.DataFrame({"latent_area": [1.0, 3.0], "kind": ["a", "b"], "x": [1.0, 2.0]})
 
@@ -104,6 +112,7 @@ def test_balance_quality_calculates_marginal_and_auxiliary_ratios() -> None:
 
 
 def test_run_sampling_miasta_saves_outputs_and_propagates_empty_filter_error(tmp_path, config, monkeypatch) -> None:
+    """Test run sampling miasta saves outputs and propagates empty filter error."""
     input_frame = pd.DataFrame({"input": [1]})
     sampled = pd.DataFrame({"merged_id": ["a"], "ulica": ["Main"]})
     saved: list[tuple[object, str]] = []

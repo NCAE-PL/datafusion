@@ -1,3 +1,5 @@
+"""Database initialization helpers for the KIUT utility database."""
+
 import logging
 from pathlib import Path
 
@@ -42,6 +44,12 @@ def _add_terc_codes(db: Session, kiut_config: KIUTConfig) -> None:
 
 
 def initialize_kiut_util_database(db_engine: Engine, kiut_config: KIUTConfig) -> None:
+    """Initialize the KIUT utility database with layers and TERC codes.
+
+    Args:
+        db_engine: SQLAlchemy engine for the target database.
+        kiut_config: KIUT configuration providing the TERC XML path.
+    """
     logger.info("Initializing KIUT util database")
     with SessionContext(db_engine) as db:
         _add_kiut_layers(db)

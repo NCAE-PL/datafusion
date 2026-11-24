@@ -1,3 +1,5 @@
+"""CRUD helpers for importing metadata and data frames into the database."""
+
 from __future__ import annotations
 
 import logging
@@ -20,6 +22,16 @@ metadata = MetaData()
 
 
 def create_import_metadata(db_engine: Engine, table_name: str, metadata: dict[str, Any]) -> ImportMetadata | None:
+    """Create an import metadata record for a table.
+
+    Args:
+        db_engine: SQLAlchemy engine used to open a session.
+        table_name: Name of the imported table.
+        metadata: Metadata payload to persist.
+
+    Returns:
+        The created record, or None when the metadata table does not exist yet.
+    """
     try:
         with SessionContext(db_engine) as session:
             obj = ImportMetadata(table_name=table_name, meta=metadata)
@@ -35,6 +47,16 @@ def create_import_metadata(db_engine: Engine, table_name: str, metadata: dict[st
 
 
 def create_import_to_terc_mapping(db_engine: Engine, import_id: int, terc: str) -> MappingImportToTerc:
+    """Create a mapping between an import and a TERC unit.
+
+    Args:
+        db_engine: SQLAlchemy engine used to open a session.
+        import_id: Identifier of the import.
+        terc: TERC code of the administrative unit.
+
+    Returns:
+        The created mapping, or None when the mapping table does not exist yet.
+    """
     try:
         with SessionContext(db_engine) as session:
             obj = MappingImportToTerc(import_id=import_id, terc=terc)
@@ -50,6 +72,15 @@ def create_import_to_terc_mapping(db_engine: Engine, import_id: int, terc: str) 
 
 
 def get_kiut_layer_by_name(db_engine: Engine, layer_name: str) -> KIUTLayer:
+    """Get a KIUT layer record by its name.
+
+    Args:
+        db_engine: SQLAlchemy engine used to open a session.
+        layer_name: Name of the KIUT layer.
+
+    Returns:
+        The matching KIUT layer record.
+    """
     with SessionContext(db_engine) as session:
         obj = session.query(KIUTLayer).filter(KIUTLayer.name == layer_name).one()
         return obj
@@ -101,6 +132,14 @@ def save_process_state(
 
 
 def get_kiut_layer_name_to_id_dict(session: Session) -> dict[str, int]:
+    """Build a mapping of KIUT layer names to their identifiers.
+
+    Args:
+        session: SQLAlchemy session used to query KIUT layers.
+
+    Returns:
+        Dictionary mapping layer names to layer identifiers.
+    """
     return {obj.name: obj.id for obj in session.query(KIUTLayer).all()}
 
 
@@ -110,8 +149,7 @@ def load_dataframe_from_db(
     columns: list[str] | None = None,
     allow_empty: bool = False,
 ) -> DataFrame:
-    """
-    Load a table from the database into a pandas DataFrame.
+    """Load a table from the database into a pandas DataFrame.
 
     Args:
         engine: SQLAlchemy engine for database connection.
@@ -181,8 +219,7 @@ def save_dataframe_to_db(
     chunk_size: int = 10000,
     add_index_column: str | None = None,
 ) -> None:
-    """
-    Safely save DataFrame to database with error handling
+    """Safely save DataFrame to database with error handling.
 
     Args:
         engine: SQLAlchemy engine

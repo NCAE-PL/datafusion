@@ -1,3 +1,5 @@
+"""Configuration schema for the BDOT source."""
+
 from pathlib import Path
 from urllib.parse import urljoin
 
@@ -9,6 +11,8 @@ from datafusion.utils.utils import read_json
 
 
 class BDOTConfig(BaseModel):
+    """Configure BDOT source retrieval, column mapping, and temporary storage."""
+
     url: str | None = None
     terc: str
     layer_name: str = "OT_BUBD_A"
@@ -20,6 +24,11 @@ class BDOTConfig(BaseModel):
     model_config = {"extra": "forbid"}
 
     def model_post_init(self, __context):
+        """Fill in the source URL and column map when they are not provided.
+
+        Args:
+            __context: Pydantic post-init context, unused.
+        """
         if not self.url:
             self.url = self._set_url()
         if not self.source_column_map:

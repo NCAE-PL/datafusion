@@ -1,3 +1,5 @@
+"""Layer checker that detects layers by matching their designated RGBA colors."""
+
 import logging
 
 import numpy as np
@@ -74,13 +76,13 @@ class CheckByLayerColor(LayerChecker):
         return [layer for layer, exist in grid_existence.items() if exist]
 
     def _get_layer_existence_indicator(self, arr: np.ndarray) -> dict[str, bool]:
-        """This function is used to determine if a layer exists
+        """Determine whether each layer exceeds the grid existence threshold.
 
         Args:
-            arr(np.ndarray): Numpy array with input RGBA data
+            arr (np.ndarray): Normalized numpy array with input RGBA data.
 
         Returns:
-            Returns dictionary maping layer name to bool variable representing existence of given layer
+            dict[str, bool]: Mapping of layer names to their existence flags.
         """
         height, width, _ = arr.shape
         grid_size = self._count_pixels_in_layers(arr)
@@ -96,13 +98,13 @@ class CheckByLayerColor(LayerChecker):
         return grid_existence
 
     def _count_pixels_in_layers(self, arr: np.ndarray) -> dict[str, int]:
-        """This funciton counts pixels in giver layer
+        """Count the number of pixels belonging to each layer.
 
         Args:
-            arr: Numpy array with input RGBA data
+            arr (np.ndarray): Normalized numpy array with input RGBA data.
 
         Returns:
-            Dict mapping layer name to number of pixels in given layer
+            dict[str, int]: Mapping of layer names to their pixel counts.
         """
         grid_size = {}
         for layer in self.layer_colors:
@@ -113,10 +115,13 @@ class CheckByLayerColor(LayerChecker):
         return grid_size
 
     def _get_number_of_blank_pixels(self, arr):
-        """This function counts the number of blank pixels
+        """Count the number of background-colored pixels in the array.
 
         Args:
-            arr (np.ndarray): Numpy array with input RGBA data
+            arr (np.ndarray): Numpy array with input RGBA data.
+
+        Returns:
+            int: Number of pixels matching the background color.
         """
         r, g, b, a = self.background_rgba
         return ((arr[:, :, 0] == r) & (arr[:, :, 1] == g) & (arr[:, :, 2] == b) & (arr[:, :, 3] == a)).sum()

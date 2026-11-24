@@ -1,3 +1,5 @@
+"""Tests for creating operat losowania."""
+
 from __future__ import annotations
 
 import pandas as pd
@@ -42,6 +44,7 @@ def _row(
 
 
 def test_normalize_string_strips_and_optionally_lowercases_columns() -> None:
+    """Test normalize string strips and optionally lowercases columns."""
     dataframe = pd.DataFrame({"name": ["  Abc  "], "missing_ok": [" X "]})
 
     normalize_string(dataframe, ["name", "not_present"], lowercase=True)
@@ -50,6 +53,7 @@ def test_normalize_string_strips_and_optionally_lowercases_columns() -> None:
 
 
 def test_apply_connectivity_flags_sets_heat_gas_and_h3_booleans() -> None:
+    """Test apply connectivity flags sets heat gas and h3 booleans."""
     dataframe = pd.DataFrame(
         [
             {COLUMN_CO_SOURCE: "Miejska sieć ciepłownicza", COLUMN_CWU_SOURCE: "x"},
@@ -66,6 +70,7 @@ def test_apply_connectivity_flags_sets_heat_gas_and_h3_booleans() -> None:
 
 
 def test_make_a_subset_with_optional_solar_swap_filters_a_and_replaces_solar_sources() -> None:
+    """Test make a subset with optional solar swap filters a and replaces solar sources."""
     dataframe = pd.DataFrame(
         [
             {
@@ -105,6 +110,7 @@ def test_make_a_subset_with_optional_solar_swap_filters_a_and_replaces_solar_sou
 
 
 def test_build_operat_a_replaces_low_share_cwu_groups_and_marks_losowania() -> None:
+    """Test build operat a replaces low share cwu groups and marks losowania."""
     dataframe = pd.DataFrame(
         [
             {
@@ -132,6 +138,7 @@ def test_build_operat_a_replaces_low_share_cwu_groups_and_marks_losowania() -> N
 
 
 def test_build_operat_b_applies_declaration_rules_and_tourism_transition() -> None:
+    """Test build operat b applies declaration rules and tourism transition."""
     dataframe = pd.DataFrame(
         [
             # residential + A only -> excluded from B
@@ -190,6 +197,7 @@ def test_build_operat_b_applies_declaration_rules_and_tourism_transition() -> No
 
 
 def test_build_operat_b_keeps_only_b_for_mixed_ab_non_residential() -> None:
+    """Test build operat b keeps only b for mixed ab non residential."""
     dataframe = pd.DataFrame(
         [
             # same merged_id, non-residential, A+B -> A excluded, B kept
@@ -226,6 +234,7 @@ def test_build_operat_b_keeps_only_b_for_mixed_ab_non_residential() -> None:
 
 
 def test_build_operat_b_area_correction_applies_only_to_residential_b() -> None:
+    """Test build operat b area correction applies only to residential b."""
     dataframe = pd.DataFrame(
         [
             # residential B with equal areas -> 50% footprint
@@ -278,6 +287,7 @@ def test_build_operat_b_area_correction_applies_only_to_residential_b() -> None:
 
 
 def test_build_operat_b_legacy_fixture_cases_cover_tourism_and_non_residential_filters() -> None:
+    """Test build operat b legacy fixture cases cover tourism and non residential filters."""
     fixture = build_operat_fixture(1052, 1055, 1056)
 
     result = build_operat_b(
@@ -296,6 +306,7 @@ def test_build_operat_b_legacy_fixture_cases_cover_tourism_and_non_residential_f
 
 
 def test_build_operat_b_legacy_fixture_cases_cover_residential_area_correction() -> None:
+    """Test build operat b legacy fixture cases cover residential area correction."""
     fixture = build_operat_fixture(1047, 1054, 1058)
 
     result = build_operat_b(

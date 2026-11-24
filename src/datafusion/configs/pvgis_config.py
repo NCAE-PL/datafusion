@@ -1,3 +1,5 @@
+"""Define the configuration model for PVGIS photovoltaic simulation requests."""
+
 from pathlib import Path
 from typing import Literal, Self
 
@@ -5,7 +7,8 @@ from pydantic import BaseModel, model_validator
 
 
 class PVGISConfig(BaseModel):
-    """
+    """Configure PVGIS location and photovoltaic simulation parameters.
+
     - lat: Latitude, in decimal degrees, south is negative.
     - lon: Longitude, in decimal degrees, west is negative.
     - peakpower: Nominal power of the PV system, in kW.
@@ -58,6 +61,7 @@ class PVGISConfig(BaseModel):
 
     @model_validator(mode="after")
     def validate_path(self) -> Self:
+        """Validate the configured output path, ensuring its directory exists."""
         if self.output_path is not None:
             output_path = Path(self.output_path)
             if output_path.exists():
@@ -66,9 +70,11 @@ class PVGISConfig(BaseModel):
 
     @property
     def url_params(self) -> dict:
+        """Return configuration fields as query parameters, excluding the base URL."""
         return {name: value for name, value in self.__dict__.items() if name != "base_url"}
 
     def short_rep(self) -> str:
+        """Return a short human-readable summary of the simulation parameters."""
         return (
             f"lat: {self.lat}, lon: {self.lon}, "
             f"peakpower: {self.peakpower}, loss: {self.loss}, "

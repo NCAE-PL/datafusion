@@ -272,7 +272,7 @@ class ProtostrefyConfig(BaseModel):
 
 
 class PostprocessingConfig(BaseModel):
-    """Complete postprocessing configuration."""
+    """Configure input, output, classification, sampling, and postprocessing rules."""
 
     terc: str
     input_path: Path

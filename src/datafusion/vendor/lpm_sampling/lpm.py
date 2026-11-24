@@ -118,12 +118,12 @@ def lpm(
     return_mask : bool
         If True return a boolean mask of length N instead of an index array.
 
-    Returns
+    Returns:
     -------
     ndarray
         Sorted indices of the selected units (or a boolean mask).
 
-    Raises
+    Raises:
     ------
     ValueError
         If pi is outside [0, 1], its sum is not near-integer, or the shapes of

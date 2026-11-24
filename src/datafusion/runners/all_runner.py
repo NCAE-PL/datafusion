@@ -1,3 +1,5 @@
+"""Runner that executes the full datafusion pipeline in sequence."""
+
 import logging
 from pathlib import Path
 

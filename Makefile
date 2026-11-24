@@ -6,9 +6,6 @@ VENV_DIR := .venv
 VENV_ACTIVATE := $(VENV_DIR)/bin/activate
 PYPROJECT := pyproject.toml
 PRE_COMMIT := .pre-commit-config.yaml
-DOCS_DIR := docs
-DOCS_SOURCE := $(DOCS_DIR)/source
-DOCS_BUILD := $(DOCS_DIR)/build
 
 # System dependencies
 OGR2OGR := ogr2ogr
@@ -17,7 +14,7 @@ GDALINFO := gdalinfo
 # Check for required system tools
 check-tools:
 	@echo "Checking for required system tools..."
-	@if ! command -v $(OGR2OGR) && ! command -v $(GDALINFO); then \
+	@if ! command -v $(OGR2OGR) || ! command -v $(GDALINFO); then \
 		echo "Error: ogr2ogr and gdalinfo are required but not found in PATH"; \
 		echo "Please install GDAL (https://gdal.org/) and ensure ogr2ogr is available"; \
 		exit 1; \
@@ -28,7 +25,7 @@ check-tools:
 UV := $(shell command -v uv 2>/dev/null)
 
 create-venv:
-	@if [ ! -d "$(VENV_DIR)" ] && [! -z "$(UV)" ]; then \
+	@if [ ! -d "$(VENV_DIR)" ] && [ ! -z "$(UV)" ]; then \
 		$(PYTHON) -m venv $(VENV_DIR); \
 		@echo "Virtual environment created."; \
 	fi
@@ -57,7 +54,7 @@ endif
 
 
 # Phony targets
-.PHONY: help check-tools install install-dev lint clean docker-gui build-core build-database docs test docker-start docker-run
+.PHONY: help check-tools install install-dev lint clean docker-gui build-core build-database build-database-fresh docs docs-build test docker-start docker-run
 
 # Default target
 .DEFAULT_GOAL := help
@@ -78,9 +75,12 @@ help:
 	@echo "  docker-gui     - Start GUI service"
 	@echo "  docker-run     - Run core container interactively"
 	@echo "  build-core     - Build core services without cache"
+	@echo "  build-database - Start database and run migrations (keeps existing data)"
+	@echo "  build-database-fresh - Reset database volumes, start database and run migrations (deletes existing DB data)"
 	@echo ""
 	@echo "Other targets:"
-	@echo "  docs          - Build documentation"
+	@echo "  docs          - Preview documentation locally"
+	@echo "  docs-build    - Build documentation with strict checks"
 	@echo "  test          - Run tests"
 	@echo ""
 	@echo "Examples:"
@@ -162,10 +162,9 @@ docker-run:
 	@echo "Running core container with args: $(ARGS)..."
 	@HOST_UID=$(HOST_UID) HOST_GID=$(HOST_GID) docker compose run --rm core $(ARGS)
 
-# Database - Local development
+# Database - Local development (keeps existing data)
 build-database: install
 	@echo "Building database..."
-	@docker compose down --volumes --remove-orphans
 	@docker compose up -d db
 	@echo "Waiting for database to be ready..."
 	@sleep 4
@@ -173,14 +172,16 @@ build-database: install
 	. $(VENV_ACTIVATE) && alembic upgrade head
 	@echo "Database ready."
 
-# Documentation
+# Database - Fresh rebuild (deletes existing data)
+build-database-fresh:
+	@echo "Rebuilding database from scratch (deletes existing data)..."
+	@docker compose down --volumes --remove-orphans
+	@$(MAKE) build-database
+
+# Documentation (install first with: uv sync --extra docs)
 docs: $(VENV_ACTIVATE)
-	@echo "Installing documentation dependencies..."
-	. $(VENV_ACTIVATE) && $(DOCS_INSTALL)
-	@echo "Generating API documentation..."
-	@mkdir -p $(DOCS_SOURCE) $(DOCS_BUILD)
-	sphinx-apidoc -o $(DOCS_SOURCE) src/
-	@echo "Building HTML documentation..."
-	sphinx-build -b html $(DOCS_SOURCE) $(DOCS_BUILD)
-	@echo "Documentation built successfully."
-	@echo "Documentation available at: file://$(abspath $(DOCS_BUILD))/index.html"
+	. $(VENV_ACTIVATE) && zensical serve
+
+docs-build: $(VENV_ACTIVATE)
+	@rm -rf site
+	. $(VENV_ACTIVATE) && zensical build --clean --strict

@@ -32,13 +32,13 @@ class NGramCosineMatcher:
     """
 
     def __init__(self, configs: Iterable[NGramConfig]) -> None:
-        """Initialize the matcher.
+        """Initialize the matcher with weighted n-gram configurations.
 
         Args:
-            configs: N-gram configurations used to calculate and combine distances.
+            configs: N-gram sizes, weights and acceptance thresholds.
 
         Raises:
-            ValueError: If no configurations are supplied.
+            ValueError: If no n-gram configuration is provided.
         """
         self.configs = tuple(configs)
         if not self.configs:

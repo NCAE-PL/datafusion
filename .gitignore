@@ -60,9 +60,6 @@ report.xml
 # Scrapy stuff:
 .scrapy
 
-# Sphinx documentation
-docs/_build/
-
 # PyBuilder
 .pybuilder/
 target/
@@ -102,7 +99,7 @@ ENV/
 env.bak/
 venv.bak/
 
-# mkdocs documentation
+# Zensical documentation output
 /site
 
 # mypy
@@ -123,8 +120,6 @@ cython_debug/
 .vscode
 config.ini
 
-docs/build
-
 *.mo
 .DS_Store
 .ruff_cache
@@ -132,8 +127,10 @@ docs/build
 .kilocode
 .cursor
 .opencode
+openspec
 .graphify*
 graphify*
+.agents
 CLAUDE.md
 AGENTS.md
 

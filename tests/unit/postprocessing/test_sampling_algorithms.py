@@ -1,3 +1,5 @@
+"""Tests for sampling algorithms."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -11,6 +13,7 @@ from datafusion.postprocessing.helpers import sampling_algorithms as algorithms
 
 
 def make_config(**overrides: object) -> SamplingConfig:
+    """Build a sampling config with test defaults."""
     values: dict[str, Any] = {
         "strata_col": ["Rodzaj_budynku", "co_source"],
         "size_by_stratum": {"small": 0.5, "large": 0.4},
@@ -25,6 +28,7 @@ def make_config(**overrides: object) -> SamplingConfig:
 
 
 def frame() -> pd.DataFrame:
+    """Build a sampling fixture frame."""
     return pd.DataFrame(
         {
             "Rodzaj_budynku": ["small", "small", "large", "large", "large", "large"],
@@ -37,6 +41,7 @@ def frame() -> pd.DataFrame:
 
 
 def test_validate_sampling_frame_accepts_valid_frame_and_rejects_bad_values() -> None:
+    """Test validate sampling frame accepts valid frame and rejects bad values."""
     data = frame()
     algorithms.validate_sampling_frame(data, make_config())
 
@@ -62,6 +67,7 @@ def test_validate_sampling_frame_accepts_valid_frame_and_rejects_bad_values() ->
 
 
 def test_calculate_stratum_sample_sizes_uses_ceiling_and_census_threshold() -> None:
+    """Test calculate stratum sample sizes uses ceiling and census threshold."""
     allocation = algorithms.calculate_stratum_sample_sizes(
         frame(), ["Rodzaj_budynku", "co_source"], {"small": 0.5, "large": 0.4}, mssis=2
     ).set_index("Rodzaj_budynku")
@@ -81,6 +87,7 @@ def test_calculate_stratum_sample_sizes_uses_ceiling_and_census_threshold() -> N
 
 @pytest.mark.parametrize("method", ["lpm1", "lpm2"])
 def test_draw_stratified_sample_includes_census_and_design_columns(method: str) -> None:
+    """Test draw stratified sample includes census and design columns."""
     sample = algorithms.draw_stratified_lpm_sample(frame(), make_config(method=method))
 
     census = sample[sample["Rodzaj_budynku"] == "small"]
@@ -97,11 +104,13 @@ def test_draw_stratified_sample_includes_census_and_design_columns(method: str) 
 
 
 def write_external(tmp_path, contents: str, config: SamplingConfig | None = None) -> SamplingConfig:
+    """Write an external sample CSV and return its config."""
     (tmp_path / "sample.csv").write_text(contents)
     return config or make_config(use_external_sample=True, external_sample_file="sample.csv")
 
 
 def test_load_external_sample_assigns_probabilities_and_weights(tmp_path) -> None:
+    """Test load external sample assigns probabilities and weights."""
     config = write_external(tmp_path, "sampling_id,prob\n0,0.5\n2,1.0\n")
 
     sample = algorithms.load_external_sample(frame(), config, str(tmp_path))
@@ -126,12 +135,14 @@ def test_load_external_sample_assigns_probabilities_and_weights(tmp_path) -> Non
     ],
 )
 def test_load_external_sample_rejects_invalid_files(tmp_path, contents: str, message: str) -> None:
+    """Test load external sample rejects invalid files."""
     config = write_external(tmp_path, contents)
     with pytest.raises(algorithms.ExternalDataError, match=message):
         algorithms.load_external_sample(frame(), config, str(tmp_path))
 
 
 def test_load_external_sample_requires_every_stratum_and_existing_file(tmp_path) -> None:
+    """Test load external sample requires every stratum and existing file."""
     config = make_config(use_external_sample=True, external_sample_file="sample.csv")
     with pytest.raises(FileNotFoundError, match="there is no file"):
         algorithms.load_external_sample(frame(), config, str(tmp_path))
@@ -142,6 +153,7 @@ def test_load_external_sample_requires_every_stratum_and_existing_file(tmp_path)
 
 
 def test_get_sample_dispatches_to_external_or_lpm(tmp_path, monkeypatch) -> None:
+    """Test get sample dispatches to external or lpm."""
     config = write_external(tmp_path, "sampling_id,prob\n0,0.5\n2,1.0\n")
     external = algorithms.get_sample(frame(), config, str(tmp_path))
     assert set(external["sampling_method"]) == {"external_sample"}

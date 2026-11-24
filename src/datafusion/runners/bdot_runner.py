@@ -1,3 +1,5 @@
+"""Runner for importing BDOT building data."""
+
 import logging
 from pathlib import Path
 
@@ -19,7 +21,7 @@ _logger = logging.getLogger(__name__)
 
 
 class BDOTRunner(Runner):
-    """Run the BDOT import workflow with database connection settings."""
+    """Run the BDOT reader with the configured database connection."""
 
     def __init__(
         self,
@@ -31,17 +33,17 @@ class BDOTRunner(Runner):
 
         Args:
             config: BDOT reader configuration.
-            engine: SQLAlchemy engine used by the reader.
-            db_settings: Database settings passed to the BDOT reader.
+            engine: SQLAlchemy engine for database access.
+            db_settings: Database connection settings.
         """
         super().__init__(config, engine)
         self.db_settings = db_settings
 
     def run(self) -> None:
-        """Execute the configured BDOT reader.
+        """Run the BDOT reader with this runner's configuration and database.
 
-        Side Effects:
-            Imports and persists BDOT data through ``BDOTReader``.
+        Returns:
+            None: The reader's result is not returned.
         """
         BDOTReader(
             config=self.config,
@@ -51,13 +53,10 @@ class BDOTRunner(Runner):
 
 
 def bdot_run(config: Config) -> None:
-    """Create database dependencies and run the BDOT import.
+    """Run the BDOT import using the application configuration.
 
     Args:
-        config: Complete application configuration containing the BDOT section.
-
-    Side Effects:
-        Creates database settings and an engine, runs the BDOT import, and logs startup.
+        config: Loaded application configuration containing BDOT settings.
     """
     _logger.info("Running BDOT runner")
     engine = get_engine()
@@ -78,10 +77,10 @@ def bdot_run(config: Config) -> None:
     type=click.Path(exists=True, dir_okay=False),
 )
 def bdot_runner_cli(config: Path) -> None:
-    """Load application configuration and run the BDOT command.
+    """CLI entry point for the BDOT runner.
 
     Args:
-        config: Path to an existing configuration file supplied by Click.
+        config: Path to the configuration file.
     """
     if not isinstance(config, Path):
         config = Path(config)

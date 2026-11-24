@@ -1,3 +1,5 @@
+"""Tests for heat source analyzer."""
+
 from __future__ import annotations
 
 import pandas as pd
@@ -81,6 +83,7 @@ def _fixture_analyzer_input(*test_ids: int) -> pd.DataFrame:
 
 
 def test_estimate_apartment_count_uses_heated_area_column() -> None:
+    """Test estimate apartment count uses heated area column."""
     analyzer = HeatSourceAnalyzer(HeatSourceAnalysisParams(avg_apartment_area=51.9))
     group_df = pd.DataFrame([_row()])
 
@@ -88,6 +91,7 @@ def test_estimate_apartment_count_uses_heated_area_column() -> None:
 
 
 def test_extract_building_metadata_excludes_unused_ceeb_category_flags() -> None:
+    """Test extract building metadata excludes unused ceeb category flags."""
     analyzer = HeatSourceAnalyzer(HeatSourceAnalysisParams())
     excluded_column = "Garaż"
     preserved_column = "Rodzaj_budynku_A"
@@ -101,6 +105,7 @@ def test_extract_building_metadata_excludes_unused_ceeb_category_flags() -> None
 
 
 def test_estimate_apartment_count_prefers_reported_value() -> None:
+    """Test estimate apartment count prefers reported value."""
     analyzer = HeatSourceAnalyzer(HeatSourceAnalysisParams(avg_apartment_area=51.9))
     group_df = pd.DataFrame([_row(liczba_mieszkan=7)])
 
@@ -108,6 +113,7 @@ def test_estimate_apartment_count_prefers_reported_value() -> None:
 
 
 def test_estimate_apartment_count_for_non_multifamily_is_one() -> None:
+    """Test estimate apartment count for non multifamily is one."""
     analyzer = HeatSourceAnalyzer(HeatSourceAnalysisParams(avg_apartment_area=51.9))
     group_df = pd.DataFrame([_row(Rodzaj_budynku_A=SINGLE_FAMILY, pow_uzytkowa_ogrzewana=519.0)])
 
@@ -115,6 +121,7 @@ def test_estimate_apartment_count_for_non_multifamily_is_one() -> None:
 
 
 def test_run_limits_multifamily_devices_to_estimated_apartment_count() -> None:
+    """Test run limits multifamily devices to estimated apartment count."""
     analyzer = HeatSourceAnalyzer(HeatSourceAnalysisParams(avg_apartment_area=51.9))
     merged_df = pd.DataFrame([_row(), _row(), _row()])
 
@@ -130,6 +137,7 @@ def test_run_limits_multifamily_devices_to_estimated_apartment_count() -> None:
 
 
 def test_run_aggregates_selected_sources_after_limiting_to_apartments() -> None:
+    """Test run aggregates selected sources after limiting to apartments."""
     analyzer = HeatSourceAnalyzer(HeatSourceAnalysisParams(avg_apartment_area=51.9))
     merged_df = pd.DataFrame(
         [
@@ -149,6 +157,7 @@ def test_run_aggregates_selected_sources_after_limiting_to_apartments() -> None:
 
 
 def test_run_applies_separate_limits_for_co_and_cwu() -> None:
+    """Test run applies separate limits for co and cwu."""
     analyzer = HeatSourceAnalyzer(HeatSourceAnalysisParams(avg_apartment_area=51.9))
     merged_df = pd.DataFrame(
         [
@@ -171,6 +180,7 @@ def test_run_applies_separate_limits_for_co_and_cwu() -> None:
 
 
 def test_run_non_multifamily_uses_one_best_physical_device() -> None:
+    """Test run non multifamily uses one best physical device."""
     analyzer = HeatSourceAnalyzer(HeatSourceAnalysisParams())
     merged_df = pd.DataFrame(
         [
@@ -199,6 +209,7 @@ def test_run_non_multifamily_uses_one_best_physical_device() -> None:
 
 
 def test_remove_trash_pairs_removes_one_minimum_pair_per_iteration() -> None:
+    """Test remove trash pairs removes one minimum pair per iteration."""
     analyzer = HeatSourceAnalyzer(HeatSourceAnalysisParams(trash_threshold=0.25))
     pairs = pd.DataFrame(
         {
@@ -218,6 +229,7 @@ def test_remove_trash_pairs_removes_one_minimum_pair_per_iteration() -> None:
 
 
 def test_run_fixture_backed_simple_equipment_case_restores_missing_co_and_cwu() -> None:
+    """Test run fixture backed simple equipment case restores missing co and cwu."""
     analyzer = HeatSourceAnalyzer(HeatSourceAnalysisParams(avg_apartment_area=51.9))
     result = analyzer.run(_fixture_analyzer_input(1038))
 
@@ -229,6 +241,7 @@ def test_run_fixture_backed_simple_equipment_case_restores_missing_co_and_cwu() 
 
 
 def test_run_fixture_backed_simple_equipment_partial_fallback_fills_missing_co_or_cwu() -> None:
+    """Test run fixture backed simple equipment partial fallback fills missing co or cwu."""
     analyzer = HeatSourceAnalyzer(HeatSourceAnalysisParams(avg_apartment_area=51.9))
 
     for tid in (1039, 1040):
@@ -243,6 +256,7 @@ def test_run_fixture_backed_simple_equipment_partial_fallback_fills_missing_co_o
 
 
 def test_device_imputer_fixture_backed_cases_restore_missing_and_inconsistent_counts() -> None:
+    """Test device imputer fixture backed cases restore missing and inconsistent counts."""
     source_rows = _fixture_source_rows(1035, 1036, 1037, 1060, 1061)
     imputer = DeviceImputer(
         installed_devices_count_column="Liczba_zainstalowanych_źródeł_ciepła",
@@ -304,6 +318,7 @@ def test_device_imputer_fixture_backed_cases_restore_missing_and_inconsistent_co
 
 
 def test_klasy_creator_fixture_backed_cases_pivot_class_counts_by_address(mock_config: Config) -> None:
+    """Test klasy creator fixture backed cases pivot class counts by address."""
     klasy = _klasy_fixture()
 
     result = KlasyCreator(
@@ -336,6 +351,7 @@ def test_klasy_creator_fixture_backed_cases_pivot_class_counts_by_address(mock_c
 
 
 def test_ceeb_merger_fixture_backed_cases_only_attach_class_counts_to_boilers(mock_config: Config) -> None:
+    """Test ceeb merger fixture backed cases only attach class counts to boilers."""
     klasy = _klasy_fixture()
     class_counts = KlasyCreator(
         grouping_columns=mock_config.merge_config.ceeb_params.ceeb_summary,
@@ -390,6 +406,7 @@ def test_ceeb_merger_fixture_backed_cases_only_attach_class_counts_to_boilers(mo
 
 
 def test_run_fixture_backed_class_replacement_cases_collapse_old_boilers() -> None:
+    """Test run fixture backed class replacement cases collapse old boilers."""
     analyzer = HeatSourceAnalyzer(HeatSourceAnalysisParams(avg_apartment_area=51.9))
 
     result_1043 = analyzer.run(_fixture_analyzer_input(1043))
@@ -408,6 +425,7 @@ def test_run_fixture_backed_class_replacement_cases_collapse_old_boilers() -> No
 
 
 def test_run_fixture_backed_divice_dimension_cases_match_expected_source_pairs() -> None:
+    """Test run fixture backed divice dimension cases match expected source pairs."""
     analyzer = HeatSourceAnalyzer(HeatSourceAnalysisParams(avg_apartment_area=51.9))
 
     result_1045 = analyzer.run(_fixture_analyzer_input(1045))
@@ -473,6 +491,7 @@ def test_run_fixture_backed_divice_dimension_cases_match_expected_source_pairs()
 
 
 def test_collapse_secondary_sources_remaps_mapped_sources() -> None:
+    """Test collapse secondary sources remaps mapped sources."""
     analyzer = HeatSourceAnalyzer(HeatSourceAnalysisParams())
     df = pd.DataFrame(
         {
@@ -492,6 +511,7 @@ def test_collapse_secondary_sources_remaps_mapped_sources() -> None:
 
 
 def test_collapse_secondary_sources_empty_mapping_is_noop() -> None:
+    """Test collapse secondary sources empty mapping is noop."""
     analyzer = HeatSourceAnalyzer(HeatSourceAnalysisParams(source_collapse_mapping={}))
     df = pd.DataFrame({"heat_source_classified": ["fireplace", "oil_boiler"]})
 
@@ -501,6 +521,7 @@ def test_collapse_secondary_sources_empty_mapping_is_noop() -> None:
 
 
 def test_run_fireplace_collapses_to_old_boiler_in_output() -> None:
+    """Test run fireplace collapses to old boiler in output."""
     analyzer = HeatSourceAnalyzer(HeatSourceAnalysisParams())
     merged_df = pd.DataFrame(
         [

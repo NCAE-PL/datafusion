@@ -1,3 +1,5 @@
+"""Layer checker that detects layers by the share of non-background pixels."""
+
 import logging
 
 import numpy as np

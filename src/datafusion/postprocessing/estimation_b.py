@@ -1,8 +1,8 @@
-"""
-Estimation of non-residential zones in terms of area, fraction and heat demand. Estimation A and B are
-separated due to different calculation for non random weights, latent_area and inspection of results - non-residential
-were always problematic to estimate, because the presence high weights after calibration. Starting non random weights
-for non-residential are set to 1.
+"""Estimation of non-residential zones in terms of area, fraction and heat demand.
+
+Estimation A and B are separated due to different calculation for non random weights, latent_area and inspection
+of results - non-residential were always problematic to estimate, because the presence high weights after
+calibration. Starting non random weights for non-residential are set to 1.
 """
 
 from __future__ import annotations
@@ -33,8 +33,7 @@ from datafusion.utils.validation import require_columns
 
 
 class EstimationB:
-    """
-    Represent a the whole pipeline of estimation for non-residential building.
+    """Represent a the whole pipeline of estimation for non-residential building.
 
     Args:
         engine:
@@ -88,6 +87,13 @@ class EstimationB:
     """
 
     def __init__(self, engine: Engine, config: PostprocessingConfig, global_values: pd.DataFrame):
+        """Initialize EstimationB with database engine, config and global values.
+
+        Args:
+            engine: SQLAlchemy engine for database connection.
+            config: PostprocessingConfig instance.
+            global_values: DataFrame with global values.
+        """
         self.engine = engine
         self.config = config
         self.global_values = global_values
@@ -125,7 +131,7 @@ class EstimationB:
     # ───────── Read inputs ─────────
 
     def load_inputs(self) -> None:
-        """Load inputs
+        """Load inputs.
 
         Raises:
             ValueError: If dataframes are empty.
@@ -143,15 +149,13 @@ class EstimationB:
     # ───────── latent_area ─────────
 
     def compute_latent_area(self) -> None:
-        """
-        Compute latent area for operat and termo dataframes after validating inputs,
-        filtering by building types, and applying Kraków and ratio adjustments.
+        """Compute latent area for operat and termo dataframes.
 
-        Updates self.operat and self.termo with computed latent areas
-        and constructed strata.
+        Validates inputs, filters by building types, and applies Kraków and ratio adjustments. Updates
+        self.operat and self.termo with computed latent areas and constructed strata.
 
         Raises:
-            ValueError: If an empty data frame remains after filtering
+            ValueError: If an empty data frame remains after filtering.
         """
         operat_dataframe = self.operat_raw.copy()
         termo_dataframe = self.termo_raw.copy()
@@ -209,11 +213,10 @@ class EstimationB:
     # ───────── Global vectors ─────────
 
     def build_global_calibration_vectors(self) -> None:
-        """
-        Build calibration targets and corresponding wide-format design variables for area, heat and
-        gas based on global values and operat/termo data. Depending on the configuration, the following preparation for
-        calibration are performed: a area of hexagons, a area possessing or not a characteristic of heat_connected,
-        a area possessing or not a characteristic of gas_connected,
+        """Build calibration targets and wide-format design variables.
+
+        Calibration targets and design variables cover area, heat and gas based on global values and
+        operat/termo data (with possibility to use hexagons).
         """
         global_values_dataframe = self.global_values.copy()
 
@@ -407,10 +410,9 @@ class EstimationB:
     # ───────── Calibration of operat ─────────
 
     def calibrate_operat_and_build_super_global(self) -> None:
-        """
-        Calibrate operat weights by modified iterative proportional fittind and build super-global central-heating
-        area totals. Second object is estimand of heated area divided into building_type and heat_source. During the
-        procedure, tables summarizing the new weights are displayed.
+        """Calibrate operat weights by raking and build super-global area totals.
+
+        The second object is the estimand of heated area divided by building_type and heat_source.
         """
         operat_dataframe = self.operat.copy()
 
@@ -498,14 +500,10 @@ class EstimationB:
     # ───────── Final calibration termo + estimation ─────────
 
     def final_estimation(self) -> tuple[pd.DataFrame, pd.DataFrame]:
-        """
-        Perform final B domain-estimation based on calibration of thermo sample. Estimated are: usable_area,
-        yearly_heat_demand, heat source proportions, max_nominal_power, yearly_heat_water_demand,
-        yearly_cooling_demand. Usually base_nominal_power is set to 0.
+        """Perform final B domain estimation based on calibration of thermo sample.
 
-        Return:
-            Tuple of dataframe of estimated values prepared for for creating aggregates and dataframe containing
-            estimation of average value of various variables.
+        Estimated are: usable_area, yearly_heat_demand, heat source proportions, max_nominal_power,
+        yearly_heat_water_demand and yearly_cooling_demand. Usually base_nominal_power is set to 0.
         """
         termo_dataframe = self.termo.copy()
 
@@ -831,11 +829,14 @@ def run_estimation_b(
     config: PostprocessingConfig,
     global_values: pd.DataFrame,
 ) -> None:
-    """Run full Estimation B workflow: load inputs, calibrate, aggregate results, and save outputs to database.
+    """Run full Estimation B workflow.
+
+    Loads inputs, calibrates, aggregates results and saves outputs to database.
 
     Args:
-        config : PostprocessingConfig instance.
-        global_values : DataFrame with global values.
+        engine: SQLAlchemy engine for database connection.
+        config: PostprocessingConfig instance.
+        global_values: DataFrame with global values.
 
     Raises:
         ValueError: If global_values dataframe is empty.

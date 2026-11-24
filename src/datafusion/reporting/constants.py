@@ -1,3 +1,5 @@
+"""Constants for column, parameter, and sheet names used in building reports."""
+
 POW_UZYTKOWA_OGRZEWANA = "pow_uzytkowa_ogrzewana"
 BUD_UWZGLEDNIANY_POWYZEJ = "bud_uwzgledniany_powyzej"
 POW_POWYZEJ = "pow_powyzej"

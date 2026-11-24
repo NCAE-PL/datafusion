@@ -87,6 +87,7 @@ def generate_mock_inwentaryzacja(output_path: Path, engine: Engine, seed: int | 
 
 
 def main() -> None:
+    """Parse command-line arguments and generate a mock inventory workbook."""
     parser = argparse.ArgumentParser(description="Generate mock manual check result from building_inventory table")
     parser.add_argument(
         "terc_code",

@@ -1,3 +1,5 @@
+"""Tests for legacy merge cases."""
+
 from __future__ import annotations
 
 import pandas as pd
@@ -31,6 +33,7 @@ from tests.unit.legacy_case_mapping import (
 
 
 def test_legacy_case_mapping_tracks_direct_stage_and_unsupported_rows() -> None:
+    """Test legacy case mapping tracks direct stage and unsupported rows."""
     mapping = get_legacy_case_mapping().set_index("test_id")
 
     assert mapping.loc[1000, "legacy_label"] == "duplicated_by_dash"
@@ -40,6 +43,7 @@ def test_legacy_case_mapping_tracks_direct_stage_and_unsupported_rows() -> None:
 
 
 def test_street_standardization_uses_one_canonical_street_column() -> None:
+    """Test street standardization uses one canonical street column."""
     source = pd.DataFrame({"ulica": ["os. Zielone", "J. Nowaka", "ul. Lipowa"]})
 
     result = standardize_street_abbreviations(source, "ulica")
@@ -50,6 +54,7 @@ def test_street_standardization_uses_one_canonical_street_column() -> None:
 
 
 def test_street_patterns_normalize_only_supported_prefixes_and_number_suffixes() -> None:
+    """Test street patterns normalize only supported prefixes and number suffixes."""
     streets = pd.Series(["ul. Lipowa", "ulica Kwiatowa", "uliczna 1", "3-go Maja", "Park-go", "7 - tej"])
 
     normalized = streets.str.replace(StreetPatterns.ABBREVIATIONS, "", regex=True)
@@ -59,6 +64,7 @@ def test_street_patterns_normalize_only_supported_prefixes_and_number_suffixes()
 
 
 def test_legacy_case_mapping_contains_all_declared_cases() -> None:
+    """Test legacy case mapping contains all declared cases."""
     mapping = get_legacy_case_mapping()[["test_id", "legacy_label"]]
 
     assert mapping["test_id"].notna().all()
@@ -82,6 +88,7 @@ def test_legacy_case_mapping_contains_all_declared_cases() -> None:
 def test_duplicated_by_dash_covers_fixture_backed_legacy_patterns(
     test_id: int, bdot_dash: list[str], expected: list[object]
 ) -> None:
+    """Test duplicated by dash covers fixture backed legacy patterns."""
     source_rows = get_source_rows(test_id, normalize=True)
 
     result = duplicated_by_dash(
@@ -95,6 +102,7 @@ def test_duplicated_by_dash_covers_fixture_backed_legacy_patterns(
 
 
 def test_direct_legacy_address_helpers_cover_comma_dzialka_and_cases() -> None:
+    """Test direct legacy address helpers cover comma dzialka and cases."""
     source_rows = get_source_rows(1005, 1006, 1010, 1012, 1013, 1014, normalize=True)
 
     comma_result = duplicated_by_comma(
@@ -137,6 +145,7 @@ def test_direct_legacy_address_helpers_cover_comma_dzialka_and_cases() -> None:
 
 
 def test_dzialka_remover_removes_records_matching_street_column() -> None:
+    """Test dzialka remover removes records matching street column."""
     source = pd.DataFrame(
         {
             "ulica": ["Zwykła", "ROD Słoneczne", "Działka Leśna"],
@@ -150,6 +159,7 @@ def test_dzialka_remover_removes_records_matching_street_column() -> None:
 
 
 def test_dzialka_pattern_does_not_remove_the_broad_dz_abbreviation() -> None:
+    """Test dzialka pattern does not remove the broad dz abbreviation."""
     source = pd.DataFrame(
         {
             "ulica": ["Zwykła", "Zwykła", "Zwykła"],
@@ -164,6 +174,7 @@ def test_dzialka_pattern_does_not_remove_the_broad_dz_abbreviation() -> None:
 
 
 def test_direct_clean_address_helpers_cover_filter_slash_house_number_and_weight_adjustments() -> None:
+    """Test direct clean address helpers cover filter slash house number and weight adjustments."""
     mixed_numbers = pd.DataFrame({"numer_porzadkowy": ["1", "abc", "2A"]})
     filtered = filter_records_with_number(mixed_numbers, "numer_porzadkowy")
     assert filtered["numer_porzadkowy"].tolist() == ["1", "2A"]
@@ -202,6 +213,7 @@ def test_direct_clean_address_helpers_cover_filter_slash_house_number_and_weight
 
 
 def test_clean_street_name_handles_unprotected_and_protected_number_suffixes() -> None:
+    """Test clean street name handles unprotected and protected number suffixes."""
     source_rows = get_source_rows(1018, 1021, normalize=True)
 
     result = clean_street_name(
@@ -219,6 +231,7 @@ def test_clean_street_name_handles_unprotected_and_protected_number_suffixes() -
 
 
 def test_ceeb_cleaner_keeps_missing_standardized_address_number() -> None:
+    """Test ceeb cleaner keeps missing standardized address number."""
     cleaner = CeebCleaner(
         original_address_number_column="Numer_budynku",
         original_street_column="Ulica",
@@ -243,6 +256,7 @@ def test_ceeb_cleaner_keeps_missing_standardized_address_number() -> None:
 
 
 def test_clean_street_name_falls_back_to_flat_number_and_removes_remaining_na() -> None:
+    """Test clean street name falls back to flat number and removes remaining na."""
     source = pd.DataFrame(
         {
             "test_id": [1, 2, 3],
@@ -264,6 +278,7 @@ def test_clean_street_name_falls_back_to_flat_number_and_removes_remaining_na() 
 
 
 def test_address_cleaner_stage_cases_cover_number_suffix_and_slash_normalization(mock_config) -> None:
+    """Test address cleaner stage cases cover number suffix and slash normalization."""
     source_rows = get_source_rows(1022, 1034, normalize=True)
     cleaner_input = source_rows[
         [
@@ -291,6 +306,7 @@ def test_address_cleaner_stage_cases_cover_number_suffix_and_slash_normalization
 
 
 def test_address_cleaner_covers_remaining_fixture_backed_legacy_normalization_cases(mock_config) -> None:
+    """Test address cleaner covers remaining fixture backed legacy normalization cases."""
     source_rows = get_source_rows(
         1004,
         1008,
@@ -349,6 +365,7 @@ def test_address_cleaner_covers_remaining_fixture_backed_legacy_normalization_ca
 
 
 def test_remove_records_with_excessive_letters_discards_fixture_backed_case_1065() -> None:
+    """Test remove records with excessive letters discards fixture backed case 1065."""
     source_rows = get_source_rows(1065, normalize=True)
 
     result = remove_records_with_excessive_letters(source_rows[["test_id", "numer_porzadkowy"]], "numer_porzadkowy")
@@ -357,6 +374,7 @@ def test_remove_records_with_excessive_letters_discards_fixture_backed_case_1065
 
 
 def test_similarity_join_covers_fixture_backed_positive_and_negative_legacy_rows() -> None:
+    """Test similarity join covers fixture backed positive and negative legacy rows."""
     test_ids = (1028, 1029, 1030, 1031, 1032, 1033)
     building_data = prepare_data_to_join(
         get_building_rows(*test_ids)[["test_id", "id", "ulica", "numer_porzadkowy"]],

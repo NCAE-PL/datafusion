@@ -1,8 +1,8 @@
-"""
-Address Reader Module.
+"""Import address points from Geoportal WFS into the database.
 
-This module provides the AddressReader class for importing address point data
-from Geoportal WFS services into a PostGIS database.
+This module provides the ``AddressReader`` class, which fetches address
+point data from Geoportal WFS services and imports it into a PostGIS
+database through a staging table.
 """
 
 import logging
@@ -33,12 +33,10 @@ _GML_FILENAME_TEMPLATE = "address_points_page_{page_number:03d}.gml"
 
 
 class AddressReader(Reader):
-    """
-    Class for reading addresses from Geoportal.
+    """Reader importing address points from Geoportal WFS.
 
-    The aim of this class is to parse the open data from Geoportal and
-    import it into the database. It uses WFS (Web Feature Service) to fetch
-    address point data and imports it into a PostGIS database.
+    Fetches address point data over WFS (Web Feature Service) and imports
+    it into a PostGIS database via a staging table and normalization step.
     """
 
     def __init__(
@@ -48,8 +46,15 @@ class AddressReader(Reader):
         db_engine: Engine,
         db_settings: DBSettings,
     ) -> None:
-        """
-        Initialize AddressReader.
+        """Initialize the address reader and its collaborators.
+
+        Args:
+            config: Address configuration with the WFS URL, layer name,
+                and staging table details.
+            borders_config: Borders configuration used to import the
+                administrative boundary when it is missing.
+            db_engine: SQLAlchemy engine used for database access.
+            db_settings: Database settings passed to the OGR importer.
         """
         self.config = config
         self.borders_config = borders_config
@@ -62,16 +67,12 @@ class AddressReader(Reader):
         self.normalizer = AddressNormalizer(db_engine)
 
     def run(self) -> None:
-        """
-        Read data from Geoportal and write it to the database.
-        """
+        """Read address points from Geoportal and write them to the database."""
         _logger.info("Reading addresses...")
         self._import_address_points()
 
     def _import_address_points(self) -> None:
-        """
-        Import address points to database and normalize them.
-        """
+        """Import address points into the database and normalize them."""
         _logger.info(
             "Start processing address points from url %s using layer %s",
             self.config.url,
@@ -87,8 +88,21 @@ class AddressReader(Reader):
         )
 
     def _import_address_data_to_db(self, remove_staging_table: bool) -> int:
-        """
-        Import address points to database.
+        """Import fetched address points into the database.
+
+        Args:
+            remove_staging_table: Whether to drop the staging table after
+                its rows are appended to the main table.
+
+        Returns:
+            The import metadata id of the completed import.
+
+        Raises:
+            RuntimeError: If no address points were imported, or if the
+                import fails for an unexpected reason.
+            KeyError: If required staging columns are missing.
+            ValueError: If the fetched data is invalid.
+            OSError: If a GML page cannot be written or read.
         """
         with SessionContext(self.db_engine) as db:
             try:
@@ -156,13 +170,16 @@ class AddressReader(Reader):
                 raise RuntimeError(f"Failed to import address points from {self.config.url}: {e}") from None
 
     def _ensure_administrative_boundary(self) -> None:
-        """
-        Ensure an administrative boundary exists for the configured TERC.
+        """Ensure an administrative boundary exists for the configured TERC.
 
         The BBOX filter for the WFS query is derived from the
         administrative_boundary table. If no boundary exists for the TERC,
         the borders import runs first; if it still yields no boundary,
         an error is raised.
+
+        Raises:
+            RuntimeError: If the borders import produces no administrative
+                boundary for the configured TERC.
         """
         if get_wfs_bbox(self.db_engine, self.config.terc) is not None:
             return
@@ -184,11 +201,13 @@ class AddressReader(Reader):
             )
 
     def _import_gml_pages_to_staging_table(self, response_pages: list[bytes]) -> None:
-        """
-        Import GML content pages to a staging table using OGR.
+        """Import GML content pages to a staging table using OGR.
 
         The first page is imported with table replacement; subsequent pages
         are appended to the staging table.
+
+        Args:
+            response_pages: Raw GML payloads, one per fetched WFS page.
         """
         with TemporaryDirectory() as tmp_dir:
             tmp_dir_path = Path(tmp_dir)

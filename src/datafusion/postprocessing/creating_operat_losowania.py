@@ -1,7 +1,7 @@
-"""Module responsible for creation of sampling frame based on merged building and ceeb data.
+"""Create sampling frame based on merged building and CEEB data.
 
-Perform final cleaning procedure. Most of them aim to reduce data fragmentation, with a lower priority assigned to
-domestic hot water sources. One the most important procedure in that module is mapping building function to
+Performs final cleaning procedure. Most of them aim to reduce data fragmentation, with a lower priority assigned
+to domestic hot water sources. One the most important procedure in that module is mapping building function to
 building_type.
 """
 
@@ -47,10 +47,15 @@ logger = logging.getLogger(__name__)
 def read_inputs(engine: Engine) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Read inputs for creating_operat_losowania from database.
 
-    Raises:
-        ValueError if dataframe containing merged ceeb and bodt data (after heat analyzer module) is empty.
-    """
+    Args:
+        engine: SQLAlchemy engine for database connection.
 
+    Returns:
+        Tuple with revised inventory and non-merged BDOT dataframes.
+
+    Raises:
+        ValueError: If revised inventory is empty.
+    """
     revised_inventory = load_dataframe_from_db(engine, TABLE_HEAT_SOURCE_RESULT)
     non_merged_bdot = load_dataframe_from_db(engine, TABLE_NON_MERGED_BDOT)
 
@@ -66,7 +71,13 @@ def read_inputs(engine: Engine) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 def normalize_string(dataframe: pd.DataFrame, columns: Iterable[str], lowercase: bool = False) -> None:
-    """Normalize text columns by stripping whitespace and optionally converting to lowercase."""
+    """Normalize text columns by stripping whitespace and optionally converting to lowercase.
+
+    Args:
+        dataframe: Dataframe with columns to normalize.
+        columns: Columns to normalize.
+        lowercase: Whether to convert values to lowercase.
+    """
     for column in columns:
         if column in dataframe.columns:
             series = dataframe[column].astype(str).str.strip()
@@ -84,7 +95,11 @@ def normalize_string(dataframe: pd.DataFrame, columns: Iterable[str], lowercase:
 
 
 def apply_connectivity_flags(dataframe: pd.DataFrame) -> None:
-    """Perform correction of connectivity based on presence of district heat source (or gas source)"""
+    """Perform correction of connectivity based on presence of district heat source (or gas source).
+
+    Args:
+        dataframe: Dataframe updated in place with connectivity flags.
+    """
     if dataframe.empty:
         logger.warning("apply_connectivity_flags: dataframe is empty – nothing to do.")
         return
@@ -118,8 +133,9 @@ def make_a_subset_with_optional_solar_swap(
     solar_cwu_value: str,
     solar_replacement_value: str,
 ) -> pd.DataFrame:
-    """Create a subset of inventory records for declaration type 'A',
-    excluding public buildings, with an optional replacement of solar collectors by electric heating.
+    """Create a subset of inventory records for declaration type 'A'.
+
+    Public buildings are excluded, with an optional replacement of solar collectors by electric heating.
 
     Filtering is performed before any source replacement. Only records
     satisfying both conditions are retained:
@@ -267,12 +283,11 @@ def build_operat_b(
     threshold_b_ratio: float,
     float_tolerance: float,
 ) -> pd.DataFrame:
-    """
-    Build operat B from revised inventory, with special handling of declaration types, usable area adjustments
-    and removal of low-share (“trash”) hot water groups.
+    """Build operat B from revised inventory.
 
-    Removing trash zones work as same as in build_operat_a so it is based on replacemnet
-    hot water devices not removing records.
+    Uses special handling of declaration types, usable area adjustments, and removal of low-share ("trash") hot
+    water groups. Removing trash zones work as same as in build_operat_a so it is based on replacemnet hot
+    water devices not removing records.
 
     Args:
         revised_inventory : input CEEB-like inventory.
@@ -406,21 +421,19 @@ def assign_building_kind(
     by_general: dict[str, set[str]],
     by_specific: dict[str, set[str]],
 ) -> pd.DataFrame:
-    """
-    Like 'rodzaj_row':
-        first, the general mapping → sets the type
-        then, the specific mapping only where it’s still “inny”
-        then, the x_diff rule for B.
-    Additional rule (x_diff) is needed, because buidling with residential and non-residential function can be only
-    inference based on occurrence of records in both data sets.
+    """Assign building kind from general and specific mappings.
+
+    Like 'rodzaj_row': first the general mapping sets the type, then the specific mapping only where it is still
+    "inny", then the x_diff rule for B. Additional rule (x_diff) is needed, because building with residential
+    and non-residential function can be only inference based on occurrence of records in both data sets.
 
     Args:
-        operat : dataframe after replacement of low frequently cwu source and usable area correction, which
-            contain residential and non-residential buidling (merged build operat a and b).
-        operat_a : dataframe after build_operat_a.
-        operat_b : dataframe after build_operat_b.
-        by_general :
-        by_specific:
+        operat: Dataframe after replacement of low frequently cwu source and usable area correction, which
+            contain residential and non-residential building (merged build operat a and b).
+        operat_a: Dataframe after build_operat_a.
+        operat_b: Dataframe after build_operat_b.
+        by_general: Mapping of general function names to building kinds.
+        by_specific: Mapping of detailed function names to building kinds.
 
     Returns:
         Dataframe with assigned building_type.
@@ -486,8 +499,16 @@ def apply_kamienica_rules(
     kamienica_column: str,
     apply_over: set[str],
 ) -> None:
-    """Apply tenement house rules if enabled in config. This is remainder of presence building year in data, which is
-    not open source data.
+    """Apply tenement house rules if enabled in config.
+
+    This is remainder of presence building year in data, which is not open source data.
+
+    Args:
+        dataframe: Dataframe updated in place with tenement house assignments.
+        enabled: Whether to apply the rules.
+        monument_column: Column marking monuments.
+        kamienica_column: Column marking tenement houses.
+        apply_over: Building kinds the rules apply to.
     """
     if not enabled:
         return
@@ -521,7 +542,8 @@ def run_creating_operat_losowania(
     """Build sampling operat (A + B + non-merged BDOT), apply rules, and save to database.
 
     Args:
-        config : PostprocessingConfig instance.
+        engine: SQLAlchemy engine for database connection.
+        config: PostprocessingConfig instance.
     """
     thresholds = config.thresholds
 

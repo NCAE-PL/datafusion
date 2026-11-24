@@ -1,3 +1,5 @@
+"""Shared type aliases."""
+
 RGBA_T = tuple[int, int, int, int]
 RGB_T = tuple[int, int, int]
 

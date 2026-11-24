@@ -1,3 +1,5 @@
+"""Shared pytest fixtures for the DataFusion test suite."""
+
 import logging
 
 import pytest
@@ -32,11 +34,20 @@ logger = logging.getLogger(__name__)
 
 
 def get_test_engine(mock_database_settings: DBSettings) -> Engine:
+    """Create a SQLAlchemy engine for the test database.
+
+    Args:
+        mock_database_settings: Database settings holding the connection string.
+
+    Returns:
+        Engine connected to the test database.
+    """
     return create_engine(mock_database_settings.connection_string)
 
 
 @pytest.fixture
 def test_session(mock_database_settings) -> Session:
+    """Provide a SQLAlchemy session bound to the test database."""
     session_maker = sessionmaker(autocommit=False, autoflush=False, bind=get_test_engine(mock_database_settings))
     session = session_maker()
     try:
@@ -47,6 +58,7 @@ def test_session(mock_database_settings) -> Session:
 
 @pytest.fixture
 def mock_config() -> Config:
+    """Provide an application configuration built from mock values."""
     return Config(
         global_config=GlobalConfig(**GLOBAL_CONFIG),
         bdot=BDOTConfig(**BDOT_CONFIG),
@@ -62,4 +74,5 @@ def mock_config() -> Config:
 
 @pytest.fixture
 def mock_database_settings() -> DBSettings:
+    """Provide database settings loaded from the test environment."""
     return DBSettings()

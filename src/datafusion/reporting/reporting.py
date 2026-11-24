@@ -1,3 +1,5 @@
+"""Generate building reports from database data and an Excel parameters template."""
+
 import logging
 
 import numpy as np
@@ -56,20 +58,18 @@ def _warn_if_connectivity_is_all_false(data: pd.DataFrame, terc: str) -> None:
 
 
 class ReportError(Exception):
-    """Indicate that report data failed a reporting-specific validation."""
-
-    pass
+    """Raised when report data fails validation or consistency checks."""
 
 
 class Reporting:
-    """Create an extended building report from database data and workbook parameters as xlsx file."""
+    """Generate a building report for a configured TERC area."""
 
     def __init__(self, config: GlobalConfig, db_engine: Engine) -> None:
-        """Initialize report generation.
+        """Initialize the reporting service with configuration and a database engine.
 
         Args:
-            config: Global configuration containing the TERC code and optional output folder.
-            db_engine: SQLAlchemy engine used to execute report queries.
+            config: Global configuration providing the TERC and output folder.
+            db_engine: SQLAlchemy engine used to query building data.
         """
         self.config = config
         self.db_engine = db_engine
@@ -99,8 +99,7 @@ class Reporting:
         return extended_data
 
     def _create_buildings_report(self) -> pd.DataFrame:
-        """
-        Calculation and processing buildings' dataframe.
+        """Calculation and processing buildings' dataframe.
 
         Returns:
             DataFrame: extended building data.
@@ -174,8 +173,7 @@ class Reporting:
         return data
 
     def _fetch_from_db(self, func_name: str) -> pd.DataFrame:
-        """
-        Execute SQL query to fetch data from database.
+        """Execute SQL query to fetch data from database.
 
         Args:
             func_name: Name of the SQL function to call
@@ -193,26 +191,16 @@ class Reporting:
         df_funkcja_ogolna: pd.DataFrame,
         params: dict[str, int | float],
     ) -> pd.DataFrame:
-        """Calculate report fields by joining building data with function mappings.
+        """Fill dataframe with customized data.
 
         Args:
-            city_data: Building records returned by the database query.
-            df_funkcja_szczegolowa: Detailed-function mapping table.
-            df_funkcja_ogolna: General-function mapping table.
-            params: Thresholds and coefficients read from the parameter worksheet.
+            city_data: DataFrame with buildings fetched from the database.
+            df_funkcja_szczegolowa: Mapper for the detailed function (funkcja szczegółowa).
+            df_funkcja_ogolna: Mapper for the general function (funkcja ogólna).
+            params: Input parameters loaded from the template.
 
         Returns:
-            Building records extended with heated-area and network-connection indicators.
-
-        Raises:
-            ReportError: If joining the detailed-function mapping creates duplicate building identifiers.
-            KeyError: If a required column or parameter is missing.
-            ZeroDivisionError: If floor-count data contain scalar zero values in an execution path that raises on
-                division.
-
-        Note:
-            The condition treating a heated-area percentage equal to ``0.4`` as sufficient for inclusion is embedded
-            directly in the code. Verify whether this value should be a named workbook parameter.
+            DataFrame with the updated building data.
         """
         df = pd.merge(
             city_data.astype({FUNKCJA_OGOLNA: str}),

@@ -1,3 +1,10 @@
+"""Import CEEB heating-source data from CSV/Excel files.
+
+This module provides the ``CEEBReader`` class, which reads the configured
+CEEB class and device files, validates them against the expected schema,
+and stores them in the database.
+"""
+
 import logging
 from pathlib import Path
 
@@ -23,8 +30,8 @@ _logger = logging.getLogger(__name__)
 class CEEBReader(Reader):
     """Read, validate, normalize, and persist configured CEEB class and device files.
 
-    This class is responsible for reading CEEB data from specified file paths,
-    validating the data schema, and saving the data to the database.
+    Reads CEEB data from the configured file paths, validates the data
+    schema, and saves the data to the database.
     """
 
     def __init__(
@@ -33,33 +40,22 @@ class CEEBReader(Reader):
         engine: Engine,
         db_settings: DBSettings,
     ) -> None:
-        """Initializes the CEEBReader.
+        """Initialize the CEEB reader.
 
         Args:
-            config (CEEBConfig): Configuration for CEEB data processing.
-            engine (Engine): SQLAlchemy engine for connecting to the database.
-            db_settings (DBSettings): Database settings for the connection.
+            config: Configuration for CEEB data processing.
+            engine: SQLAlchemy engine for connecting to the database.
+            db_settings: Database settings for the connection.
         """
         self.config = config
         self.db_settings = db_settings
         self.engine = engine
 
     def run(self) -> None:
-        """Import configured CEEB class and device datasets.
+        """Run the CEEB reading process.
 
-        This method orchestrates the reading of CEEB data from the configured
-        file paths, processes it, and saves it to the database.
-
-        Side Effects:
-            Creates import metadata, reads and validates two input files, replaces their destination tables, and logs
-            progress.
-
-        Raises:
-            Exception: Propagates file-reading, validation, metadata, and database errors.
-
-        Note:
-            Destination tables are written with ``if_exists="replace"``. Verify that replacing data for all TERC codes
-            is intended when importing a single configured area.
+        Reads the CEEB class and device files from the configured paths,
+        processes them, and saves them to the database.
         """
         _logger.info("Running CEEB reader.")
         self._import_id = self._get_import_id()
@@ -68,10 +64,10 @@ class CEEBReader(Reader):
         _logger.info("CEEB reader done.")
 
     def _get_import_id(self) -> int:
-        """Retrieves the import ID for the current CEEB import session.
+        """Get the import id for the current CEEB import session.
 
         Returns:
-            int: The import ID for the current import session.
+            The import id for the current import session.
         """
         _logger.info("Getting meta obj")
         meta_obj = self.get_meta_obj(
@@ -83,19 +79,18 @@ class CEEBReader(Reader):
         return meta_obj.id
 
     def _run_single_data(self, file_path: str, table_name: str) -> None:
-        """Processes a single data file, validates its schema, and saves it to the database.
+        """Process a single data file and save it to the database.
 
-        This method reads a CSV file from the specified path, validates its
-        structure against the expected schema, adds metadata columns,
-        and saves the DataFrame to the corresponding database table.
+        Reads a CSV file from the given path, validates its structure
+        against the expected schema, adds metadata columns, and saves the
+        DataFrame to the corresponding database table.
 
         Args:
-            file_path (str): The file path of the CSV data to process.
-            table_name (str): The name of the database table where data will be saved.
+            file_path: Path of the CSV data file to process.
+            table_name: Name of the database table where data is saved.
 
         Raises:
             ValueError: If the DataFrame does not conform to the expected schema.
-
         """
         _logger.info(f"Running CEEB for {table_name=} ...")
         ceeb_df = self.read_from_file(Path(file_path))
@@ -106,11 +101,11 @@ class CEEBReader(Reader):
         self._save_dataframe_to_db(ceeb_df, table_name)
 
     def _save_dataframe_to_db(self, df: pd.DataFrame, table_name: str) -> None:
-        """Saves a DataFrame to the specified database table.
+        """Save a DataFrame to the given database table.
 
         Args:
-            df (pd.DataFrame): The DataFrame to save.
-            table_name (str): The name of the table to save data into.
+            df: DataFrame to save.
+            table_name: Name of the table to save data into.
         """
         _logger.info("Saving data to database")
         df.to_sql(
@@ -123,23 +118,17 @@ class CEEBReader(Reader):
 
     @staticmethod
     def read_from_file(file_path: Path) -> pd.DataFrame:
-        """Reads a CSV or Excel file into a DataFrame.
+        """Read a CSV or Excel file into a DataFrame.
+
+        Excel files are read directly; other files are treated as CSV with
+        an auto-detected delimiter. Boolean, string, and renamed variant
+        columns are normalized to the expected representation.
 
         Args:
-            file_path (Path): Input file. Excel readers are selected for ``.xlsx`` and ``.xls``; all other suffixes are
-                treated as CSV.
+            file_path: Path to the CSV or Excel file to read.
 
         Returns:
-            Parsed data with configured Boolean columns converted to nullable Boolean dtype, possible string columns
-            converted to object dtype, and known column-name variants normalized.
-
-        Raises:
-            OSError: If the input file cannot be opened.
-            ValueError: If pandas cannot parse the file or convert a Boolean column.
-            Exception: Propagates delimiter-detection and spreadsheet-engine errors.
-
-        Side Effects:
-            Reads the input file and logs progress.
+            DataFrame containing the data from the file.
         """
         _logger.info("Reading from file %s", file_path)
 

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "datafusion"
 version = "0.1.0"
-authors = [{ name = "IDEA NCBJ", email = "office@idea.edu.pl" }]
+authors = [{ name = "NCAE PSE", email = "ncae@pse.pl" }]
 description = "Tool for integrating climate data"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -45,22 +45,7 @@ dev = [
     "ruff>=0.15.0",
 ]
 
-docs = [
-    "sphinx",
-    #    "sphinx-intl",
-    "sphinx_rtd_theme",
-    "sphinxcontrib-napoleon",
-    "sphinx-autoapi",
-    "sphinxcontrib-httpdomain",
-    "sphinxcontrib-openapi",
-    "sphinxcontrib-redoc",
-    #    #"sphinxcontrib-sqlalchemy",
-    "sphinxcontrib-sadisplay",
-    "sphinxcontrib-images",
-    "sphinxcontrib-plantuml",
-    "myst-parser",
-    "sphinx_book_theme",
-]
+docs = ["mkdocstrings-python", "zensical>=0.0.74,<0.1"]
 
 [project.scripts]
 bdot = "datafusion.runners.bdot_runner:bdot_runner_cli"
@@ -82,14 +67,19 @@ include = ["datafusion*"]
 
 [tool.setuptools.package-data]
 datafusion = ["resources/*.xlsx", "resources/*.json", "gui/*.qss"]
-"datafusion.vendor.lpm_sampling" = ["LICENSE", "PROVENANCE.md", "CHANGELOG.md", "VENDOR.md"]
+"datafusion.vendor.lpm_sampling" = [
+    "LICENSE",
+    "PROVENANCE.md",
+    "CHANGELOG.md",
+    "VENDOR.md",
+]
 
 
 [tool.ruff]
 # Start with all rules enabled, then customize
 lint.ignore = ["B905"]
-lint.select = ["E", "F", "I", "B", "Q", "N", "W", "UP", "YTT"]
-# C = complexity, D = docstring, S = security
+lint.select = ["E", "F", "I", "B", "Q", "N", "W", "UP", "YTT", "D"]
+# C = complexity, S = security
 line-length = 120
 target-version = "py312"
 
@@ -97,3 +87,6 @@ target-version = "py312"
 quote-style = "double"
 indent-style = "space"
 docstring-code-format = true
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"

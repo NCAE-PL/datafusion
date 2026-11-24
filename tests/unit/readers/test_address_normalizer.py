@@ -1,3 +1,5 @@
+"""Tests for the address normalizer."""
+
 from typing import Any
 from unittest.mock import Mock
 

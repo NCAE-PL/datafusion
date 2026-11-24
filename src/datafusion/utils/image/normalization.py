@@ -1,3 +1,5 @@
+"""Normalize image colors against a palette of known layer colors."""
+
 import numpy as np
 from PIL import Image
 
@@ -14,13 +16,15 @@ def normalize_rgba_array(
     max_error: np.uint8 | None = None,
     background_rgba: RGBA_T = BACKGROUND_RGBA,
 ) -> np.ndarray:
-    """Normalize colors of KIUT layers to fit documentation values
+    """Normalize colors of KIUT layers to fit documentation values.
 
     Args:
         arr (np.ndarray): array representing image (height,width,channels_no[4]):
                           red, green, blue, alpha
+        layer_to_color (dict[LayerNames, RGBA_T]): mapping of layer names to their expected RGBA color.
         max_error (int, optional): Above the limit it is treated as an outlier.
                                         Defaults to 10.
+        background_rgba (RGBA_T, optional): Color used for background and outlier pixels.
 
     Returns:
         np.ndarray: Normalized ndarray. The same size as the input `arr`
@@ -59,6 +63,17 @@ def normalize_image(
     max_error: int = 255,
     background_rgba=BACKGROUND_RGBA,
 ):
+    """Normalize the colors of an image using the KIUT layer palette.
+
+    Args:
+        image: Image to normalize.
+        layer_to_color: Mapping of layer names to their expected RGBA color.
+        max_error: Maximum color distance before a pixel is treated as an outlier.
+        background_rgba: Color used for background and outlier pixels.
+
+    Returns:
+        Normalized image.
+    """
     image = image.convert("RGBA")
     arr = np.array(image)
     normarr = normalize_rgba_array(arr, layer_to_color, max_error, background_rgba)

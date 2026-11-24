@@ -1,3 +1,5 @@
+"""Tests for the OGR caller."""
+
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -56,6 +58,7 @@ _EXPECTED_N_ROWS: int = 40009
 
 @pytest.fixture
 def ogr(mock_config: Config) -> OgrCaller:
+    """Build an OgrCaller from the mocked BDOT config."""
     table_name = f"{mock_config.bdot.tmp_table_schema}.{mock_config.bdot.tmp_table_name}"
     return OgrCaller(
         table_name=table_name,
@@ -71,6 +74,7 @@ def test_ogr_caller(
     mock_database_settings: DBSettings,
     bdot_endpoint_available: None,
 ) -> None:
+    """Test that OGR imports the BDOT layer into the database."""
     test_engine = get_test_engine(mock_database_settings)
     with TemporaryDirectory() as tmp_dir:
         assert bdot_reader.config.url is not None
@@ -94,6 +98,7 @@ def test_ogr_caller_omits_source_layer_when_disabled(
     monkeypatch: pytest.MonkeyPatch,
     mock_database_settings: DBSettings,
 ) -> None:
+    """Test that the source layer flag is omitted when disabled."""
     captured_commands: list[list[str]] = []
 
     def run(command: list[str], **kwargs: object) -> SimpleNamespace:

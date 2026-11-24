@@ -57,7 +57,7 @@ def spatial_balance(pi: ArrayLike, coords: ArrayLike, selected: ArrayLike, *, ch
     chunk : int
         Rows of the frame processed per block, to bound memory at O(chunk * n).
 
-    Returns
+    Returns:
     -------
     float
         B, or ``nan`` if nothing is selected.

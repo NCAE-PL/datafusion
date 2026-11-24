@@ -1,3 +1,11 @@
+"""Import gmina administrative borders from PRG into the database.
+
+This module provides the ``BordersReader`` class, which fetches gmina
+boundary features from the Panstwowy Rejestr Granic (PRG) WFS service,
+loads them through a staging table with OGR, and normalizes them into the
+administrative boundary table.
+"""
+
 import logging
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -20,43 +28,42 @@ _logger = logging.getLogger(__name__)
 
 
 class BordersReader(Reader):
-    """Import municipality boundaries from the Polish National Register of Boundaries."""
+    """Reader importing gmina borders from Panstwowy Rejestr Granic (PRG)."""
 
     def __init__(
         self,
         config: BordersConfig,
         db_settings: DBSettings,
         engine: Engine,
-    ):
-        """Initialize the boundary reader.
+    ) -> None:
+        """Initialize the borders reader.
 
         Args:
-            config: WFS, staging-table, temporary-directory, and TERC configuration.
+            config: Borders configuration with the WFS URL, layer name,
+                TERC filter, and staging table details.
             db_settings: Database settings passed to the OGR importer.
-            engine: SQLAlchemy engine used for metadata and boundary persistence.
+            engine: SQLAlchemy engine used for database access.
         """
         self.config = config
         self.db_settings = db_settings
         self.engine = engine
 
     def run(self) -> None:
-        """Import configured administrative boundaries into the database.
-
-        Side Effects:
-            Downloads boundary data, writes staging and destination tables, commits the transaction, and logs progress.
-
-        Raises:
-            Exception: Propagates WFS, filesystem, OGR, and database errors after transaction rollback.
-        """
+        """Import the configured PRG gmina borders into the database."""
         _logger.info("Reading borders")
         self._import_gmina_borders()
         _logger.info("Finished reading borders")
 
     def _import_gmina_borders(self, remove_staging_table: bool = False) -> None:
-        """This function is responsible for importing borders from Państwowy Rejestr Granic on the gmina level.
+        """Import gmina-level borders from Panstwowy Rejestr Granic.
 
         Args:
-            remove_staging_table (bool, optional): Flag to remove staging table from database. Defaults to False.
+            remove_staging_table: Whether to drop the staging table after
+                the normalized rows are inserted. Defaults to False.
+
+        Raises:
+            Exception: Any error raised while fetching or normalizing the
+                boundaries, after rolling back the transaction.
         """
         _logger.info("START")
         _logger.info("Process administrative boundaries.")
@@ -107,18 +114,21 @@ class BordersReader(Reader):
         timeout: int,
         terc: str | None = None,
     ) -> None:
-        """
-        This functino import raw data from Państwowy Rejestr Granic.
-        Args:
-            url (str): URL for the open data source
-            table_name (str): Name of the table to which the data will be imported.
-            table_schema (str): Name of the table to which the data will be imported.
-            tmp_dir_root (str): Path to the temporary directory.
-            layer_name (str): Name of the layer frow which the data will be imported.
-            wfs_version (str): WFS version of the WFS service
-            timeout (int): Timeout in seconds.
-            terc (str | None): TERC code to filter by (e.g., "0207011").
+        """Fetch raw gmina boundaries from PRG WFS into a staging table.
 
+        Args:
+            url: URL of the PRG WFS service.
+            table_name: Name of the staging table receiving the OGR import.
+            table_schema: Schema of the staging table.
+            tmp_dir_root: Directory under which the temporary GML file is saved.
+            layer_name: WFS layer from which boundaries are fetched.
+            wfs_version: Version string of the WFS service.
+            timeout: Request timeout in seconds.
+            terc: Optional TERC code used to filter the WFS request
+                (e.g., "0207011").
+
+        Raises:
+            KeyError: If the requested layer is not advertised by the service.
         """
         _logger.info("Starting importing gmina boundaries")
         _logger.debug("WFS_version %s", wfs_version)
@@ -157,12 +167,13 @@ class BordersReader(Reader):
 
     @staticmethod
     def _build_terc_filter(terc: str) -> str:
-        """
-        Build OGC Filter XML for filtering by TERC code.
+        """Build an OGC filter XML string filtering by TERC code.
+
         Args:
-            terc (str): TERC code (e.g., "0207011")
+            terc: TERC code (e.g., "0207011").
+
         Returns:
-            str: OGC Filter XML string
+            OGC Filter XML string matching the ``jpt_kod_je`` property.
         """
         pattern = f"{terc[:6]}*{terc[6]}" if len(terc) >= 7 else f"{terc}*"
 
@@ -184,12 +195,12 @@ class BordersReader(Reader):
 
     @staticmethod
     def _process_boundaries_normalization(db: Session, raw_table: Table, import_id: int) -> None:
-        """
-        This function performs boundaries normalization
+        """Normalize raw staging rows into administrative boundaries.
+
         Args:
-            db (Session): Database session object.
-            raw_table (Table): Raw table to process.
-            import_id (int): Id of the imported boundaries.
+            db: Open database session used for the insert.
+            raw_table: Reflected staging table holding the raw OGR import.
+            import_id: Import metadata id stamped onto the inserted rows.
         """
         # fmt: off
         stm = select(

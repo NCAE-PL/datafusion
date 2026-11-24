@@ -1,3 +1,5 @@
+"""Integration tests for the CEEB pipeline."""
+
 import pandas as pd
 
 from datafusion.configs.config import Config
@@ -17,6 +19,12 @@ def test_ceeb_run(
     mock_config: Config,
     mock_database_settings: DBSettings,
 ) -> None:
+    """Verify the CEEB reader stores devices and classes matching the mock files.
+
+    Args:
+        mock_config: Application configuration built from mock values.
+        mock_database_settings: Database settings for the test database.
+    """
     test_engine = get_test_engine(mock_database_settings)
     ceeb_reader = CEEBReader(
         config=mock_config.ceeb,

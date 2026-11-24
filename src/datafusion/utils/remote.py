@@ -1,3 +1,5 @@
+"""Helper for downloading remote content with retries."""
+
 import logging
 
 import requests
@@ -14,6 +16,14 @@ _logger = logging.getLogger(__name__)
     retry_on_exception=lambda exception: isinstance(exception, (ConnectionError,)),
 )  # TODO implement retry_call to use dynamic params https://pypi.org/project/retry/
 def get_content_from_remote(url: str):
+    """Download content from a URL, retrying on connection errors.
+
+    Args:
+        url: Address of the remote resource.
+
+    Returns:
+        Response body as bytes.
+    """
     _logger.debug("Send request to %s.", url)
 
     response = requests.get(url, timeout=TIMEOUT)

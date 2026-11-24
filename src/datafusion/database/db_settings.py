@@ -1,3 +1,5 @@
+"""Database configuration loaded from environment variables."""
+
 from dotenv import load_dotenv
 from pydantic import field_validator
 from pydantic_settings import BaseSettings
@@ -6,6 +8,17 @@ load_dotenv()
 
 
 class DBSettings(BaseSettings):
+    """Database connection settings loaded from the environment.
+
+    Attributes:
+        POSTGRES_HOST: PostgreSQL server host.
+        POSTGRES_DB: PostgreSQL database name.
+        POSTGRES_USER: PostgreSQL user name.
+        POSTGRES_PASSWORD: PostgreSQL password.
+        POSTGRES_PORT: PostgreSQL server port.
+        DB_SRID: Spatial reference system identifier for local datasets.
+    """
+
     POSTGRES_HOST: str = ""
     POSTGRES_DB: str = ""
     POSTGRES_USER: str = ""
@@ -32,6 +45,8 @@ class DBSettings(BaseSettings):
     """
 
     class Config:
+        """Configuration for Pydantic settings behavior."""
+
         _case_sensitive = True
 
     @field_validator(
@@ -62,6 +77,7 @@ class DBSettings(BaseSettings):
 
     @property
     def connection_string(self) -> str:
+        """Return the SQLAlchemy connection string for PostgreSQL."""
         return (
             f"postgresql+psycopg2://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}@"
             f"{self.POSTGRES_HOST}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"

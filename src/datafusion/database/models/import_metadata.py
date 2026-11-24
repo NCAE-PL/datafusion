@@ -1,3 +1,5 @@
+"""ORM model recording metadata about data imports."""
+
 import datetime
 
 from sqlalchemy import Column, DateTime, Integer, String
@@ -8,13 +10,12 @@ from datafusion.database.models.base_class import Base
 
 
 class ImportMetadata(Base):
-    """Represent metadata recorded for a database import.
+    """Metadata about a single data import, including its timestamp.
 
-    The model stores the target table name, the import timestamp, and additional nested JSON metadata.
-
-    Note:
-        The timestamp default is evaluated when this module is imported because ``datetime.datetime.now()`` is called
-        in the column declaration. Verify whether each inserted row should instead receive its own insertion time.
+    Attributes:
+        table_name: Name of the table the import populated.
+        import_datetime_utc: UTC timestamp of the import.
+        meta: Additional import metadata stored as JSON.
     """
 
     __tablename__ = "import_metadata"

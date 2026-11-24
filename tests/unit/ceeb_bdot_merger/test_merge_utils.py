@@ -1,3 +1,5 @@
+"""Tests for merge utils."""
+
 from __future__ import annotations
 
 import pandas as pd
@@ -21,6 +23,7 @@ from tests.unit.legacy_case_mapping import get_building_rows
 
 
 def test_merge_building_non_living_does_not_chain_join_through_intermediate_building() -> None:
+    """Test merge building non living does not chain join through intermediate building."""
     data = pd.DataFrame(
         [
             {"id": 1, "bdot_key": "A", "functional": "office", "addr_distance": 0.0, "geom": "POINT (0 0)"},
@@ -56,6 +59,7 @@ def test_merge_building_non_living_does_not_chain_join_through_intermediate_buil
 
 
 def test_merge_building_non_living_merges_all_rows_within_address_distance_threshold() -> None:
+    """Test merge building non living merges all rows within address distance threshold."""
     data = pd.DataFrame(
         [
             {"id": 1, "bdot_key": "A", "functional": "office", "addr_distance": 0.0, "geom": "POINT (0 0)"},
@@ -86,6 +90,7 @@ def test_merge_building_non_living_merges_all_rows_within_address_distance_thres
 
 
 def test_merge_building_does_not_merge_rows_from_different_functional_groups() -> None:
+    """Test merge building does not merge rows from different functional groups."""
     data = pd.DataFrame(
         [
             {"id": 1, "bdot_key": "A", "functional": "office", "addr_distance": 0.0, "geom": "POINT (0 0)"},
@@ -114,6 +119,7 @@ def test_merge_building_does_not_merge_rows_from_different_functional_groups() -
 
 
 def test_merge_building_does_not_merge_rows_from_different_addresses() -> None:
+    """Test merge building does not merge rows from different addresses."""
     data = pd.DataFrame(
         [
             {"id": 1, "bdot_key": "akacjowa_10", "functional": "office", "addr_distance": 0.0, "geom": "POINT (0 0)"},
@@ -142,6 +148,7 @@ def test_merge_building_does_not_merge_rows_from_different_addresses() -> None:
 
 
 def test_merge_building_non_living_keeps_only_address_row_when_address_geometry_is_invalid() -> None:
+    """Test merge building non living keeps only address row when address geometry is invalid."""
     data = pd.DataFrame(
         [
             {"id": 1, "bdot_key": "A", "functional": "office", "addr_distance": 0.0, "geom": None},
@@ -180,6 +187,7 @@ def test_merge_building_non_living_keeps_only_address_row_when_address_geometry_
 
 
 def test_split_non_living_complex_rows_merges_within_threshold() -> None:
+    """Test split non living complex rows merges within threshold."""
     group = pd.DataFrame(
         [
             {"id": 1, "geom": "POINT (0 0)", "addr_distance": 0.0},
@@ -197,6 +205,7 @@ def test_split_non_living_complex_rows_merges_within_threshold() -> None:
 
 
 def test_split_non_living_complex_rows_keeps_only_address_row_when_geometry_is_invalid() -> None:
+    """Test split non living complex rows keeps only address row when geometry is invalid."""
     group = pd.DataFrame(
         [
             {"id": 1, "geom": None, "addr_distance": 0.0},
@@ -215,6 +224,7 @@ def test_split_non_living_complex_rows_keeps_only_address_row_when_geometry_is_i
 
 
 def test_split_non_living_complex_rows_none_beyond_threshold_are_not_merged() -> None:
+    """Test split non living complex rows none beyond threshold are not merged."""
     group = pd.DataFrame(
         [
             {"id": 1, "geom": "POINT (0 0)", "addr_distance": 0.0},
@@ -233,6 +243,7 @@ def test_split_non_living_complex_rows_none_beyond_threshold_are_not_merged() ->
 
 
 def test_split_non_living_complex_rows_none_geometry_treated_as_infinite_distance() -> None:
+    """Test split non living complex rows none geometry treated as infinite distance."""
     group = pd.DataFrame(
         [
             {"id": 1, "geom": "POINT (0 0)", "addr_distance": 0.0},
@@ -256,6 +267,7 @@ def test_split_non_living_complex_rows_none_geometry_treated_as_infinite_distanc
 
 
 def test_find_addr_type_splits_by_address_building_type() -> None:
+    """Test find addr type splits by address building type."""
     group = pd.DataFrame(
         [
             {"id": 1, "functional": "office", "addr_distance": 0.0},
@@ -271,6 +283,7 @@ def test_find_addr_type_splits_by_address_building_type() -> None:
 
 
 def test_find_addr_type_uses_min_addr_distance_as_address_building() -> None:
+    """Test find addr type uses min addr distance as address building."""
     group = pd.DataFrame(
         [
             {"id": 1, "functional": "warehouse", "addr_distance": 5.0},
@@ -291,6 +304,7 @@ def test_find_addr_type_uses_min_addr_distance_as_address_building() -> None:
 
 
 def test_divide_inw_bdot_excluded_rows_get_inventory_no_and_unknown_status() -> None:
+    """Test divide inw bdot excluded rows get inventory no and unknown status."""
     data = pd.DataFrame(
         [
             {"id": 1, "detail": "excluded_type", "ulica": "Dluga", "numer": "1"},
@@ -314,6 +328,7 @@ def test_divide_inw_bdot_excluded_rows_get_inventory_no_and_unknown_status() -> 
 
 
 def test_divide_inw_bdot_fixture_backed_case_1064_excludes_non_inventory_building() -> None:
+    """Test divide inw bdot fixture backed case 1064 excludes non inventory building."""
     data = get_building_rows(1064)
 
     result = divide_inw_bdot(
@@ -335,6 +350,7 @@ def test_divide_inw_bdot_fixture_backed_case_1064_excludes_non_inventory_buildin
 
 
 def test_divide_inw_bdot_included_rows_get_address_key() -> None:
+    """Test divide inw bdot included rows get address key."""
     data = pd.DataFrame(
         [
             {"id": 1, "detail": "normal", "ulica": "Dluga", "numer": "1"},
@@ -361,6 +377,7 @@ def test_divide_inw_bdot_included_rows_get_address_key() -> None:
 
 
 def test_conditional_split_building_single_key_goes_to_ready() -> None:
+    """Test conditional split building single key goes to ready."""
     data = pd.DataFrame(
         [
             {"id": 1, "bdot_key": "A", "functional": "office", "addr_distance": 0.0, "geom": "POINT (0 0)"},
@@ -383,6 +400,7 @@ def test_conditional_split_building_single_key_goes_to_ready() -> None:
 
 
 def test_conditional_split_building_living_groups_stay_in_living() -> None:
+    """Test conditional split building living groups stay in living."""
     data = pd.DataFrame(
         [
             {"id": 1, "bdot_key": "A", "functional": "apartment", "addr_distance": 0.0, "geom": "POINT (0 0)"},
@@ -405,6 +423,7 @@ def test_conditional_split_building_living_groups_stay_in_living() -> None:
 
 
 def test_conditional_split_building_non_living_groups_stay_in_non_living() -> None:
+    """Test conditional split building non living groups stay in non living."""
     data = pd.DataFrame(
         [
             {"id": 1, "bdot_key": "A", "functional": "office", "addr_distance": 0.0, "geom": "POINT (0 0)"},
@@ -427,6 +446,7 @@ def test_conditional_split_building_non_living_groups_stay_in_non_living() -> No
 
 
 def test_conditional_split_building_mixed_functional_types_get_non_join_status() -> None:
+    """Test conditional split building mixed functional types get non join status."""
     data = pd.DataFrame(
         [
             {"id": 1, "bdot_key": "A", "functional": "office", "addr_distance": 0.0, "geom": "POINT (0 0)"},
@@ -455,6 +475,7 @@ def test_conditional_split_building_mixed_functional_types_get_non_join_status()
 
 
 def test_create_pyszny_bdot_combines_all_parts() -> None:
+    """Test create pyszny bdot combines all parts."""
     ready = pd.DataFrame([{"id": 1, "status": STATUS_TO_JOIN}])
     living = pd.DataFrame([{"id": 2, "status": STATUS_TO_JOIN}])
     nonliving = pd.DataFrame([{"id": 3, "status": STATUS_TO_JOIN}])
@@ -469,6 +490,7 @@ def test_create_pyszny_bdot_combines_all_parts() -> None:
 
 
 def test_create_pyszny_bdot_excluded_rows_keep_inventory_no() -> None:
+    """Test create pyszny bdot excluded rows keep inventory no."""
     ready = pd.DataFrame(columns=["id", "status"])
     living = pd.DataFrame(columns=["id", "status"])
     nonliving = pd.DataFrame(columns=["id", "status"])
@@ -480,6 +502,7 @@ def test_create_pyszny_bdot_excluded_rows_keep_inventory_no() -> None:
 
 
 def test_create_pyszny_bdot_empty_parts() -> None:
+    """Test create pyszny bdot empty parts."""
     empty = pd.DataFrame(columns=["id", "status"])
     excluded = pd.DataFrame(columns=["id"])
 

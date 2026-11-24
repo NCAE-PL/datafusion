@@ -1,7 +1,4 @@
-"""
-Module with function used in assign_termo_class for imputation unknown values - parameters of building which
-cannot be evaluate during visual inventory. Imputation is made in block of the same pattern of missing data.
-"""
+"""Mixed k-nearest-neighbours imputation in the style of VIM::kNN."""
 
 import numpy as np
 import pandas as pd
@@ -21,8 +18,8 @@ def vim_knn_impute(
     tie_break: str = "deterministic",  # "random" | "deterministic"
     seed: int | None = None,
 ) -> pd.DataFrame:
-    """
-    Mixed k-NN in the style of VIM::kNN:
+    """Impute missing values with mixed k-NN in the style of VIM::kNN.
+
     - Distance: Gower distance over distance_variables (default = variables).
     - Numerics: min–max scaling; imputation = weighted mean.
     - Categoricals: weighted majority vote.
@@ -86,27 +83,24 @@ def vim_knn_impute(
     random_generator = np.random.default_rng(seed) if tie_break == "random" else None
 
     def gower_distance_to_all(row_index: int, donor_indices: np.ndarray) -> np.ndarray:
-        """
-         Calculate Gower distances between a target observation and donor observations.
+        """Calculate Gower distances between a target observation and donor observations.
 
-         The distance is computed using available (non-missing) values across
-         numeric and categorical distance variables:
-         - Numeric variables: normalized absolute differences using min-max ranges.
-         - Categorical variables: binary dissimilarity (0 for equal values, 1 otherwise).
+        The distance is computed using available (non-missing) values across numeric and categorical distance
+        variables:
+            - Numeric variables: normalized absolute differences using min-max ranges.
+            - Categorical variables: binary dissimilarity (0 for equal values, 1 otherwise).
 
-         Variables missing in either observation are excluded from the distance
-         calculation. If no comparable variables are available, the distance
-         defaults to 1.0.
+        Variables missing in either observation are excluded from the distance calculation. If no comparable
+        variables are available, the distance defaults to 1.0.
 
-         Args:
+        Args:
             row_index: Positional index of the target observation in all_data.
             donor_indices: Positional indices of candidate donor observations.
 
         Returns:
-            np.ndarray: Gower distances between the target observation and each
-            donor, in the same order as donor_indices.
+            np.ndarray: Gower distances between the target observation and each donor, in the same order as
+            donor_indices.
         """
-
         donors_count = len(donor_indices)
         if donors_count == 0:
             return np.array([], dtype=float)

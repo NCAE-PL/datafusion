@@ -1,3 +1,5 @@
+"""Legacy CEEB case fixtures mapping old test labels to pipeline stages."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -24,6 +26,8 @@ SOURCE_RENAME_MAP = {
 
 @dataclass(frozen=True)
 class LegacyCaseMapping:
+    """Map a legacy test case to its classification and notes."""
+
     test_id: int
     legacy_label: str
     classification: CaseClassification
@@ -373,11 +377,13 @@ def _load_buildings() -> pd.DataFrame:
 
 
 def get_legacy_case_mapping() -> pd.DataFrame:
+    """Return the legacy case mapping as a DataFrame."""
     mapping = pd.DataFrame([case.__dict__ for case in LEGACY_CASE_MAPPINGS])
     return mapping
 
 
 def get_source_rows(*test_ids: int, normalize: bool = False) -> pd.DataFrame:
+    """Return source rows for the given test ids, optionally normalized."""
     rows = _load_sources().loc[_load_sources()["test_id"].isin(test_ids)].copy()
     if normalize:
         rows = rows.rename(columns=SOURCE_RENAME_MAP)
@@ -385,10 +391,12 @@ def get_source_rows(*test_ids: int, normalize: bool = False) -> pd.DataFrame:
 
 
 def get_building_rows(*test_ids: int) -> pd.DataFrame:
+    """Return building rows for the given test ids."""
     return _load_buildings().loc[_load_buildings()["test_id"].isin(test_ids)].copy().reset_index(drop=True)
 
 
 def build_operat_fixture(*test_ids: int) -> pd.DataFrame:
+    """Build a merged operat fixture for the given test ids."""
     source_rows = get_source_rows(*test_ids, normalize=True)
     building_rows = get_building_rows(*test_ids)
     merged = source_rows.merge(building_rows, on="test_id", how="left", suffixes=("", "_building"))

@@ -154,11 +154,13 @@ QCheckBox:focus {
 }
 
 /* Terminal styling */
+/* Note: terminal font is set programmatically in gui_runner._apply_terminal_font
+   via QFontDatabase.systemFont(FixedFont), because Qt style sheets do not
+   reliably resolve CSS-style font fallback lists. */
 QPlainTextEdit#terminal {
     background-color: var(--terminal-bg);
     color: var(--terminal-text);
     border: 1px solid var(--terminal-border);
     border-radius: 6px;
     padding: 6px 10px;
-    font-family: Menlo, Monaco, 'Courier New', monospace;
 }

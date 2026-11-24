@@ -1,3 +1,5 @@
+"""Abstract interface for map layer checkers."""
+
 from abc import ABC, abstractmethod
 from typing import TypeVar
 
@@ -13,13 +15,13 @@ class LayerChecker(ABC):
 
     @abstractmethod
     def get_existing_layers(self, array: np.ndarray) -> ExistingLayers:
-        """Return layers detected in an image array.
+        """Return the layers detected in the given RGBA array.
 
         Args:
-            array: Image data to analyze.
+            array (np.ndarray): RGBA array to analyze.
 
         Returns:
-            Detected layer identifiers.
+            ExistingLayers: Layers detected in the array.
         """
         pass
 

@@ -33,11 +33,13 @@ def read_global_inputs(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Read inputs from database.
 
+    Args:
+        engine: SQLAlchemy engine for database connection.
+
     Returns:
         Tuple which contain two dataframes: bdot_frame and sampling_frame. Sampling frame contains additional
         information about usage of residential building for non-residential functionality.
     """
-
     bdot_frame = load_dataframe_from_db(engine, TABLE_PROCESSED_BDOT)
     sampling_frame = load_dataframe_from_db(engine, TABLE_OPERAT_LOSOWANIA)
 
@@ -55,6 +57,18 @@ def read_global_inputs(
 
 
 def distinct_by_key(dataframe: pd.DataFrame, key: str) -> pd.DataFrame:
+    """Return rows distinct by key keeping the first occurrence.
+
+    Args:
+        dataframe: Input dataframe.
+        key: Column used for deduplication.
+
+    Returns:
+        Dataframe without duplicated key values.
+
+    Raises:
+        KeyError: If the key column is missing.
+    """
     if dataframe.empty:
         _logger.warning("distinct_by_key: dataframe is empty – returning empty frame.")
         return dataframe.copy()
@@ -64,15 +78,15 @@ def distinct_by_key(dataframe: pd.DataFrame, key: str) -> pd.DataFrame:
 
 
 def validate_taxonomy(config: dict | None) -> None:
-    """
-    Validate taxonomy section in config, checking for duplicated or conflicting
-    categorical mappings across taxonomy subsections.
+    """Validate taxonomy section in config.
+
+    Check for duplicated or conflicting categorical mappings across taxonomy subsections.
 
     Args:
-        config : configuration dictionary possibly containing a taxonomy.
+        config: Configuration dictionary possibly containing a taxonomy.
 
     Raises:
-        ValueError if conflicting mappings are detected.
+        ValueError: If conflicting mappings are detected.
     """
     if not isinstance(config, dict):
         return
@@ -98,24 +112,17 @@ def validate_taxonomy(config: dict | None) -> None:
 
 
 def assign_building_kind_from_specific(dataframe: pd.DataFrame, config: dict | None = None) -> pd.Series:
-    """
-    Assign 'Rodzaj_budynku' from 'funkcja_szczegolowa_budynku' as in config.yaml:
-      taxonomy.mieszkalne:
-         wielorodzinny: [ ... ]
-         jednorodzinny: [ ... ]
-      taxonomy.by_specific:
-         handlowy: [ ... ]
-         biuro: [ ... ]
-         przemysł: [ ... ]
-         ...
-    Priority: first residential, then by_specific, and by default "inny".
+    """Assign building kind from detailed building function.
+
+    Map 'funkcja_szczegolowa_budynku' to 'Rodzaj_budynku' using taxonomy mappings from config (mieszkalne and
+    by_specific sections). Priority: first residential, then by_specific, and by default "inny".
 
     Args:
-        dataframe: dataframe which contains column named funkcja_szczegolowa_budynku.
-        config: dictionary containded information about mapping rules.
+        dataframe: Dataframe which contains column named funkcja_szczegolowa_budynku.
+        config: Dictionary containing information about mapping rules.
 
     Returns:
-
+        Series with assigned building kind per row.
     """
     if dataframe.empty:
         _logger.warning("assign_building_kind_from_specific: dataframe is empty – returning empty Series.")
@@ -190,6 +197,16 @@ def assign_building_kind_from_specific(dataframe: pd.DataFrame, config: dict | N
 
 
 def boolean_to_label(series: pd.Series, label_true: str, label_false: str) -> pd.Series:
+    """Map boolean series values to labels.
+
+    Args:
+        series: Boolean series to map.
+        label_true: Label assigned to True values.
+        label_false: Label assigned to False values.
+
+    Returns:
+        Series with mapped labels.
+    """
     series_copy = series.copy()
     result = pd.Series(pd.NA, index=series_copy.index, dtype="object")
     result[series_copy] = label_true
@@ -237,7 +254,6 @@ def prepare_bdot_frame(
         Returns an empty DataFrame if the input is empty or no records
         remain after filtering.
     """
-
     if bdot_frame.empty:
         _logger.warning("prepare_bdot_frame: input BDOT is empty – returning empty.")
         return bdot_frame.copy()
@@ -278,7 +294,7 @@ def prepare_sampling_frame(
 ) -> pd.DataFrame:
     """Prepare the sampling frame for further postprocessing.
 
-    Filters records based on general building function and sampling type, pplies additional filters defined in
+    Filters records based on general building function and sampling type, applies additional filters defined in
     the postprocessing configuration, assigns the building type 'inny', and calculates the latent area.
 
     Only records satisfying both conditions are retained:
@@ -376,7 +392,6 @@ def aggregate_flag(dataframe: pd.DataFrame, flag_column: str) -> pd.DataFrame:
         Returns an empty DataFrame with columns ['type', 'count', 'area']
         if the input dataframe is empty.
     """
-
     if dataframe.empty:
         _logger.warning("aggregate_flag: dataframe is empty – returning empty summary.")
         return pd.DataFrame(columns=["type", "count", "area"])
@@ -402,7 +417,14 @@ def aggregate_flag(dataframe: pd.DataFrame, flag_column: str) -> pd.DataFrame:
 
 
 def transform_to_long(dataframe) -> pd.DataFrame:
-    """Transform data frame to long format."""
+    """Transform aggregated frame to long format.
+
+    Args:
+        dataframe: Wide dataframe with 'type', 'count' and 'area' columns.
+
+    Returns:
+        Dataframe in long format with 'global_par' and 'global_value' columns.
+    """
     key_column = dataframe.columns[0]
 
     dataframe = dataframe.melt(
@@ -417,16 +439,14 @@ def calculate_global_values(feature_columns: list[str], source_dataframes: list[
     """Calculate population values based on given tables and features.
 
     Tables should be disjoint in terms of data - each subsequent table contains new information compared to the
-    previous ones.
+    previous ones. Returns a dataframe in long format with aggregated information from tables based on features.
 
     Args:
-        feature_columns: which varaible should be aggregated for creating population totals as targets for calibration
-            procedure.
-        source_dataframes: dataframe which will be used to calculate totals. Dataframes need to be disjoint in terms
-            of population coverage.
+        feature_columns: List of flag columns to aggregate.
+        source_dataframes: List of disjoint source dataframes.
 
     Returns:
-        Dataframe in long format with aggregated information from tables based on features.
+        Dataframe in long format with aggregated global values.
     """
     results = []
 

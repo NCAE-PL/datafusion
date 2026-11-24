@@ -1,3 +1,5 @@
+"""Runner for importing administrative border data."""
+
 import logging
 from pathlib import Path
 
@@ -19,7 +21,7 @@ _logger = logging.getLogger(__name__)
 
 
 class BordersRunner(Runner):
-    """Run the administrative-boundary import workflow."""
+    """Run the borders reader with the configured database connection."""
 
     def __init__(
         self,
@@ -27,21 +29,21 @@ class BordersRunner(Runner):
         engine: Engine,
         db_settings: DBSettings,
     ) -> None:
-        """Initialize the boundary runner.
+        """Initialize the borders runner.
 
         Args:
-            config: Administrative-boundary reader configuration.
-            engine: SQLAlchemy engine used by the reader.
-            db_settings: Database settings passed to the OGR importer.
+            config: Borders reader configuration.
+            engine: SQLAlchemy engine for database access.
+            db_settings: Database connection settings.
         """
         super().__init__(config, engine)
         self.db_settings = db_settings
 
     def run(self) -> None:
-        """Execute the configured administrative-boundary reader.
+        """Run the borders reader with this runner's configuration and database.
 
-        Side Effects:
-            Imports and persists administrative boundaries through ``BordersReader``.
+        Returns:
+            None: The reader's result is not returned.
         """
         BordersReader(
             config=self.config,
@@ -51,13 +53,10 @@ class BordersRunner(Runner):
 
 
 def import_borders(config: Config) -> None:
-    """Create database dependencies and import administrative boundaries.
+    """Import administrative borders using the application configuration.
 
     Args:
-        config: Complete application configuration containing the boundaries section.
-
-    Side Effects:
-        Creates database settings and an engine, runs the boundary import, and logs startup.
+        config: Loaded application configuration containing borders settings.
     """
     _logger.info("Importing borders with config")
 
@@ -78,10 +77,10 @@ def import_borders(config: Config) -> None:
     type=click.Path(exists=True, dir_okay=False),
 )
 def import_borders_cli(config: Path) -> None:
-    """Load application configuration and run the boundary import command.
+    """CLI entry point for the borders importer.
 
     Args:
-        config: Path to an existing configuration file supplied by Click.
+        config: Path to the configuration file.
     """
     if not isinstance(config, Path):
         config = Path(config)

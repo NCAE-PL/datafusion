@@ -1,3 +1,5 @@
+"""Tests for reporting."""
+
 import logging
 from pathlib import Path
 from typing import cast
@@ -75,6 +77,7 @@ def test_warn_if_connectivity_is_all_false(
 ) -> None:
     # setup_logging() disables propagation for the datafusion logger, hiding
     # these records from caplog's root handler when the full suite is loaded.
+    """Test warn if connectivity is all false."""
     monkeypatch.setattr(logging.getLogger("datafusion"), "propagate", True)
 
     with caplog.at_level(logging.WARNING, logger="datafusion.reporting.reporting"):
@@ -92,6 +95,7 @@ def test_get_data_from_db_warns_for_all_false_connectivity(
     caplog: pytest.LogCaptureFixture,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """Test get data from db warns for all false connectivity."""
     monkeypatch.setattr(logging.getLogger("datafusion"), "propagate", True)
     reporting = Reporting(
         config=GlobalConfig(terc="1234567"),
@@ -138,6 +142,7 @@ def test_run_returns_empty_dataframe_when_report_has_no_rows(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
+    """Test run returns empty dataframe when report has no rows."""
     monkeypatch.setattr(logging.getLogger("datafusion"), "propagate", True)
     reporting = _make_reporting(output_folder=tmp_path)
     monkeypatch.setattr(reporting, "_create_buildings_report", pd.DataFrame)
@@ -151,6 +156,7 @@ def test_run_returns_empty_dataframe_when_report_has_no_rows(
 
 
 def test_run_writes_non_empty_report_to_terc_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test run writes non empty report to terc directory."""
     reporting = _make_reporting(output_folder=tmp_path)
     report_data = pd.DataFrame({"id": [42], "value": [3.5]})
     monkeypatch.setattr(reporting, "_create_buildings_report", lambda: report_data)
@@ -166,6 +172,7 @@ def test_run_writes_non_empty_report_to_terc_directory(tmp_path: Path, monkeypat
 def test_create_buildings_report_reads_template_and_passes_inputs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """Test create buildings report reads template and passes inputs."""
     reporting = _make_reporting()
     city_data = pd.DataFrame({"id": [1]})
     expected_result = pd.DataFrame({"id": [1], "calculated": [True]})
@@ -198,6 +205,7 @@ def test_create_buildings_report_reads_template_and_passes_inputs(
 
 
 def test_get_parameters_from_template_reads_bundled_workbook() -> None:
+    """Test get parameters from template reads bundled workbook."""
     reporting = _make_reporting()
 
     params = reporting.get_parameters_from_template()
@@ -210,6 +218,7 @@ def test_get_parameters_from_template_reads_bundled_workbook() -> None:
 
 
 def test_fetch_from_db_queries_configured_terc(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test fetch from db queries configured terc."""
     reporting = _make_reporting()
     expected_data = pd.DataFrame({"id": [1]})
     read_sql = MagicMock(return_value=expected_data)
@@ -242,6 +251,7 @@ def _make_city_data() -> pd.DataFrame:
 
 
 def test_get_extended_buildings_data_computes_areas_and_connection_categories() -> None:
+    """Test get extended buildings data computes areas and connection categories."""
     reporting = _make_reporting()
     city_data = _make_city_data()
     general_mapping = pd.DataFrame(
@@ -273,6 +283,7 @@ def test_get_extended_buildings_data_computes_areas_and_connection_categories() 
 
 
 def test_get_extended_buildings_data_raises_for_duplicate_ids() -> None:
+    """Test get extended buildings data raises for duplicate ids."""
     reporting = _make_reporting()
     city_data = _make_city_data()
     city_data.loc[1, "id"] = city_data.loc[0, "id"]

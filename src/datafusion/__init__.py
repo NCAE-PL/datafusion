@@ -1,3 +1,5 @@
+"""DataFusion data integration platform."""
+
 from importlib.resources import files
 from pathlib import Path
 

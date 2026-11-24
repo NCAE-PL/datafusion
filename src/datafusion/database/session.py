@@ -1,3 +1,5 @@
+"""Database engine, session management, and session context utilities."""
+
 import logging
 from collections.abc import Iterator
 
@@ -15,22 +17,12 @@ _logger = logging.getLogger(__name__)
 
 
 def get_engine() -> Engine:
+    """Return the module-level SQLAlchemy engine."""
     return _engine
 
 
 def get_session() -> Iterator[Session]:
-    """Yield a database session and close it after use.
-
-    Yields:
-        A session created by the module-level session factory.
-
-    Side Effects:
-        Opens a database session and closes it when iteration ends or an exception leaves the generator.
-
-    Note:
-        This function does not commit or roll back transactions. Callers must verify and implement the required
-        transaction handling.
-    """
+    """Yield a database session and close it when finished."""
     global _session_maker
     session = _session_maker()
     try:
@@ -92,13 +84,15 @@ class SessionContext:
             self._session = _session_maker()
 
     def __enter__(self) -> Session:
-        """
-        Return the managed database session.
-
-        Returns:
-            The session created during initialization.
-        """
+        """Return the managed database session."""
         return self._session
 
     def __exit__(self, exc_type, exc_val, exc_tb):
+        """Close the managed session when leaving the context.
+
+        Args:
+            exc_type: Type of the exception that caused the exit, if any.
+            exc_val: The exception instance that caused the exit, if any.
+            exc_tb: Traceback of the exception that caused the exit, if any.
+        """
         self._session.close()

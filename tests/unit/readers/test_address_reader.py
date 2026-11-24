@@ -1,3 +1,5 @@
+"""Tests for the AddressReader."""
+
 from typing import Any
 
 import pytest
@@ -47,6 +49,7 @@ class _FakeBordersReader:
 
 @pytest.fixture
 def fake_borders_reader(monkeypatch: pytest.MonkeyPatch) -> list[_FakeBordersReader]:
+    """Replace BordersReader with a fake recording instantiations."""
     _FakeBordersReader.instances = []
     monkeypatch.setattr(
         "datafusion.readers.address_reader.address_reader.BordersReader",

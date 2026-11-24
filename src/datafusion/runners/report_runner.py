@@ -1,3 +1,5 @@
+"""Runner for generating datafusion reports."""
+
 import logging
 from pathlib import Path
 
@@ -12,13 +14,10 @@ _logger = logging.getLogger(__name__)
 
 
 def run_report(config: Config) -> None:
-    """Generate the configured building report.
+    """Generate reports using the application configuration.
 
     Args:
-        config: Complete application configuration containing global reporting settings.
-
-    Side Effects:
-        Creates a database engine and runs ``Reporting``, which may query the database and write an Excel workbook.
+        config: Loaded application configuration containing global settings.
     """
     Reporting(
         config=config.global_config,
@@ -34,10 +33,10 @@ def run_report(config: Config) -> None:
     type=click.Path(exists=True, dir_okay=False),
 )
 def run_report_cli(config: Path) -> None:
-    """Load application configuration and run report generation.
+    """CLI entry point for the report runner.
 
     Args:
-        config: Path to an existing YAML configuration file supplied by Click.
+        config: Path to the configuration file.
     """
     config = Config.from_yml(Path(config))
     run_report(config)

@@ -1,3 +1,10 @@
+"""Import BDOT10k topographic data into the database.
+
+This module provides the ``BDOTReader`` class, which downloads BDOT archive
+files, extracts the configured GML layer, loads it through a staging table
+with OGR, and appends the transformed records to the BDOT table.
+"""
+
 import logging
 from io import BytesIO
 from pathlib import Path
@@ -23,7 +30,7 @@ _logger = logging.getLogger(__name__)
 
 
 class BDOTReader(Reader):
-    """Import BDOT10k building data from a ZIP archive into the database."""
+    """Reader importing BDOT10k topographic data into the database."""
 
     def __init__(
         self,
@@ -34,8 +41,9 @@ class BDOTReader(Reader):
         """Initialize the BDOT reader.
 
         Args:
-            config: BDOT source, staging-table, layer, geometry, and column-mapping configuration.
-            engine: SQLAlchemy engine used for metadata and data persistence.
+            config: BDOT configuration with the download URL, layer name,
+                and column mappings.
+            engine: SQLAlchemy engine used for database access.
             db_settings: Database settings passed to the OGR importer.
         """
         self.config = config
@@ -43,18 +51,11 @@ class BDOTReader(Reader):
         self.engine = engine
 
     def run(self) -> None:
-        """Download, stage, transform, and persist BDOT building data.
+        """Import the configured BDOT layers into the database.
 
-        Side Effects:
-            Creates import metadata, downloads and extracts the configured archive, writes a staging table, appends
-            transformed records to the BDOT table, commits the transaction, and logs progress.
-
-        Raises:
-            Exception: Propagates network, ZIP, OGR, SQLAlchemy, and database errors.
-
-        Note:
-            Unlike the boundary reader, this method does not explicitly roll back the session when transformation or
-            commit fails. Verify whether cleanup is guaranteed by the session context manager.
+        Downloads and extracts each configured archive, imports the selected
+        layers through a temporary table, and appends the transformed records
+        to the BDOT table.
         """
         _logger.info("Running BDOT reader")
         _logger.info("Getting meta data")
@@ -86,7 +87,14 @@ class BDOTReader(Reader):
         session: Session,
         import_id: int,
         raw_table: Table,
-    ):
+    ) -> None:
+        """Append staging table rows to the BDOT10k table.
+
+        Args:
+            session: Open database session used for the insert.
+            import_id: Import metadata id stamped onto the inserted rows.
+            raw_table: Reflected staging table holding the raw OGR import.
+        """
         _logger.debug("Appending bdot data")
         jsonized_cols = [
             column(col.name)
@@ -110,6 +118,19 @@ class BDOTReader(Reader):
         session.execute(ins, {placeholder: import_id})
 
     def _fetch_layer(self, content: BinaryIO, tmp_dir: Path) -> Path | None:
+        """Extract the configured layer file from a BDOT archive.
+
+        Args:
+            content: Binary stream of the downloaded ZIP archive.
+            tmp_dir: Directory into which the layer file is extracted.
+
+        Returns:
+            Path to the extracted layer file.
+
+        Raises:
+            ValueError: If the archive does not contain exactly one file
+                matching the configured layer name.
+        """
         _logger.info("Fetching layer from %s", tmp_dir)
         with ZipFile(content) as _zip:
             building_xmls = [file for file in _zip.infolist() if self.config.layer_name in file.filename]
@@ -120,7 +141,12 @@ class BDOTReader(Reader):
             filepath = _zip.extract(building_xml.filename, path=tmp_dir)
         return Path(filepath)
 
-    def _get_raw_bdot_data(self, table_name: str):
+    def _get_raw_bdot_data(self, table_name: str) -> None:
+        """Download the BDOT archive and load it into the staging table.
+
+        Args:
+            table_name: Fully qualified staging table name used by OGR.
+        """
         _logger.info("Getting raw BDOT data %s", table_name)
         with TemporaryDirectory() as tmp_dir:
             _logger.debug("Using temporary directory: %s", tmp_dir)

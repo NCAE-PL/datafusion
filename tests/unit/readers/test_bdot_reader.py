@@ -1,3 +1,5 @@
+"""Tests for the BDOT reader."""
+
 import xml.etree.ElementTree as ET
 from io import BytesIO
 from pathlib import Path
@@ -9,6 +11,7 @@ from tests.utils import compare_xmls
 
 
 def test_bdot_fetch_layer(bdot_reader: BDOTReader, bdot_endpoint_available: None) -> None:
+    """Test that the fetched BDOT layer matches the archived XML."""
     with TemporaryDirectory() as tmp_dir:
         content = BytesIO(bdot_reader.read(bdot_reader.config.url))
 

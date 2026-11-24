@@ -1,8 +1,8 @@
-"""
-Main module responsible for sampling from sampling_frame (dataset name: operat_losowania) and assign surveyor to
-inventory. Sampling is based on stratum (co_source and building_type), pps, and local pivothal method as sampling
-algorithm. There is also possibility to skip sampling procedure and load external sample, which requires
-the fulfillment of certain assumptions about strata representation.
+"""Sample from sampling frame and assign surveyors to inventory.
+
+Sampling is based on stratum (co_source and building_type), pps, and local pivotal method. There is also
+possibility to skip sampling procedure and load external sample, which requires the fulfillment of certain
+assumptions about strata representation.
 """
 
 from __future__ import annotations
@@ -36,9 +36,10 @@ _logger = logging.getLogger(__name__)
 
 
 def make_inventory_df(sample_frame: pd.DataFrame, config: PostprocessingConfig, columns: ColumnsConfig) -> pd.DataFrame:
-    """
-    Create inventory dataframe. The main difference is the absence of duplicates compared to sampled data, because
-    one building need be evaluated only once in current procedure.
+    """Create inventory dataframe.
+
+    The main difference is the absence of duplicates compared to sampled data, because one building need be
+    evaluated only once in current procedure.
 
     Args:
         sample_frame: dataframe with sampled building.
@@ -94,12 +95,13 @@ def make_inventory_df(sample_frame: pd.DataFrame, config: PostprocessingConfig, 
 def assign_surveyors_by_street(
     inventory_frame: pd.DataFrame, config: PostprocessingConfig, columns: ColumnsConfig
 ) -> pd.DataFrame:
-    """
-    Round-robin within each street in inventory dataframe. It is easier to take inventory of building on the same
-    street than jumping all over the city. Round-robin ensures even distribution of tasks between surveyors.
+    """Assign surveyors round-robin within each street.
+
+    It is easier to take inventory of building on the same street than jumping all over the city. Round-robin
+    ensures even distribution of tasks between surveyors.
 
     Args:
-        sample_frame: template inventory dataframe.
+        inventory_frame: Template inventory dataframe.
         config: PostprocessingConfig instance which control number of surveyors.
         columns: ColumnsConfig instance, which is responsible for variety general purpose column names.
 
@@ -169,10 +171,20 @@ def balance_quality(
     aux_vars: list[str],
     weight_col: str = "latent_area",
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """
-    Balance quality:
-      - for each categorical marginal (each level): ratio = sum_w(sample, level) / sum_w(pop, level)
-      - for each numeric aux var: ratio = sum(sample w*x) / sum(pop w*x)
+    """Compute balance quality of the sample.
+
+    For each categorical marginal (each level): ratio = sum_w(sample, level) / sum_w(pop, level). For each
+    numeric aux var: ratio = sum(sample w*x) / sum(pop w*x).
+
+    Args:
+        pop_df: Population dataframe.
+        sample_df: Sample dataframe.
+        marginal_strata: Categorical columns for marginal balance.
+        aux_vars: Numeric auxiliary columns for balance.
+        weight_col: Name of the weight column.
+
+    Returns:
+        Tuple with marginal balance dataframe and auxiliary balance dataframe.
     """
     if pop_df.empty or sample_df.empty:
         _logger.warning(
@@ -240,16 +252,17 @@ def run_sampling_miasta(
     config: PostprocessingConfig,
     input_dir: Path,
 ) -> None:
-    """
-    Runner of sampling from sampling frame. Data are saved to dataframe and as xlsx file for visual inventory
-    procedure.
+    """Run sampling from sampling frame.
+
+    Data are saved to dataframe and as xlsx file for visual inventory procedure.
 
     Args:
         base_directory: Path, Base directory with city-specific inputs/outputs.
+        engine: SQLAlchemy engine for database connection.
         config: PostprocessingConfig instance, which control column names and specific sampling parameters.
-        input_dir: used if use_external_sample is set to True in sampling pipeline.
+        input_dir: Used if use_external_sample is set to True in sampling pipeline.
 
-    Raise:
+    Raises:
         ValueError: If the input parameters are invalid.
         RuntimeError: If the sampling pipeline cannot be executed.
     """

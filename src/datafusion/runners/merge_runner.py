@@ -1,3 +1,5 @@
+"""Runner for merging the imported datasets."""
+
 import logging
 from pathlib import Path
 
@@ -19,7 +21,7 @@ _logger = logging.getLogger(__name__)
 
 
 class MergeRunner(Runner):
-    """Run the CEEB and BDOT merge workflow."""
+    """Run the merge reader with the configured database connection."""
 
     def __init__(
         self,
@@ -30,18 +32,18 @@ class MergeRunner(Runner):
         """Initialize the merge runner.
 
         Args:
-            config: Merge-reader configuration.
-            engine: SQLAlchemy engine used by the reader.
-            db_settings: Database settings passed to the reader.
+            config: Merge reader configuration.
+            engine: SQLAlchemy engine for database access.
+            db_settings: Database connection settings.
         """
         super().__init__(config, engine)
         self.db_settings = db_settings
 
     def run(self) -> None:
-        """Execute the configured merge reader.
+        """Run the merge reader with this runner's configuration and database.
 
-        Side Effects:
-            Runs CEEB and BDOT merging through ``MergeReader`` and logs startup.
+        Returns:
+            None: The reader's result is not returned.
         """
         _logger.info("Starting merge reader")
         MergeReader(

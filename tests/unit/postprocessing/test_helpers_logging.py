@@ -1,3 +1,5 @@
+"""Tests for helpers logging."""
+
 import logging
 
 import pandas as pd
@@ -12,6 +14,7 @@ from datafusion.postprocessing.helpers.helpers_logging import (
 
 
 def test_format_block_structure_and_alignment() -> None:
+    """Test format block structure and alignment."""
     text = format_block("Title", ["row one", "row two"])
     lines = text.splitlines()
 
@@ -24,6 +27,7 @@ def test_format_block_structure_and_alignment() -> None:
 
 
 def test_format_block_empty_body() -> None:
+    """Test format block empty body."""
     text = format_block("Empty", [])
     lines = text.splitlines()
 
@@ -33,6 +37,7 @@ def test_format_block_empty_body() -> None:
 
 def test_log_block_emits_single_record(caplog, monkeypatch: pytest.MonkeyPatch) -> None:
     # Some test modules configure the datafusion logger with propagation disabled.
+    """Test log block emits single record."""
     monkeypatch.setattr(logging.getLogger("datafusion"), "propagate", True)
 
     with caplog.at_level(logging.INFO):
@@ -44,6 +49,7 @@ def test_log_block_emits_single_record(caplog, monkeypatch: pytest.MonkeyPatch) 
 
 
 def test_format_table_prints_all_rows_and_formats_floats() -> None:
+    """Test format table prints all rows and formats floats."""
     dataframe = pd.DataFrame({"kind": ["a", "b", "c"], "area": [1234.5, 6789.0, 10.0]})
     lines = format_table(dataframe)
 
@@ -53,10 +59,12 @@ def test_format_table_prints_all_rows_and_formats_floats() -> None:
 
 
 def test_format_table_empty() -> None:
+    """Test format table empty."""
     assert format_table(pd.DataFrame()) == ["(empty table)"]
 
 
 def test_format_weight_stats_rows() -> None:
+    """Test format weight stats rows."""
     weights = pd.Series([1.0, 2.0, 3.0, 4.0])
     lines = format_weight_stats(weights)
 
@@ -68,4 +76,5 @@ def test_format_weight_stats_rows() -> None:
 
 
 def test_format_weight_stats_empty() -> None:
+    """Test format weight stats empty."""
     assert format_weight_stats(pd.Series([], dtype=float)) == ["(no values)"]

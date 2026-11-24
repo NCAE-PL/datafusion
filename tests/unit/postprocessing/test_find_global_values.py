@@ -1,3 +1,5 @@
+"""Tests for find global values."""
+
 from unittest.mock import Mock
 
 import pandas as pd
@@ -13,6 +15,7 @@ from tests.mock_configs import POSTPROCESSING_CONFIG
 
 @pytest.fixture
 def config() -> PostprocessingConfig:
+    """Provide a postprocessing config fixture."""
     result = PostprocessingConfig.model_validate(POSTPROCESSING_CONFIG)
     result.params.gus_factor = 2.0
     result.params.calib_area = False
@@ -23,6 +26,7 @@ def config() -> PostprocessingConfig:
 
 @pytest.fixture
 def source_frames() -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Provide BDOT and sampling fixture frames."""
     bdot = pd.DataFrame(
         {
             "merged_id": [1, 1, 2],
@@ -58,6 +62,7 @@ def test_targets_use_canonical_labels_and_weighted_areas(
     config: PostprocessingConfig,
     source_frames: tuple[pd.DataFrame, pd.DataFrame],
 ) -> None:
+    """Test targets use canonical labels and weighted areas."""
     monkeypatch.setattr(find_global_values, "read_global_inputs", lambda engine: source_frames)
     output = find_global_values.run_find_global_values(Mock(), config)
     values = output.set_index("global_par")["global_value"].to_dict()
@@ -84,6 +89,7 @@ def test_repeated_runs_reload_current_database_inputs(
     config: PostprocessingConfig,
     source_frames: tuple[pd.DataFrame, pd.DataFrame],
 ) -> None:
+    """Test repeated runs reload current database inputs."""
     bdot, sampling = source_frames
     loader = Mock(side_effect=lambda engine, table: bdot if table == TABLE_PROCESSED_BDOT else sampling)
     monkeypatch.setattr(find_global_values, "load_dataframe_from_db", loader)
@@ -108,6 +114,7 @@ def test_empty_sampling_still_produces_bdot_targets(
     config: PostprocessingConfig,
     source_frames: tuple[pd.DataFrame, pd.DataFrame],
 ) -> None:
+    """Test empty sampling still produces bdot targets."""
     monkeypatch.setattr(find_global_values, "read_global_inputs", lambda engine: (source_frames[0], pd.DataFrame()))
     output = find_global_values.run_find_global_values(Mock(), config).set_index("global_par")
 
@@ -126,6 +133,7 @@ def test_generated_targets_match_estimator_design_columns(
     estimator_class: type[EstimationA] | type[EstimationB],
     building_types: list[str],
 ) -> None:
+    """Test generated targets match estimator design columns."""
     monkeypatch.setattr(find_global_values, "read_global_inputs", lambda engine: source_frames)
     targets = find_global_values.run_find_global_values(Mock(), config)
     estimator = estimator_class(Mock(), config, targets)

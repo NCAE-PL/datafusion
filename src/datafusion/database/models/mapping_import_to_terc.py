@@ -1,3 +1,5 @@
+"""ORM model mapping imports to TERC codes."""
+
 from sqlalchemy import Column, ForeignKey, Integer, String
 
 from datafusion.database.models.base_class import Base
@@ -5,10 +7,11 @@ from datafusion.database.models.import_metadata import ImportMetadata
 
 
 class MappingImportToTerc(Base):
-    """Associate an import operation with a TERC code.
+    """Association between an import and a TERC code.
 
-    Each association is uniquely identified by the combination of the import identifier and TERC code. Deleting the
-    corresponding import metadata cascades to this mapping.
+    Attributes:
+        import_id: Identifier of the related import.
+        terc: TERC code associated with the import.
     """
 
     __tablename__ = "import_to_terc"

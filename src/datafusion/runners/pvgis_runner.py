@@ -1,3 +1,5 @@
+"""Runner for importing PVGIS solar data."""
+
 import logging
 from pathlib import Path
 
@@ -18,7 +20,7 @@ _logger = logging.getLogger(__name__)
 
 
 class PVGISRunner(Runner):
-    """Run the PVGIS hourly-data import workflow."""
+    """Run the PVGIS reader with a configuration and database engine."""
 
     def __init__(
         self,
@@ -29,15 +31,15 @@ class PVGISRunner(Runner):
 
         Args:
             config: PVGIS reader configuration.
-            engine: SQLAlchemy engine used by the reader.
+            engine: SQLAlchemy engine for database access.
         """
         super().__init__(config=config, engine=engine)
 
     def run(self) -> None:
-        """Execute the configured PVGIS reader.
+        """Run the PVGIS reader with this runner's configuration and database.
 
-        Side Effects:
-            Downloads and persists PVGIS hourly data through ``PVGISReader``.
+        Returns:
+            None: The reader's result is not returned.
         """
         PVGISReader(
             config=self.config,
@@ -46,14 +48,10 @@ class PVGISRunner(Runner):
 
 
 def run_pvgis(config_path: Path) -> None:
-    """Load PVGIS configuration and run the import.
+    """Run the PVGIS import using the configuration at the given path.
 
     Args:
-        config_path: Path to the application YAML configuration.
-
-    Side Effects:
-    Loads configuration, logs a short configuration representation, creates a database engine, and runs the PVGIS
-    reader.
+        config_path: Path to the configuration file.
     """
     _logger.info("Starting PVGIS runner")
 
@@ -72,10 +70,10 @@ def run_pvgis(config_path: Path) -> None:
     type=click.Path(exists=True, dir_okay=False),
 )
 def pvgis_runner_cli(config: Path) -> None:
-    """Run the PVGIS import from the command line.
+    """CLI entry point for the PVGIS runner.
 
     Args:
-        config: Path to an existing configuration file supplied by Click.
+        config: Path to the configuration file.
     """
     run_pvgis(config)
 

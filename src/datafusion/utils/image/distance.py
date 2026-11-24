@@ -1,9 +1,20 @@
+"""Color distance functions used for image normalization."""
+
 import numpy as np
 
 from datafusion.utils.typings import RGBA_T
 
 
 def get_euklidesian_distance(arr: np.ndarray, rgba: RGBA_T):
+    """Compute the Euclidean color distance to a reference RGBA color.
+
+    Args:
+        arr: Image array with channels in the last axis.
+        rgba: Reference RGBA color.
+
+    Returns:
+        Color distance scaled to the 0-255 range.
+    """
     arr = arr.astype(float)
     red, green, blue, _ = rgba
     distance = np.sqrt((arr[:, :, 0] - red) ** 2 + (arr[:, :, 1] - green) ** 2 + (arr[:, :, 2] - blue) ** 2)
@@ -11,7 +22,7 @@ def get_euklidesian_distance(arr: np.ndarray, rgba: RGBA_T):
 
 
 def get_redmean_distance(arr: np.ndarray, rgba: RGBA_T):
-    """Implements `redmean` distance: https://en.wikipedia.org/wiki/Color_difference#sRGB"""
+    """Implements `redmean` distance: https://en.wikipedia.org/wiki/Color_difference#sRGB."""
     arr = arr.astype(float)
     red, green, blue, _ = rgba
     r_ = (arr[:, :, 0] + red) / 2
@@ -25,5 +36,14 @@ def get_redmean_distance(arr: np.ndarray, rgba: RGBA_T):
 
 
 def get_max_distance(arr: np.ndarray, rgba: RGBA_T):
+    """Compute the maximum per-channel distance to a reference RGBA color.
+
+    Args:
+        arr: Image array with channels in the last axis.
+        rgba: Reference RGBA color.
+
+    Returns:
+        Maximum absolute channel difference.
+    """
     # as return we get values from 0 ... 255
     return abs(arr[:, :, 0:3] - rgba[0:3]).max(2)

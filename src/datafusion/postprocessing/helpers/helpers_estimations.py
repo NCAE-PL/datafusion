@@ -1,7 +1,4 @@
-"""
-A module containing essential (like ipf algorithm) and auxiliary functions used in estimation module. PPS systematic
-is included in this module because it is used for sampling hexagons for calibration purposes.
-"""
+"""Helpers for survey estimation, calibration, and PPS sampling."""
 
 import logging
 from collections.abc import Callable, Iterable
@@ -35,11 +32,9 @@ def read_estimations_inputs(
         represented by an empty DataFrame.
 
     Side Effects:
-        Queries two database tables, normalizes selected Boolean columns in place, and logs when optional estimation
-        data
-        is unavailable.
+        Queries two database tables, normalizes selected Boolean columns in place, and logs when optional
+        estimation data is unavailable.
     """
-
     operat_dataframe = load_dataframe_from_db(engine, TABLE_OPERAT_LOSOWANIA)
     estimation_dataframe = load_dataframe_from_db(engine, "data_to_estimation")
 
@@ -104,23 +99,14 @@ try:
     import pandas as pd
 
     def h3_get_parent(h3_index: str, resolution: int) -> str:
-        """Return the parent H3 cell at a requested resolution.
+        """Return the H3 parent cell at the requested resolution.
 
         Args:
-            h3_index: H3 cell identifier. Missing values are returned unchanged.
-            resolution: Parent resolution passed to the installed H3 API.
+            h3_index: H3 cell index.
+            resolution: Target H3 resolution.
 
         Returns:
-            Parent cell identifier, or the input unchanged when it is missing. If importing H3 fails, the fallback
-            implementation returns every input unchanged.
-
-        Raises:
-            AttributeError: If H3 imports successfully but exposes neither ``h3_to_parent`` nor ``cell_to_parent``.
-
-        Note:
-            Import-time exceptions activate a silent identity fallback. Verify whether unavailable H3 support should
-            instead
-            be surfaced to callers.
+            Parent H3 index, or the input value when it is missing.
         """
         if h3_index is None or (isinstance(h3_index, float) and np.isnan(h3_index)) or pd.isna(h3_index):
             return h3_index
@@ -134,6 +120,15 @@ try:
 except Exception:
 
     def h3_get_parent(h3_index: str, resolution: int) -> str:
+        """Return the input H3 index unchanged when the h3 package is unavailable.
+
+        Args:
+            h3_index: H3 cell index.
+            resolution: Target H3 resolution; ignored.
+
+        Returns:
+            The input H3 index.
+        """
         return h3_index
 
 
@@ -148,13 +143,15 @@ def survey_weighted_sum_table(
     group_by: Iterable[str],
     weight_column: str,
 ) -> pd.DataFrame:
-    """Aggregate weighted values by categorical groups.
+    """Compute weighted sums of a value column across grouped categories.
+
+    Validates the required columns and handles empty input.
 
     Args:
-        dataframe: Survey records.
-        value_column: Values multiplied by survey weights.
-        group_by: Columns defining output groups.
-        weight_column: Survey-weight column.
+        dataframe: Input data.
+        value_column: Column whose values are to be weighted and summed.
+        group_by: Grouping variables.
+        weight_column: Column containing weights.
 
     Returns:
         Grouped weighted sums in a ``Freq`` column. Empty input returns an empty DataFrame with grouping columns and
@@ -192,17 +189,15 @@ def survey_ratio(
     denominator_value_column: str,
     weight_column: str,
 ) -> float:
-    """
-    Compute a weighted ratio, where numerator and denominator are defined by
-    boolean masks and corresponding value columns.
+    """Compute a weighted ratio from boolean masks and value columns.
 
     Args:
-        dataframe : input data.
-        numerator_mask : rows included in the numerator.
-        denominator_mask : rows included in the denominator.
-        numerator_value_column : value column for the numerator.
-        denominator_value_column : value column for the denominator.
-        weight_column : column containing weights.
+        dataframe: Input data.
+        numerator_mask: Rows included in the numerator.
+        denominator_mask: Rows included in the denominator.
+        numerator_value_column: Value column for the numerator.
+        denominator_value_column: Value column for the denominator.
+        weight_column: Column containing weights.
 
     Returns:
         Weighted numerator divided by weighted denominator, or ``0.0`` when the denominator is zero.
@@ -227,8 +222,7 @@ def survey_ratio_point(
     denominator_value_column: str,
     weight_column: str,
 ) -> float:
-    """
-    Pure point ratio estimator on weights.
+    """Pure point ratio estimator on weights.
 
     Args:
         dataframe : input data.
@@ -245,7 +239,6 @@ def survey_ratio_point(
         KeyError: If a required value or weight column is missing.
         ValueError: If required values cannot be converted to floating-point numbers.
     """
-
     require_columns(
         dataframe,
         [numerator_value_column, denominator_value_column, weight_column],
@@ -275,8 +268,7 @@ def survey_ratio_jackknife(
     cluster_column: str | None = None,
     recalibrate_function: Callable[[pd.DataFrame], pd.Series] | None = None,
 ) -> tuple[float, float]:
-    """
-    Compute a jackknife (JK1) standard error for a weighted ratio estimator.
+    """Compute a jackknife (JK1) standard error for a weighted ratio estimator.
 
     Args:
         dataframe : input data.
@@ -468,8 +460,7 @@ def pps_systematic(sample_sizes: np.ndarray, n: int, rng: np.random.Generator) -
         Boolean selection mask. Non-positive total size or sample size returns an all-false mask.
 
     Note:
-        Multiple ticks may select the same unit, so the number of ``True`` values can be smaller than ``n``. Verify
-        whether the caller requires exactly ``n`` distinct units.
+        Multiple ticks may select the same unit, so the number of ``True`` values can be smaller than ``n``.
     """
     measures = np.maximum(sample_sizes.astype(float), 0.0)
     total = measures.sum()

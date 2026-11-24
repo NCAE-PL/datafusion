@@ -1,3 +1,5 @@
+"""Mapping of raw BDOT attribute names to normalized output column names."""
+
 BDOT_MAPPER = {
     "funogolnabudynku": "funkcja_ogolna",
     "funszczegolowabudynku": "funkcja_szczegolowa",

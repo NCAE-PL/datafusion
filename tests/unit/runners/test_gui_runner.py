@@ -1,3 +1,5 @@
+"""Tests for the GUI runner."""
+
 import logging
 import os
 import sys
@@ -149,6 +151,7 @@ class _DummyWorker:
 
 @pytest.fixture
 def qapp():
+    """Provide a QApplication instance for GUI tests."""
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = QApplication.instance() or QApplication([])
     yield app
@@ -157,12 +160,14 @@ def qapp():
 
 @pytest.fixture
 def gui_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
+    """Write a minimal config file and return the GUI config dict."""
     config_path = _write_config_yml(tmp_path / "config.yml", terc="1234567")
     monkeypatch.setattr(gui_runner, "CONFIG_FILE", config_path)
     return _config_dict_from_file(config_path)
 
 
 def test_config_from_file_loads_yaml(tmp_path: Path) -> None:
+    """Test that a YAML config file loads with the expected TERC."""
     config_path = _write_config_yml(tmp_path / "config.yml", terc="9999999")
     config = Config.from_file(config_path)
 
@@ -175,12 +180,14 @@ def test_config_from_file_loads_yaml(tmp_path: Path) -> None:
 
 
 def test_config_from_file_raises_on_missing(tmp_path: Path) -> None:
+    """Test that a missing config file raises ConfigError."""
     missing = tmp_path / "does_not_exist.yml"
     with pytest.raises(ConfigError):
         Config.from_file(missing)
 
 
 def test_config_from_file_raises_on_invalid_extension(tmp_path: Path) -> None:
+    """Test that an invalid config extension raises ConfigError."""
     bad = tmp_path / "config.txt"
     bad.write_text("terc: '123'", encoding="utf-8")
     with pytest.raises(ConfigError):
@@ -188,6 +195,7 @@ def test_config_from_file_raises_on_invalid_extension(tmp_path: Path) -> None:
 
 
 def test_config_dict_extraction(tmp_path: Path) -> None:
+    """Test that the GUI config dict is extracted from a file."""
     config_path = _write_config_yml(tmp_path / "config.yml", terc="2222222")
     cfg_dict = _config_dict_from_file(config_path)
 
@@ -197,18 +205,49 @@ def test_config_dict_extraction(tmp_path: Path) -> None:
 
 
 def test_gui_initializes_with_prefilled_terc(qapp, gui_config: dict) -> None:
+    """Test that the GUI prefills the TERC input."""
     window = gui_runner.DataFusionGUI(gui_config)
 
     assert window.terc_input.text() == "1234567"
 
 
+def test_copy_teryt_link(qapp) -> None:
+    """Copy the TERYT search URL when the copy button is clicked."""
+    window = gui_runner.DataFusionGUI({})
+
+    window.copy_teryt_button.click()
+
+    assert qapp.clipboard().text() == gui_runner.TERYT_URL
+    assert window.copy_teryt_button.text() == "Skopiowano"
+
+
 def test_gui_initializes_with_empty_config(qapp) -> None:
+    """Test that the GUI starts with an empty TERC input."""
     window = gui_runner.DataFusionGUI({})
 
     assert window.terc_input.text() == ""
 
 
+def test_stylesheet_resolves_variables_and_removes_root(qapp, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Resolve valid declarations while leaving unknown variables untouched."""
+    stylesheet = """:root {
+        --primary-color :  #123456  ;
+        --broken declaration;
+    }
+    QLabel { color: var(--primary-color); background: var(--missing); }
+    """
+    monkeypatch.setattr(Path, "read_text", lambda self, **kwargs: stylesheet)
+
+    window = gui_runner.DataFusionGUI({})
+    result = window.styleSheet()
+
+    assert ":root" not in result
+    assert "color: #123456;" in result
+    assert "var(--missing)" in result
+
+
 def test_run_pipeline_requires_terc(qapp, tmp_path: Path) -> None:
+    """Test that running the pipeline requires a TERC code."""
     window = gui_runner.DataFusionGUI({})
 
     devices = tmp_path / "devices.csv"
@@ -226,6 +265,7 @@ def test_run_pipeline_requires_terc(qapp, tmp_path: Path) -> None:
 
 
 def test_run_pipeline_requires_exactly_seven_terc_digits(qapp, tmp_path: Path) -> None:
+    """Test that the TERC code must be exactly seven digits."""
     window = gui_runner.DataFusionGUI({})
 
     devices = tmp_path / "devices.csv"
@@ -243,6 +283,7 @@ def test_run_pipeline_requires_exactly_seven_terc_digits(qapp, tmp_path: Path) -
 
 
 def test_run_pipeline_requires_ceeb_devices_path(qapp, gui_config: dict, tmp_path: Path) -> None:
+    """Test that running the pipeline requires the CEEB devices path."""
     window = gui_runner.DataFusionGUI(gui_config)
     classes = tmp_path / "classes.csv"
     classes.write_text("", encoding="utf-8")
@@ -255,6 +296,7 @@ def test_run_pipeline_requires_ceeb_devices_path(qapp, gui_config: dict, tmp_pat
 
 
 def test_run_pipeline_requires_ceeb_classes_path(qapp, gui_config: dict, tmp_path: Path) -> None:
+    """Test that running the pipeline requires the CEEB classes path."""
     window = gui_runner.DataFusionGUI(gui_config)
     devices = tmp_path / "devices.csv"
     devices.write_text("", encoding="utf-8")
@@ -271,6 +313,7 @@ def test_run_pipeline_shows_pause_ui_when_postprocessing_pauses(
     gui_config: dict,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """Test that pausing postprocessing shows the pause UI."""
     monkeypatch.setattr(gui_runner, "PipelineWorker", _DummyWorker)
     _DummyWorker.mode = "paused"
     _DummyWorker.paused_path = "output/1234567/postprocessing/inventory_files"
@@ -289,6 +332,7 @@ def test_run_pipeline_shows_pause_ui_when_postprocessing_pauses(
 
 
 def test_resume_button_reruns_pipeline(qapp, gui_config: dict, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test that the resume button reruns the pipeline."""
     called = []
 
     monkeypatch.setattr(gui_runner.DataFusionGUI, "run_pipeline", lambda self: called.append(self.terc_input.text()))
@@ -304,6 +348,7 @@ def test_resume_button_reruns_pipeline(qapp, gui_config: dict, monkeypatch: pyte
 
 
 def test_pause_quit_hides_pause_ui(qapp, gui_config: dict) -> None:
+    """Test that quitting a paused run hides the pause UI."""
     window = gui_runner.DataFusionGUI(gui_config)
     window._on_pipeline_paused("output/1234567/postprocessing/inventory_files")
 
@@ -321,6 +366,7 @@ def test_startup_detects_paused_postprocessing(
     gui_config: dict,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """Test that startup detects paused postprocessing."""
     monkeypatch.setattr(session_module, "get_engine", lambda: object())
     monkeypatch.setattr(postprocessing_runner, "is_postprocessing_paused", lambda terc, engine: terc == "1234567")
 
@@ -332,6 +378,7 @@ def test_startup_detects_paused_postprocessing(
 
 
 def test_pipeline_worker_streams_logs_and_console_output(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test that the pipeline worker streams logs and console output."""
     worker = gui_runner.PipelineWorker({"global": {"terc": "1234567"}})
     messages = []
     worker.log_signal.connect(messages.append)

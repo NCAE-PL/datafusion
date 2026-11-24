@@ -1,8 +1,7 @@
 """Estimation of residential zones in terms of area, fraction and heat demand.
 
-Estimation A and B are
-separated due to different calculation for non random weights, latent_area and inspection of results.
-Starting non random weights for residential are baed on results of propensity score.
+Estimation A and B are separated due to different calculation for non random weights, latent_area and inspection
+of results. Starting non random weights for residential are baed on results of propensity score.
 """
 
 from __future__ import annotations
@@ -92,6 +91,13 @@ class EstimationA:
     """
 
     def __init__(self, engine: Engine, config: PostprocessingConfig, global_values: pd.DataFrame):
+        """Initialize EstimationA with database engine, config and global values.
+
+        Args:
+            engine: SQLAlchemy engine for database connection.
+            config: PostprocessingConfig instance.
+            global_values: DataFrame with global values.
+        """
         self.engine = engine
         self.config = config
         self.global_values = global_values
@@ -165,15 +171,13 @@ class EstimationA:
     # ───────── Latent_area ─────────
 
     def compute_latent_area(self) -> None:
-        """
-        Compute latent area for operat and termo dataframes after validating inputs, filtering by building types
-        and applying Kraków and ratio adjustments.
+        """Compute latent area for operat and termo dataframes.
 
-        Updates self.operat and self.termo with computed latent areas
-        and constructed strata.
+        Validates inputs, filters by building types, and applies Kraków and ratio adjustments. Updates
+        self.operat and self.termo with computed latent areas and constructed strata.
 
         Raises:
-            ValueError: If an empty data frame remains after filtering
+            ValueError: If an empty data frame remains after filtering.
         """
         operat_dataframe = self.operat_raw.copy()
         termo_dataframe = self.termo_raw.copy()
@@ -231,11 +235,10 @@ class EstimationA:
     # ───────── Vectors global configuration ─────────
 
     def build_global_calibration_vectors(self) -> None:
-        """
-        Build calibration targets and corresponding wide-format design variables for area, heat and
-        gas based on global values and operat/termo data. Depending on the configuration, the following preparation for
-        calibration are performed: a area of hexagons, a area possessing or not a characteristic of heat_connected,
-        a area possessing or not a characteristic of gas_connected,
+        """Build calibration targets and wide-format design variables.
+
+        Calibration targets and design variables cover area, heat and gas based on global values and
+        operat/termo data (with possibility to use hexagons).
         """
         global_values_dataframe = self.global_values
 
@@ -429,10 +432,9 @@ class EstimationA:
     # ───────── Propensity (logit) ─────────
 
     def estimate_propensity(self) -> None:
-        """
-        Calculate propensity score, which is used to set initial non random probability
-        (and thus weights) for sampling_frame records. Propensity score is based on 3 variables: gas and heat
-        connected and also general function of building.
+        """Calculate propensity score for sampling frame records.
+
+        The score is used to set initial non random probability (and thus weights) for sampling_frame records.
         """
         operat_dataframe = self.operat.copy()
 
@@ -482,12 +484,10 @@ class EstimationA:
         log_block("Weights 1/p – summary", format_weight_stats(1 / operat_dataframe["non_random_prob"]))
 
     def build_initial_heat_structure(self) -> None:
-        """
-        Heated area structure by building type and heat source (BEFORE weight calibration),
-        calculated on a sample with ‘central’ propensity weights.
-        Creates:
-        - self.initial_heat_structure_long
-        - self.initial_heat_structure_wide and saves the histogram of shares.
+        """Compute heated area structure by building type and heat source.
+
+        Structure is calculated BEFORE weight calibration on a sample with 'central' propensity weights. Creates
+        self.initial_heat_structure_long and self.initial_heat_structure_wide and saves the histogram of shares.
         """
         sample_dataframe = self.operat.loc[~self.operat[self.central_heating_column].isna()].copy()
 
@@ -553,10 +553,9 @@ class EstimationA:
     # ───────── Calibration A (operat) ─────────
 
     def calibrate_operat_and_build_super_global(self) -> None:
-        """
-        Calibrate operat weights by raking and build super-global central-heating
-        area totals. Second object is estimand of heated area divided by building_type and heat_source.
-        During the procedure, tables summarizing the new weights are displayed.
+        """Calibrate operat weights by raking and build super-global area totals.
+
+        The second object is the estimand of heated area divided by building_type and heat_source.
         """
         sample_dataframe = self.operat.loc[~self.operat[self.central_heating_column].isna()].copy()
 
@@ -626,13 +625,10 @@ class EstimationA:
     # ───────── Final calibration and estimation ─────────
 
     def final_estimation(self) -> pd.DataFrame:
-        """
-        Perform final A domain-estimation based on calibration of thermo sample. Estimated are: usable_area,
-        yearly_heat_demand, heat source proportions, max_nominal_power, yearly_heat_water_demand,
-        yearly_cooling_demand.
+        """Perform final A domain estimation based on calibration of thermo sample.
 
-        Return:
-            Dataframe of estimated values prepared for for creating aggregates.
+        Estimated are: usable_area, yearly_heat_demand, heat source proportions, max_nominal_power,
+        yearly_heat_water_demand and yearly_cooling_demand.
         """
         termo_dataframe = self.termo.copy()
 
@@ -1010,18 +1006,18 @@ def run_estimation_a(
     config: PostprocessingConfig,
     global_values: pd.DataFrame,
 ) -> None:
-    """
-    Run full Estimation A workflow: load inputs, calibrate, aggregate results,
-    and save outputs to database.
+    """Run full Estimation A workflow.
+
+    Loads inputs, calibrates, aggregates results and saves outputs to database.
 
     Args:
-        config : PostprocessingConfig instance.
-        global_values : DataFrame with global values.
+        engine: SQLAlchemy engine for database connection.
+        config: PostprocessingConfig instance.
+        global_values: DataFrame with global values.
 
     Raises:
         ValueError: If global_values dataframe is empty.
     """
-
     if global_values.empty:
         raise ValueError("run_estimation_a: global_values is empty.")
 

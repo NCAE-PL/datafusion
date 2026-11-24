@@ -1,3 +1,5 @@
+"""Tests for PostprocessingReader checkpointing."""
+
 from pathlib import Path
 from typing import Any
 from unittest.mock import Mock
@@ -6,17 +8,20 @@ import pandas as pd
 import pytest
 
 from datafusion.configs.postprocessing_config import PostprocessingConfig
-from datafusion.runners import postprocessing_runner as module
+from datafusion.readers import postprocessing_reader as module
 from datafusion.utils import crud
 from tests.mock_configs import POSTPROCESSING_CONFIG
 
 
 @pytest.fixture
-def pipeline(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> tuple[module.Postprocessing, dict[str, Any], Mock]:
+def pipeline(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> tuple[module.PostprocessingReader, dict[str, Any], Mock]:
+    """Build a PostprocessingReader with mocked steps and checkpoint store."""
     config = PostprocessingConfig.model_validate(
         {**POSTPROCESSING_CONFIG, "input_path": tmp_path / "input", "output_path": tmp_path / "output"}
     )
-    runner = module.Postprocessing(config, Mock(), Mock(), gui_mode=True)
+    runner = module.PostprocessingReader(config, Mock(), gui_mode=True)
     checkpoint: dict[str, Any] = {}
     monkeypatch.setattr(module, "get_process_state", lambda *args: checkpoint.copy() or None)
 
@@ -39,8 +44,9 @@ def pipeline(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> tuple[module.Po
 
 
 def test_pause_resume_and_completion_use_database_snapshot(
-    monkeypatch: pytest.MonkeyPatch, pipeline: tuple[module.Postprocessing, dict[str, Any], Mock]
+    monkeypatch: pytest.MonkeyPatch, pipeline: tuple[module.PostprocessingReader, dict[str, Any], Mock]
 ) -> None:
+    """Test that pause, resume, and completion use the database snapshot."""
     runner, checkpoint, estimator = pipeline
     targets = pd.DataFrame({"global_par": ["area"], "global_value": [123.1234567890123]})
     calculator = Mock(return_value=targets)
@@ -51,7 +57,7 @@ def test_pause_resume_and_completion_use_database_snapshot(
     output_dir = runner.config.output_path / runner.config.terc / "postprocessing"
     assert not (output_dir / "global_values.csv").exists()
 
-    resumed = module.Postprocessing(runner.config, runner.engine, runner.db_settings, gui_mode=True)
+    resumed = module.PostprocessingReader(runner.config, runner.engine, gui_mode=True)
     assert resumed.run() is True
     pd.testing.assert_frame_equal(estimator.call_args.args[2], targets)
     calculator.assert_called_once_with(runner.engine, runner.config)
@@ -61,9 +67,10 @@ def test_pause_resume_and_completion_use_database_snapshot(
 @pytest.mark.parametrize("force_restart", [False, True])
 def test_fresh_runs_ignore_legacy_csv_and_old_checkpoint(
     monkeypatch: pytest.MonkeyPatch,
-    pipeline: tuple[module.Postprocessing, dict[str, Any], Mock],
+    pipeline: tuple[module.PostprocessingReader, dict[str, Any], Mock],
     force_restart: bool,
 ) -> None:
+    """Test that fresh runs ignore legacy CSV files and old checkpoints."""
     runner, checkpoint, _ = pipeline
     checkpoint.update(
         {
@@ -85,8 +92,9 @@ def test_fresh_runs_ignore_legacy_csv_and_old_checkpoint(
 
 def test_failure_preserves_snapshot_for_retry_and_success_completes(
     monkeypatch: pytest.MonkeyPatch,
-    pipeline: tuple[module.Postprocessing, dict[str, Any], Mock],
+    pipeline: tuple[module.PostprocessingReader, dict[str, Any], Mock],
 ) -> None:
+    """Test that a failed step preserves the snapshot for retry."""
     runner, checkpoint, estimator = pipeline
     targets = pd.DataFrame({"global_par": ["area"], "global_value": [25.0]})
     checkpoint.update({"step": 3, "status": "paused", "global_values": targets.to_dict(orient="records")})
@@ -110,8 +118,9 @@ def test_failure_preserves_snapshot_for_retry_and_success_completes(
 
 @pytest.mark.parametrize("legacy_csv_exists", [False, True])
 def test_missing_snapshot_stops_resume(
-    pipeline: tuple[module.Postprocessing, dict[str, Any], Mock], legacy_csv_exists: bool
+    pipeline: tuple[module.PostprocessingReader, dict[str, Any], Mock], legacy_csv_exists: bool
 ) -> None:
+    """Test that resuming without a snapshot stops with an error."""
     runner, checkpoint, estimator = pipeline
     checkpoint.update({"step": 3, "status": "paused"})
     if legacy_csv_exists:
@@ -127,6 +136,7 @@ def test_missing_snapshot_stops_resume(
 
 
 def test_save_process_state_replaces_checkpoint_payload(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test that saving state replaces the checkpoint payload."""
     session = Mock()
     row = Mock()
     session.query.return_value.filter.return_value.first.return_value = row

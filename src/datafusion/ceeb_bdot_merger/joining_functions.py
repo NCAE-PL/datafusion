@@ -1,8 +1,7 @@
-"""Module responsible for merging CEEB and building data.
+"""Match and join CEEB records to BDOT buildings using address keys.
 
-Previous cleaning operations of CEEB data increase the chances of matching records. There are two types of joining:
-deterministic and based on similarity. Once the data has been merged, an adjustment is made based on the type of
-building.
+The helpers normalize, split and filter address data and apply fuzzy string
+matching so CEEB devices can be attached to the corresponding BDOT objects.
 """
 
 from __future__ import annotations
@@ -29,8 +28,7 @@ def _normalize_text(values: pd.Series) -> pd.Series:
 
 
 def prepare_data_to_join(input_data: pd.DataFrame, street_var: str, number_var: str) -> pd.DataFrame:
-    """
-    Prepare data for joining procedure.
+    """Prepare data for joining procedure.
 
     Reduce letter size and remove spaces from address variables. In the end
     create bdot_key variable (pasted address variables).
@@ -44,7 +42,7 @@ def prepare_data_to_join(input_data: pd.DataFrame, street_var: str, number_var: 
     number_var : str
         Column name that points to address number.
 
-    Returns
+    Returns:
     -------
     pd.DataFrame
         DataFrame with prepared data.
@@ -74,8 +72,7 @@ def deterministic_join(
     number_var: str,
     street_var: str,
 ) -> dict[str, pd.DataFrame]:
-    """
-    Perform deterministic join by key.
+    """Perform deterministic join by key.
 
     Simple inner join. Result is three dataframes: merged data, non-merged
     building data and non-merged CEEB data.
@@ -93,14 +90,14 @@ def deterministic_join(
     street_var : str
         Column name that points to street names.
 
-    Returns
+    Returns:
     -------
     Dict[str, pd.DataFrame]
         Dictionary with three dataframes: 'merged_data' (merged),
         'unmerged_building_data' (non-merged from building_data),
         'unmerged_ceeb_data' (non-merged from ceeb_data).
 
-    Notes
+    Notes:
     -----
     number_var and street_var are arguments because they have to be removed - both
     data frames have same set of columns.
@@ -140,8 +137,7 @@ def similarity_join(
     threshold1: float = 0.1,
     threshold2: float = 0.2,
 ) -> dict[str, pd.DataFrame]:
-    """
-    Merge CEEB and building data based on similarity match.
+    """Merge CEEB and building data based on similarity match.
 
     After evaluation of dissimilarity of street names, creates bdot_key with
     new value based on matched string.
@@ -163,7 +159,7 @@ def similarity_join(
     threshold1, threshold2 : float
         Per n-gram distance quality gates.
 
-    Returns
+    Returns:
     -------
     Dict[str, pd.DataFrame]
         Dictionary with three dataframes: 'merged_data' (merged),
@@ -273,8 +269,7 @@ def magic_join(
     threshold1: float = 0.1,
     threshold2: float = 0.2,
 ) -> dict[str, pd.DataFrame]:
-    """
-    Merge CEEB and building data.
+    """Merge CEEB and building data.
 
     The procedure consists of preparing both inputs, a deterministic join, and a
     similarity join. Unmatched rows are returned after the similarity step.
@@ -296,7 +291,7 @@ def magic_join(
     threshold1, threshold2 : float
         Per n-gram distance quality gates.
 
-    Returns
+    Returns:
     -------
     Dict[str, pd.DataFrame]
         Dictionary with three dataframes: 'merged_data' (merged), 'unmerged_building_data'
@@ -400,8 +395,8 @@ def _filter_by_building_type(
     ceeb_building_type_var: str | None = None,
     filter_value: str | Iterable[str] | None = None,
 ) -> pd.DataFrame:
-    """
-    Filters and orders records based on building type from CEEB and BDOT data.
+    """Filter and order records based on building type from CEEB and BDOT data.
+
     This is a generalized function to replace `special_join` and `ultra_special_join`.
 
     Parameters
@@ -422,7 +417,7 @@ def _filter_by_building_type(
     filter_value : str | Iterable[str], optional
         Feature value in ceeb_building_type_var to filter by. Required for inclusive mode.
 
-    Returns
+    Returns:
     -------
     pd.DataFrame
         Filtered dataframe.
@@ -473,8 +468,7 @@ def imperio(
     merged_input_data: pd.DataFrame,
     config: ImperioConfig,
 ) -> dict[str, pd.DataFrame]:
-    """
-    Correction of merged data based on building type.
+    """Correction of merged data based on building type.
 
     Merged data was only based on address data, but in both data, there is
     information about building type. This function allows to make correction.
@@ -490,7 +484,7 @@ def imperio(
     config : ImperioConfig
         Settings controlling the correction.
 
-    Returns
+    Returns:
     -------
     Dict[str, pd.DataFrame]
         Dictionary with two dataframes: 'merged_data' (corrected merged), 'non_merged_data' (non-merged).

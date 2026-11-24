@@ -1,6 +1,7 @@
-"""
-Final step of creation aggregates. The following operations are performed: electric energy usage calculation in
-aggregates, translation column names and finally combining data on residential and non-residential zones.
+"""Create final aggregates from residential and non-residential zones.
+
+The following operations are performed: electric energy usage calculation in aggregates, translation column
+names and finally combining data on residential and non-residential zones.
 """
 
 from __future__ import annotations
@@ -151,8 +152,8 @@ def divide_living_energy(
 def _is_fraction_column(column: str) -> bool:
     """Determine whether a column should be treated as a fraction column.
 
-    Columns belonging to predefined static or internal groups
-    as well as columns ending with ``_jk`` or ``_jk_se`` are also excluded.
+    Columns belonging to predefined static or internal groups as well as columns ending with ``_jk`` or
+    ``_jk_se`` are also excluded.
 
     Args:
         column: Name of the column to check.
@@ -214,17 +215,16 @@ def _build_protostrefy_columns(dataframe: pd.DataFrame) -> tuple[list[str], list
 
 
 def _validate_fraction_sums(dataframe: pd.DataFrame, prefix: str, *, tolerance: float = 1e-6) -> None:
-    """Mapping of protozones column names to its names.
+    """Validate that fraction columns sum to one.
 
     Args:
-        dataframe: dataframe, which containing information about co and cwu fraction and required column groups.
-
-    Returns:
-        A tuple containing two lists: the old column names and the new column names.
+        dataframe: Dataframe with fraction columns to validate.
+        prefix: Prefix of fraction columns to validate.
+        tolerance: Allowed deviation from 1.0.
 
     Raises:
-        KeyError: If column names of data frame are missing.
-        ValueError: If areas are invalid or sum to zero.
+        KeyError: If no fraction columns with the prefix are found.
+        ValueError: If row fractions do not sum to one within tolerance.
     """
     columns = [column for column in dataframe.columns if column.startswith(prefix) and column.endswith("_[%]")]
     if not columns:
@@ -264,7 +264,6 @@ def run_protostrefy(
         ValueError: If the configuration parameters or dataframe is empty or invalid.
         KeyError: If the configuration parameters or required columns of dataframe are missing.
     """
-
     base_path = Path(base_directory).expanduser().resolve()
 
     params_config = config.params

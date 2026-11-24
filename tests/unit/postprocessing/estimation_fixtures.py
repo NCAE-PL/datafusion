@@ -1,3 +1,5 @@
+"""Shared fixtures for estimation tests."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -30,6 +32,7 @@ def build_estimation_config(tmp_path, **overrides: Any) -> PostprocessingConfig:
 
 
 def build_operat_df() -> pd.DataFrame:
+    """Build an operat fixture frame."""
     rows = [
         ("jednorodzinny", "Gas boiler", "Gas boiler", 1.0, 120.0, 150.0, "mieszkalny", True, True, "8a2a1000000001"),
         (
@@ -119,6 +122,7 @@ def build_operat_df() -> pd.DataFrame:
 
 
 def build_termo_df() -> pd.DataFrame:
+    """Build a termo fixture frame."""
     rows = [
         ("jednorodzinny", "Gas boiler", "Gas boiler", 1.0, 120.0, 150.0, "A", 120.0, 30.0, 25.0, 0.5),
         ("jednorodzinny", "Electric heating", "Electric heating", 1.1, 90.0, 110.0, "C", 140.0, 10.0, 20.0, 0.8),
@@ -171,6 +175,7 @@ def build_termo_df() -> pd.DataFrame:
 
 
 def build_nonliving_operat_df() -> pd.DataFrame:
+    """Build a non-living operat fixture frame."""
     rows = [
         ("inny", "Gas boiler", "Gas boiler", 1.0, 1000.0, 1100.0, True, True, "8a2a1000000011"),
         ("inny", "District heating", "District heating", 1.0, 800.0, 900.0, True, False, "8a2a1000000011"),
@@ -199,6 +204,7 @@ def build_nonliving_operat_df() -> pd.DataFrame:
 
 
 def build_nonliving_termo_df() -> pd.DataFrame:
+    """Build a non-living termo fixture frame."""
     rows = [
         ("inny", "Gas boiler", "Gas boiler", 1.0, 1000.0, 1100.0, "C", 90.0, 10.0, 15.0, 0.5),
         ("inny", "District heating", "District heating", 1.1, 800.0, 900.0, "D", 80.0, 8.0, 14.0, 0.6),
@@ -236,6 +242,7 @@ def build_nonliving_termo_df() -> pd.DataFrame:
 
 
 def build_global_values_a() -> pd.DataFrame:
+    """Build a global-values fixture frame for estimation A."""
     return pd.DataFrame(
         {
             "global_par": [
@@ -277,6 +284,7 @@ def build_global_values_a() -> pd.DataFrame:
 
 
 def build_global_values_b() -> pd.DataFrame:
+    """Build a global-values fixture frame for estimation B."""
     return pd.DataFrame(
         {
             "global_par": [
@@ -317,6 +325,7 @@ def make_estimation_a(
     termo: pd.DataFrame,
     global_values: pd.DataFrame,
 ) -> EstimationA:
+    """Build an EstimationA instance for tests."""
     estimation = EstimationA(engine=Mock(), config=config, global_values=global_values)
     estimation.operat_raw = operat.copy()
     estimation.termo_raw = termo.copy()
@@ -329,6 +338,7 @@ def make_estimation_b(
     termo: pd.DataFrame,
     global_values: pd.DataFrame,
 ) -> EstimationB:
+    """Build an EstimationB instance for tests."""
     estimation = EstimationB(engine=Mock(), config=config, global_values=global_values)
     estimation.operat_raw = operat.copy()
     estimation.termo_raw = termo.copy()

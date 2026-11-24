@@ -1,3 +1,5 @@
+"""General-purpose helpers for reading JSON and validating data frames."""
+
 import csv
 import json
 from pathlib import Path
@@ -44,13 +46,20 @@ EXPECTED_CEEB_DATA_SCHEMA: dict[str, dict[str, list[str]]] = {
 
 
 def read_json(file: Path) -> dict[str, str]:
+    """Read a JSON file.
+
+    Args:
+        file: Path to the JSON file.
+
+    Returns:
+        Parsed JSON content.
+    """
     with open(file) as f:
         return json.load(f)
 
 
 def validate_dataframe_by_schema(df: pd.DataFrame, expected_schema: dict[str, list[str]]) -> None:
-    """
-    Validates that the DataFrame contains the specified columns with the correct data types.
+    """Validates that the DataFrame contains the specified columns with the correct data types.
 
     Args:
         df (pd.DataFrame): The DataFrame to validate.

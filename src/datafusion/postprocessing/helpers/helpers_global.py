@@ -1,3 +1,5 @@
+"""Shared helpers for loading configuration and normalizing column names."""
+
 from pathlib import Path
 
 import pandas as pd
@@ -9,8 +11,7 @@ import yaml
 
 
 def load_config(path: Path | str) -> dict:
-    """
-    Load YAML configuration.
+    """Load YAML configuration.
 
     Args:
         path : Path to yaml config

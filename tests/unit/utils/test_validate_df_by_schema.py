@@ -1,3 +1,5 @@
+"""Tests for DataFrame schema validation."""
+
 import re
 
 import pandas as pd
@@ -7,6 +9,7 @@ from datafusion.utils.utils import validate_dataframe_by_schema
 
 
 def test_validate_dataframe_by_schema_missing_column() -> None:
+    """Test that a missing column raises ValueError."""
     df = pd.DataFrame({"A": [1, 2, 3], "B": [4, 5, 6]})
     expected_schema = {"object": ["C", "D"]}
 
@@ -15,6 +18,7 @@ def test_validate_dataframe_by_schema_missing_column() -> None:
 
 
 def test_validate_dataframe_by_schema_wrong_data_type() -> None:
+    """Test that a wrong column dtype raises ValueError."""
     df = pd.DataFrame({"A": [1, 2, 3], "B": ["4", "5", "6"]})
     expected_schema = {"object": ["A", "B"]}
 
@@ -26,6 +30,7 @@ def test_validate_dataframe_by_schema_wrong_data_type() -> None:
 
 
 def test_validate_dataframe_by_schema_multiple_columns_same_type() -> None:
+    """Test that mistyped columns are reported for shared dtypes."""
     df = pd.DataFrame({"A": [1, 2, 3], "B": [4, 5, 6], "C": [True, False, True]})
     expected_schema = {"bool": ["A", "C"]}
 
@@ -37,6 +42,7 @@ def test_validate_dataframe_by_schema_multiple_columns_same_type() -> None:
 
 
 def test_validate_dataframe_by_schema_single_required_column() -> None:
+    """Test that a missing single required column raises ValueError."""
     df = pd.DataFrame({"B": [1, 2, 3]})
     expected_schema = {"object": ["A"]}
 
@@ -45,6 +51,7 @@ def test_validate_dataframe_by_schema_single_required_column() -> None:
 
 
 def test_validate_dataframe_by_schema_valid_dataframe() -> None:
+    """Test that a valid DataFrame passes validation."""
     df = pd.DataFrame(
         {
             "A": [1, 2, 3],

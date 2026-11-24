@@ -1,3 +1,5 @@
+"""Merge PVGIS data with related database tables into an Excel workbook."""
+
 import logging
 from pathlib import Path
 
@@ -12,18 +14,19 @@ _logger = logging.getLogger(__name__)
 
 
 class PVGISMerger:
-    """Retrieve nearby PVGIS and address-point records and export them to Excel."""
+    """Load PVGIS and address-point data by radius and export it to Excel."""
 
     def __init__(
         self,
         config: PVGISConfig,
         engine: Engine,
     ) -> None:
-        """Initialize the merger with PVGIS configuration and a database engine.
+        """Initialize the merger with configuration and a database engine.
 
         Args:
-            config: Query coordinates, radius, and output configuration.
-            engine: SQLAlchemy engine used for spatial queries.
+            config: PVGIS configuration containing coordinates, radius, and output path.
+            engine: SQLAlchemy engine used to query the database.
+
         """
         self.config = config
         self.engine = engine
@@ -32,11 +35,7 @@ class PVGISMerger:
         self.data: dict[str, pd.DataFrame] = {}
 
     def get_data(self) -> None:
-        """Load nearby address-point and PVGIS rows into ``data``.
-
-        Side Effects:
-            Replaces result entries and logs each database-table retrieval.
-        """
+        """Load data for every configured table within the search radius."""
         for table_name in self._table_names:
             _logger.info(f"Getting data for {table_name}")
             self.data[table_name] = self.get_data_data_for_coords(
@@ -44,16 +43,14 @@ class PVGISMerger:
             )
 
     def save_data(self, file_name: str = "pvgis_merge.xlsx") -> None:
-        """Save loaded datasets to separate Excel worksheets.
+        """Write the loaded data to an Excel workbook.
 
         Args:
-            file_name: Workbook name created under the configured output directory.
+            file_name: Name of the output Excel file.
 
         Raises:
-            ValueError: If the configuration does not provide an output path.
+            ValueError: If no output path is configured.
 
-        Side Effects:
-            Creates directories as needed and writes an Excel workbook.
         """
         if self.config.output_path is not None:
             output_file = Path(self.config.output_path) / file_name
@@ -66,20 +63,17 @@ class PVGISMerger:
             raise ValueError("Output path not provided in config file for PVGISConfig")
 
     def get_data_data_for_coords(self, table_name: str, lon: float, lat: float, radius: float) -> pd.DataFrame:
-        """Query rows within a radius of geographic coordinates.
+        """Query records from a table within a radius of the given coordinates.
 
         Args:
-            table_name: Database table queried by the generated SQL statement.
-            lon: Search-point longitude in EPSG:4326.
-            lat: Search-point latitude in EPSG:4326.
-            radius: Search radius passed to PostGIS ``ST_DWithin`` for geography values.
+            table_name: Name of the database table to query.
+            lon: Longitude of the search center.
+            lat: Latitude of the search center.
+            radius: Search radius in meters.
 
         Returns:
-            Rows returned by the spatial query.
+            A DataFrame of records within the radius.
 
-        Note:
-            Arguments are interpolated directly into SQL. Verify that public callers can supply only trusted and
-            validated table names and numeric values. PostGIS interprets this geography radius in metres.
         """
         query_string = f"SELECT t1.* \
             FROM {table_name} AS t1 \
