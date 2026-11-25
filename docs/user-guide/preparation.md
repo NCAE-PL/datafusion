@@ -27,11 +27,11 @@ Copy the template and edit the copy for your environment:
     Copy-Item template.env .env
     ```
 
-The template sets `POSTGRES_HOST=localhost` for local processes and `DOCKER_POSTGRES_HOST=db` for Compose services, plus the database name, user, password and port. Use appropriate credentials and keep `.env` and sensitive input data out of version control.
+The template sets `POSTGRES_HOST=localhost` for local processes and `DOCKER_POSTGRES_HOST=db` for Compose services, plus the database name, user, password and port. Use appropriate credentials and keep `.env` and sensitive input data out of version control. On CIS (`cis.gov.pl`) / NCBJ infrastructure, see the [CIS / NCBJ infrastructure notes](../cis_gov.md) for environment-specific settings.
 
 ## 3. Set the TERC code
 
-Set the seven-digit territorial unit code in `configs/global.yml`, quoted so leading zeroes are preserved:
+Find your territorial unit code in the official [eTeryt search](https://eteryt.stat.gov.pl/eTeryt/rejestr_teryt/udostepnianie_danych/baza_teryt/uzytkownicy_indywidualni/wyszukiwanie/wyszukiwanie.aspx?contrast=default). Set the seven-digit code in `configs/global.yml`, quoted so leading zeroes are preserved:
 
 ```yaml
 terc: "0207011" # Kamienna Góra
