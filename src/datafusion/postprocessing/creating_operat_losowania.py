@@ -126,35 +126,32 @@ def apply_connectivity_flags(dataframe: pd.DataFrame) -> None:
     dataframe.loc[gas_mask, COLUMN_GAS_CONNECTED] = True
 
 
-def make_a_subset_with_optional_solar_swap(
+def optional_solar_swap(
     revised_inventory: pd.DataFrame,
     solar_enabled: bool,
     solar_centralne_value: str,
     solar_cwu_value: str,
     solar_replacement_value: str,
 ) -> pd.DataFrame:
-    """Create a subset of inventory records for declaration type 'A'.
+    """Optionally replace solar collector sources with electric heating.
 
-    Public buildings are excluded, with an optional replacement of solar collectors by electric heating.
-
-    Filtering is performed before any source replacement. Only records
-    satisfying both conditions are retained:
-        - 'typ_deklaracji' == 'A'
-        - The functional category is not 'Budynki publiczne'.
+    Applies to the whole inventory, so both operat A and operat B inputs
+    see the replacement. No filtering is performed here; use
+    `make_a_subset` to select declaration type 'A' records.
 
     If solar_enabled is True, solar collector values are replaced with
-    solar_replacement_value within the filtered subset:
+    solar_replacement_value:
         - Values matching solar_centralne_value in the central heating
           source column are replaced.
         - Values matching solar_cwu_value in the domestic hot water
           source column are replaced.
 
-    The original DataFrame is not modified.
+    The input DataFrame is not modified.
 
     Args:
         revised_inventory: DataFrame containing revised building inventory
-            records, including declaration types, functional categories,
-            and central heating and domestic hot water energy sources.
+            records, including central heating and domestic hot water
+            energy sources.
         solar_enabled: Whether to replace solar collector sources with
             the specified replacement value.
         solar_centralne_value: Value identifying solar collectors in the
@@ -165,20 +162,53 @@ def make_a_subset_with_optional_solar_swap(
             solar collector entries when solar_enabled is True.
 
     Returns:
-        pd.DataFrame: A copy of the filtered inventory subset, optionally
-            containing replaced energy source values.
+        pd.DataFrame: A copy of the inventory, optionally with replaced
+            energy source values.
+
+        Returns an empty DataFrame if the input is empty.
+    """
+    if revised_inventory.empty:
+        logger.warning("optional_solar_swap: input is empty.")
+        return revised_inventory.copy()
+
+    require_columns(
+        revised_inventory,
+        [COLUMN_CO_SOURCE, COLUMN_CWU_SOURCE],
+        context="optional_solar_swap",
+    )
+
+    result = revised_inventory.copy()
+    if solar_enabled:
+        result.loc[result[COLUMN_CO_SOURCE] == solar_centralne_value, COLUMN_CO_SOURCE] = solar_replacement_value
+        result.loc[result[COLUMN_CWU_SOURCE] == solar_cwu_value, COLUMN_CWU_SOURCE] = solar_replacement_value
+
+    return result
+
+
+def make_a_subset(
+    revised_inventory: pd.DataFrame,
+) -> pd.DataFrame:
+    """Create a subset of inventory records for declaration type 'A' (excluding public buildings).
+
+    Args:
+        revised_inventory: DataFrame containing revised building inventory
+            records, including declaration types, functional categories,
+            and central heating and domestic hot water energy sources.
+
+    Returns:
+        pd.DataFrame: A copy of the filtered inventory subset.
 
         Returns an empty DataFrame if the input is empty or no records
         satisfy the filtering conditions.
     """
     if revised_inventory.empty:
-        logger.warning("make_a_subset_with_optional_solar_swap: input is empty.")
+        logger.warning("make_a_subset: input is empty.")
         return revised_inventory.copy()
 
     require_columns(
         revised_inventory,
-        ["typ_deklaracji", COLUMN_FUNCTIONAL_CATEGORY_TOP_DOWN, COLUMN_CO_SOURCE, COLUMN_CWU_SOURCE],
-        context="make_a_subset_with_optional_solar_swap",
+        ["typ_deklaracji", COLUMN_FUNCTIONAL_CATEGORY_TOP_DOWN],
+        context="make_a_subset",
     )
 
     subset_a = revised_inventory[
@@ -187,12 +217,8 @@ def make_a_subset_with_optional_solar_swap(
     ].copy()
 
     if subset_a.empty:
-        logger.warning("make_a_subset_with_optional_solar_swap: subset A is empty after filters.")
+        logger.warning("make_a_subset: subset A is empty after filters.")
         return subset_a
-
-    if solar_enabled:
-        subset_a.loc[subset_a[COLUMN_CO_SOURCE] == solar_centralne_value, COLUMN_CO_SOURCE] = solar_replacement_value
-        subset_a.loc[subset_a[COLUMN_CWU_SOURCE] == solar_cwu_value, COLUMN_CWU_SOURCE] = solar_replacement_value
 
     return subset_a
 
@@ -562,13 +588,15 @@ def run_creating_operat_losowania(
         print_summary_statistics(revised_inventory)
 
     solar_config = config.solar_to_electric
-    subset_a = make_a_subset_with_optional_solar_swap(
+    revised_inventory = optional_solar_swap(
         revised_inventory=revised_inventory,
         solar_enabled=solar_config.enabled,
         solar_centralne_value=solar_config.centralne_value,
         solar_cwu_value=solar_config.cwu_value,
         solar_replacement_value=solar_config.replacement,
     )
+
+    subset_a = make_a_subset(revised_inventory)
 
     operat_losowania_a = build_operat_a(
         subset_a,
