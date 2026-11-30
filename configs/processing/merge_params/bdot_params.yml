@@ -22,6 +22,7 @@ bdot_addr_var:
   - "classification"
   - "index"
   - "bdot_key"
+  - "kategoria_funkcjonalna_top_down"
 bdot_addr_distance: "addr_distance"
 bdot_id: "id"
 bdot_merge_var: "nazwa_funkcji_ogolnej"

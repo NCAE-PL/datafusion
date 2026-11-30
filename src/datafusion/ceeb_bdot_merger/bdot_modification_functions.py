@@ -102,27 +102,39 @@ class BdotModificationPipeline:
         bdot = self.simple_bdot_clean(data=data)
 
         # Step 2: H3 assignment (delegates to helper)
-        bdot_prep = self.add_h3(data=bdot)
+        bdot_h3 = self.add_h3(data=bdot)
 
-        # Step 3 & 4 & 5 handled similarly to original file by calling evaluation helpers
-        bdot_clss = prep_to_evaluation(
-            data=bdot_prep,
-            heat_ind=bp.bdot_heat,
-            area=bp.bdot_pow_uzytkow,
-            h3_col=cfg.h3_name,
-            heat_dist=bp.heat_distance,
-            gini_indicator=cfg.gini_in_topsis,
-        )
+        # Step 2.5 (Added in fix splitting original step 2 into two steps)
+        bdot_prep = self.filter_exlude_type(data=bdot_h3)
 
-        final_results = miernik_syntetyczny(
-            data=bdot_clss,
-            var_stymulanta=["heat_connectivity", "neighbor"],
-            classification=True,
-            method=cfg.classification_method,
-        )
+        # An empty evaluation subset still needs to be joined back to the original buildings.
+        if bdot_prep.empty:
+            final_results = pd.DataFrame(
+                {
+                    cfg.h3_name: pd.Series(dtype=bdot_h3[cfg.h3_name].dtype),
+                    "index": pd.Series(dtype=float),
+                    "classification": pd.Series(dtype=object),
+                }
+            )
+        else:
+            bdot_clss = prep_to_evaluation(
+                data=bdot_prep,
+                heat_ind=bp.bdot_heat,
+                area=bp.bdot_pow_uzytkow,
+                h3_col=cfg.h3_name,
+                heat_dist=bp.heat_distance,
+                gini_indicator=cfg.gini_in_topsis,
+            )
+
+            final_results = miernik_syntetyczny(
+                data=bdot_clss,
+                var_stymulanta=["heat_connectivity", "neighbor"],
+                classification=True,
+                method=cfg.classification_method,
+            )
 
         razem = self.prep_final_h3(
-            data_h3=bdot_prep,
+            data_h3=bdot_h3,
             data_res=final_results,
             bdot_data=bdot,
         )
@@ -248,27 +260,25 @@ class BdotModificationPipeline:
         self,
         data: pd.DataFrame,
     ) -> pd.DataFrame:
-        """Filter excluded building types and assign H3 indexes.
+        """Assign H3 indexes.
 
         Args:
-            data: Building records containing the configured geometry and optional building-detail columns.
+            data: Building records containing the configured geometry.
 
         Returns:
-            A copy of the retained records with the configured H3 column populated from building geometries.
+            A copy of records with the configured H3 column populated from building geometries.
 
         Raises:
             ValueError: If the input DataFrame is empty, the H3 resolution is invalid, or the coordinate system
                 is unsupported by the delegated validators.
 
         Side Effects:
-            Writes filtering and H3-computation summaries through the module logger.
+            Writes H3-computation summaries through the module logger.
         """
         _validate_dataframe_not_empty(data, "Input data for H3 indexing")
 
         bp = self.bdot_params
         cfg = self.config
-        detail_build = bp.bdot_detail
-        exluded_build = bp.h3_excluded_type
         geom_var = bp.bdot_geom_var
         coord_name = cfg.coord_system
         h3_col = cfg.h3_name
@@ -278,16 +288,44 @@ class BdotModificationPipeline:
         _validate_coordinate_system(coord_name)
 
         df = data.copy()
+
+        geom_series = df.get(geom_var, pd.Series(index=df.index, dtype=str))
+        h3_series = _compute_h3_from_geometries(geom_series, coord_name, resolution)
+        df[h3_col] = h3_series
+        logger.info(f"Successfully computed H3 index for {h3_series.notna().sum()}/{len(h3_series)} buildings")
+        return df
+
+    def filter_exlude_type(
+        self,
+        data: pd.DataFrame,
+    ) -> pd.DataFrame:
+        """Filter excluded building types.
+
+        Args:
+            data: Building records containing building-detail columns.
+
+        Returns:
+            A copy of the retained records.
+
+        Raises:
+            ValueError: If the input DataFrame is empty.
+
+        Side Effects:
+            Writes filtering module logger.
+        """
+        _validate_dataframe_not_empty(data, "Input data for H3 indexing")
+
+        bp = self.bdot_params
+        detail_build = bp.bdot_detail
+        exluded_build = bp.h3_excluded_type
+
+        df = data.copy()
         initial_count = len(df)
         if detail_build in df.columns:
             mask = ~df[detail_build].isin(list(exluded_build))
             df = df.loc[mask].copy()
             logger.info(f"Filtered {initial_count - len(df)} buildings with excluded types. Remaining: {len(df)}")
 
-        geom_series = df.get(geom_var, pd.Series(index=df.index, dtype=str))
-        h3_series = _compute_h3_from_geometries(geom_series, coord_name, resolution)
-        df[h3_col] = h3_series
-        logger.info(f"Successfully computed H3 index for {h3_series.notna().sum()}/{len(h3_series)} buildings")
         return df
 
     def prep_final_h3(
@@ -314,7 +352,6 @@ class BdotModificationPipeline:
         coord_system = cfg.coord_system
         h3_resolution = cfg.h3_resolution
         bdot_heat = bp.bdot_heat
-
         final_data = data_h3.copy()
         final_data = final_data.merge(data_res, how="left", left_on=join_h3, right_on=join_h3)
         missing_mask = final_data["classification"].isna()
