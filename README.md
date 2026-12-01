@@ -1,7 +1,7 @@
 # DataFusion
 
-[![CI](https://github.com/ncae/datafusion/actions/workflows/ci.yml/badge.svg)](https://github.com/ncae/datafusion/actions/workflows/ci.yml)
-[![Docs](https://img.shields.io/badge/docs-published-blue)](https://kontenty.github.io/datafusion/)
+[![CI](https://github.com/NCAE-PL/datafusion/actions/workflows/ci.yml/badge.svg)](https://github.com/NCAE-PL/datafusion/actions/workflows/ci.yml)
+[![Docs](https://img.shields.io/badge/docs-published-blue)](https://ncae-pl.github.io/datafusion/)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue)](https://www.python.org/downloads/)
 [![PostGIS](https://img.shields.io/badge/PostGIS-enabled-green)](https://postgis.net/)
 

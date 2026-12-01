@@ -1,13 +1,13 @@
 [project]
-site_url = "https://kontenty.github.io/datafusion/"
+site_url = "https://ncae-pl.github.io/datafusion/"
 site_name = "DataFusion"
 site_description = "Polish geospatial and energy data integration with PostgreSQL/PostGIS"
 site_author = "NCAE PSE"
 copyright = "Copyright &copy; 2026 NCAE PSE"
 
-repo_url = "https://github.com/ncae/datafusion"
-repo_name = "NCAE/datafusion"
-edit_uri = "edit/dev/docs/"
+repo_url = "https://github.com/NCAE-PL/datafusion"
+repo_name = "NCAE-PL/datafusion"
+edit_uri = "edit/main/docs/"
 
 nav = [
   { "Home" = "index.md" },
