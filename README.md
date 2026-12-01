@@ -54,4 +54,5 @@ Python 3.12 · PostgreSQL + PostGIS · SQLAlchemy · GeoPandas/GDAL · Pydantic 
 
 ## License
 
-NCAE PSE
+This project is licensed under the [MIT License](LICENSE). See [Contributing](CONTRIBUTING.md)
+for development guidance and [Security](SECURITY.md) to report vulnerabilities.
