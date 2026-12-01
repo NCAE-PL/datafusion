@@ -1,7 +1,12 @@
 """DataFusion data integration platform."""
 
-from importlib.resources import files
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+
+try:
+    __version__ = version("datafusion")
+except PackageNotFoundError:
+    __version__ = "unknown"
 
 
 def get_resource_path(filename: str) -> Path:
@@ -16,7 +21,7 @@ def get_resource_path(filename: str) -> Path:
     Returns:
         Path to the resource file.
     """
-    return Path(files("datafusion.resources").joinpath(filename))
+    return Path(__file__).resolve().parent / "resources" / filename
 
 
-ROOT_DIR = Path(__file__).parent.parent
+ROOT_DIR = Path(__file__).resolve().parent.parent
