@@ -27,7 +27,7 @@ Copy the template and edit the copy for your environment:
     Copy-Item template.env .env
     ```
 
-The template sets `POSTGRES_HOST=localhost` for local processes and `DOCKER_POSTGRES_HOST=db` for Compose services, plus the database name, user, password and port. Use appropriate credentials and keep `.env` and sensitive input data out of version control. On CIS (`cis.gov.pl`) / NCBJ infrastructure, see the [CIS / NCBJ infrastructure notes](../cis_gov.md) for environment-specific settings.
+The template sets `POSTGRES_HOST=localhost` for local processes and `DOCKER_POSTGRES_HOST=db` for Compose services, plus the database name, user, password and port. Use appropriate credentials and keep `.env` and sensitive input data out of version control.
 
 ## 3. Set the TERC code
 

@@ -1,36 +1,63 @@
 name: Documentation
 
+# `src/**` is included because mkdocstrings renders API docs from source docstrings.
 on:
   push:
     branches: [dev, main]
+    paths: &doc-paths
+      - 'docs/**'
+      - 'zensical.toml'
+      - 'src/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - '.github/workflows/docs.yml'
   pull_request:
+    branches: [dev, main]
+    paths: *doc-paths
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  # PR builds supersede each other; main builds (and their deploys) never cancel mid-flight.
+  group: ${{ github.event_name == 'pull_request' && format('docs-pr-{0}', github.event.number) || format('docs-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 
 jobs:
   build:
+    timeout-minutes: 10
     runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.decide.outputs.publish }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.3.3
+      - name: Decide whether to publish
+        id: decide
+        env:
+          SHOULD_PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.event.repository.private == false }}
+        run: echo "publish=$SHOULD_PUBLISH" >> "$GITHUB_OUTPUT"
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.3.3
+        with:
+          enable-cache: true
       - name: Install documentation dependencies
         run: uv sync --locked --python 3.12 --extra docs
       - name: Build documentation
         run: uv run --no-sync zensical build --clean --strict
       - name: Upload Pages artifact
-        if: github.event.repository.private == false && github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+        if: steps.decide.outputs.publish == 'true'
         uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
   deploy:
-    if: github.event.repository.private == false && github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+    if: needs.build.outputs.publish == 'true'
     needs: build
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -39,7 +66,8 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/configure-pages@v6
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v6
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5

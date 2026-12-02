@@ -24,7 +24,7 @@ With Docker and Compose installed and running, from the project root:
    make docker-start
    ```
 
-The pipeline pauses for a manual inventory handoff. See the [full pipeline guide](docs/user-guide/pipeline.md) for outputs, resuming and alternative commands. Prefer a window over a terminal? See the [GUI guide](docs/user-guide/gui.md). On Windows without WSL, see [Troubleshooting and Windows](docs/user-guide/troubleshooting.md). On CIS/NCBJ infrastructure, see the [CIS / NCBJ notes](docs/cis_gov.md).
+The pipeline pauses for a manual inventory handoff. See the [full pipeline guide](docs/user-guide/pipeline.md) for outputs, resuming and alternative commands. Prefer a window over a terminal? See the [GUI guide](docs/user-guide/gui.md). On Windows without WSL, see [Troubleshooting and Windows](docs/user-guide/troubleshooting.md).
 
 ## 🔄 Pipeline
 

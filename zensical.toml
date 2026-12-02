@@ -61,6 +61,7 @@ nav = [
 
 exclude_docs = """
 create-operat.md
+cis_gov.md
 """
 
 # Old published paths -> new audience-based paths (Zensical redirects plugin).
