@@ -1,9 +1,13 @@
 name: CI
 
 on:
-  push:
-    branches: [main, dev]
+  # PRs only. Push pipelines call this via workflow_call
+  # (Dev Pipeline) so Actions shows one connected graph.
   pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   lint:
@@ -22,6 +26,24 @@ jobs:
 
       - name: Ruff format check
         run: uv run --no-sync ruff format --check .
+
+      - name: Check __version__.py format
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          text = Path("__version__.py").read_text(encoding="utf-8").strip()
+          # Allow X.Y.Z on main releases and X.Y.Z.devN on dev (PEP 440).
+          if not re.fullmatch(
+              r'__version__\s*=\s*"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)'
+              r'(?:\.dev(0|[1-9]\d*))?"',
+              text,
+          ):
+              raise SystemExit(
+                  f"expected X.Y.Z or X.Y.Z.devN in __version__.py, got: {text!r}"
+              )
+          print("ok", text)
+          PY
 
   test:
     runs-on: ubuntu-latest

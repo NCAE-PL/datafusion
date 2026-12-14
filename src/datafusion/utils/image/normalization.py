@@ -58,7 +58,7 @@ def normalize_rgba_array(
 
 
 def normalize_image(
-    image: Image,
+    image: Image.Image,
     layer_to_color: dict[LayerNames, RGBA_T] = LAYERS_COLORS,
     max_error: int = 255,
     background_rgba=BACKGROUND_RGBA,

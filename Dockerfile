@@ -35,7 +35,8 @@ COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=${UV_CACHE_DIR} \
     uv sync --locked --no-install-project --no-editable
 
-# Layer 2: Copy project and sync
+# Layer 2: Copy project and sync (__version__.py is the dynamic package version)
+COPY __version__.py ./
 COPY src/datafusion/ ./src/datafusion/
 RUN --mount=type=cache,target=${UV_CACHE_DIR} \
     uv sync --locked --no-editable
@@ -60,7 +61,8 @@ WORKDIR ${PROJECT_DIR}
 # Install runtime dependencies (CLI only - no GUI)
 RUN --mount=type=cache,target=/var/cache/apt/archives \
     --mount=type=cache,target=/var/lib/apt/lists \
-    apt-get update && apt-get install -y --no-install-recommends \
+    apt-get update && apt-get upgrade -y --no-install-recommends && \
+    apt-get install -y --no-install-recommends \
     gdal-bin \
     && rm -rf /var/lib/apt/lists/*
 

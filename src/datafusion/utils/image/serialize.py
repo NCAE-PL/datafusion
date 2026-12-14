@@ -5,7 +5,7 @@ import io
 from PIL import Image
 
 
-def image_to_bytes(image: Image, file_format: str = "PNG") -> bytes:
+def image_to_bytes(image: Image.Image, file_format: str = "PNG") -> bytes:
     """Serialize an image to bytes in the given format.
 
     Args:

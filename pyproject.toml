@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "datafusion"
-version = "0.1.0"
+dynamic = ["version"]
 authors = [{ name = "NCAE PSE", email = "ncae@pse.pl" }]
 description = "Tool for integrating climate data"
 readme = "README.md"
@@ -13,17 +13,19 @@ classifiers = ["Programming Language :: Python :: 3.12"]
 dependencies = [
     "alembic~=1.13.2",
     "geoalchemy2~=0.15.2",
-    "geopandas",
+    "geopandas>=1.1.2",
     "h3~=4.3.0",
+    "lxml>=6.1.0",
+    "mako>=1.4.2",
     "numpy~=1.26.4",
     "openpyxl==3.1.5",
     "owslib",
     "pandas~=2.1.4",
-    "pillow",
+    "pillow>=13,<14",
     "psycopg2-binary~=2.9.9",
     "pydantic-settings~=2.4.0",
     "pydantic~=2.8.2",
-    "requests~=2.32.3",
+    "requests>=2.32.3,<3",
     "retrying",
     "statsmodels",
     "sqlalchemy_json~=0.7.0",
@@ -35,14 +37,14 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-    "pre-commit",
+    "pre-commit>=4.7.0",
     "types-PyYAML",
     "types-requests",
     "pytest==8.3.3",
     #    "docker==7.1.0",
     "pytest-cov~=5.0.0",
     "pytest-xdist~=3.5.0",
-    "ruff>=0.15.0",
+    "ruff>=0.17.6",
 ]
 
 docs = ["mkdocstrings-python", "zensical>=0.0.74,<0.1"]
@@ -60,6 +62,9 @@ merge = "datafusion.runners.merge_runner:merge_runner_cli"
 postprocessing = "datafusion.runners.postprocessing_runner:postprocessing_runner_cli"
 run = "datafusion.runners.all_runner:run_all_cli"
 gui = "datafusion.runners.gui_runner:gui_runner_cli"
+
+[tool.setuptools.dynamic]
+version = { attr = "datafusion.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -79,9 +84,16 @@ datafusion = ["resources/*.xlsx", "resources/*.json", "gui/*.qss"]
 # Start with all rules enabled, then customize
 lint.ignore = ["B905"]
 lint.select = ["E", "F", "I", "B", "Q", "N", "W", "UP", "YTT", "D"]
+extend-exclude = [
+    ".github/scripts/build_promote_pr.py",
+    ".github/scripts/bump_main_version.py",
+]
 # C = complexity, S = security
 line-length = 120
 target-version = "py312"
+
+[tool.ruff.lint.per-file-ignores]
+"__version__.py" = ["D100"]
 
 [tool.ruff.format]
 quote-style = "double"

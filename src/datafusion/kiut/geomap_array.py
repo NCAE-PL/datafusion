@@ -98,7 +98,7 @@ class GeomapRGBAArray:
         """
         return self.max_y - row_idx * self.scale_y
 
-    def get_image(self) -> Image:
+    def get_image(self) -> Image.Image:
         """Create a Pillow image from the raster array.
 
         Returns:
