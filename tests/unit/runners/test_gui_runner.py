@@ -12,9 +12,10 @@ from datafusion.configs.config import Config, ConfigError
 from datafusion.database import session as session_module
 from datafusion.runners import postprocessing_runner
 
-QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+# pytest 9.1+ only skips missing modules by default; Qt may lack shared libraries.
+QtWidgets = pytest.importorskip("PySide6.QtWidgets", exc_type=ImportError)
 QApplication = QtWidgets.QApplication
-gui_runner = pytest.importorskip("datafusion.runners.gui_runner")
+gui_runner = pytest.importorskip("datafusion.runners.gui_runner", exc_type=ImportError)
 
 _KIUT_TERC_XML = str(Path("tests/resources/kiut/TERC_Urzedowy.xml"))
 _CEEB_DEVICES = str(Path("tests/resources/ceeb/ceeb_devices.csv"))

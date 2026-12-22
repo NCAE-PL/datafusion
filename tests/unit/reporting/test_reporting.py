@@ -73,13 +73,8 @@ def test_warn_if_connectivity_is_all_false(
     data: pd.DataFrame,
     expected_warnings: list[str],
     caplog: pytest.LogCaptureFixture,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # setup_logging() disables propagation for the datafusion logger, hiding
-    # these records from caplog's root handler when the full suite is loaded.
     """Test warn if connectivity is all false."""
-    monkeypatch.setattr(logging.getLogger("datafusion"), "propagate", True)
-
     with caplog.at_level(logging.WARNING, logger="datafusion.reporting.reporting"):
         _warn_if_connectivity_is_all_false(data, "1234567")
 
@@ -96,7 +91,6 @@ def test_get_data_from_db_warns_for_all_false_connectivity(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Test get data from db warns for all false connectivity."""
-    monkeypatch.setattr(logging.getLogger("datafusion"), "propagate", True)
     reporting = Reporting(
         config=GlobalConfig(terc="1234567"),
         db_engine=cast(Engine, MagicMock()),
@@ -143,7 +137,6 @@ def test_run_returns_empty_dataframe_when_report_has_no_rows(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Test run returns empty dataframe when report has no rows."""
-    monkeypatch.setattr(logging.getLogger("datafusion"), "propagate", True)
     reporting = _make_reporting(output_folder=tmp_path)
     monkeypatch.setattr(reporting, "_create_buildings_report", pd.DataFrame)
 

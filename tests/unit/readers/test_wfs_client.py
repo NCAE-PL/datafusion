@@ -129,10 +129,6 @@ def test_fetch_data_warns_on_number_matched_shortfall(
     """Test that a shortfall against numberMatched logs a warning."""
     pages = [_make_page(2, 4), _make_page(1, 4)]
     _patch_wfs(monkeypatch, pages)
-    # logging.yml disables propagation for the datafusion logger, which
-    # prevents caplog (root handler) from seeing module log records.
-    monkeypatch.setattr(logging.getLogger("datafusion"), "propagate", True)
-
     with caplog.at_level(logging.WARNING):
         wfs_client.fetch_data()
 
